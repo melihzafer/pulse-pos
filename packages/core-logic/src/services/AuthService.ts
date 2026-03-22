@@ -1,5 +1,8 @@
 import { db, LocalUser, LocalRole, LocalActivityLog } from '../database/dexieDb';
 import type { User, Role, Permission, ActivityLogAction } from '../types';
+import { hash as bcryptHash, compare as bcryptCompare } from 'bcrypt-ts';
+
+const BCRYPT_ROUNDS = 10;
 
 // Default permissions for the system
 export const DEFAULT_PERMISSIONS: Permission[] = [
@@ -98,27 +101,32 @@ export const DEFAULT_ROLES: Omit<Role, 'id' | 'workspace_id' | 'created_at'>[] =
   },
 ];
 
-// Simple hash function for PIN (in production, use bcrypt)
-function hashPin(pin: string): string {
-  // Simple hash for demo - in production use bcrypt
-  let hash = 0;
-  for (let i = 0; i < pin.length; i++) {
-    const char = pin.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
-  }
-  return 'pin_' + Math.abs(hash).toString(16);
+// Secure password hashing with bcrypt
+async function hashPin(pin: string): Promise<string> {
+  return bcryptHash(pin, BCRYPT_ROUNDS);
 }
 
-// Simple password hash (in production, use bcrypt)
-function hashPassword(password: string): string {
+async function hashPassword(password: string): Promise<string> {
+  return bcryptHash(password, BCRYPT_ROUNDS);
+}
+
+async function verifyHash(plain: string, hash: string): Promise<boolean> {
+  // Support legacy hashes during migration (prefix-based detection)
+  if (hash.startsWith('pin_') || hash.startsWith('pwd_')) {
+    return legacyHash(plain, hash.startsWith('pin_') ? 'pin_' : 'pwd_') === hash;
+  }
+  return bcryptCompare(plain, hash);
+}
+
+// Legacy hash kept only for verifying old records during migration
+function legacyHash(input: string, prefix: string): string {
   let hash = 0;
-  for (let i = 0; i < password.length; i++) {
-    const char = password.charCodeAt(i);
+  for (let i = 0; i < input.length; i++) {
+    const char = input.charCodeAt(i);
     hash = ((hash << 5) - hash) + char;
     hash = hash & hash;
   }
-  return 'pwd_' + Math.abs(hash).toString(16);
+  return prefix + Math.abs(hash).toString(16);
 }
 
 export const AuthService = {
@@ -164,11 +172,11 @@ export const AuthService = {
       workspace_id: workspaceId,
       username: 'admin',
       email: 'admin@pulse.local',
-      password_hash: hashPassword('admin123'), // Default password
+      password_hash: await hashPassword('admin123'),
       full_name: 'System Administrator',
       role_id: roleIds['Admin'],
       is_active: true,
-      pin_code: hashPin('1234'), // Default PIN
+      pin_code: await hashPin('1234'),
       commission_rate: 0,
       created_at: new Date().toISOString(),
       _synced: false,
@@ -183,14 +191,24 @@ export const AuthService = {
    * Login with username and password
    */
   async loginWithPassword(username: string, password: string): Promise<User | null> {
-    const passwordHash = hashPassword(password);
     const user = await db.users
       .where('username')
       .equals(username)
       .first();
 
-    if (!user || user.password_hash !== passwordHash || !user.is_active) {
+    if (!user || !user.is_active) {
       return null;
+    }
+
+    const valid = await verifyHash(password, user.password_hash);
+    if (!valid) {
+      return null;
+    }
+
+    // Migrate legacy hash to bcrypt on successful login
+    if (user.password_hash.startsWith('pwd_')) {
+      const newHash = await hashPassword(password);
+      await db.users.update(user.id, { password_hash: newHash, _dirty: true });
     }
 
     // Update last login
@@ -209,27 +227,35 @@ export const AuthService = {
    * Login with PIN code (quick login for POS)
    */
   async loginWithPin(pin: string, workspaceId: string): Promise<User | null> {
-    const pinHash = hashPin(pin);
-    const user = await db.users
+    const users = await db.users
       .where('workspace_id')
       .equals(workspaceId)
-      .filter(u => u.pin_code === pinHash && u.is_active)
-      .first();
+      .filter(u => u.is_active && !!u.pin_code)
+      .toArray();
 
-    if (!user) {
-      return null;
+    for (const user of users) {
+      const valid = await verifyHash(pin, user.pin_code!);
+      if (valid) {
+        // Migrate legacy hash to bcrypt on successful login
+        if (user.pin_code!.startsWith('pin_')) {
+          const newHash = await hashPin(pin);
+          await db.users.update(user.id, { pin_code: newHash, _dirty: true });
+        }
+
+        // Update last login
+        await db.users.update(user.id, {
+          last_login: new Date().toISOString(),
+          _dirty: true,
+        });
+
+        // Log activity
+        await this.logActivity(user.workspace_id, user.id, 'login', 'user', user.id, 'User logged in with PIN');
+
+        return user;
+      }
     }
 
-    // Update last login
-    await db.users.update(user.id, {
-      last_login: new Date().toISOString(),
-      _dirty: true,
-    });
-
-    // Log activity
-    await this.logActivity(user.workspace_id, user.id, 'login', 'user', user.id, 'User logged in with PIN');
-
-    return user;
+    return null;
   },
 
   /**
@@ -293,12 +319,12 @@ export const AuthService = {
       workspace_id: userData.workspaceId,
       username: userData.username,
       email: userData.email,
-      password_hash: hashPassword(userData.password),
+      password_hash: await hashPassword(userData.password),
       full_name: userData.fullName,
       role_id: userData.roleId,
       location_id: userData.locationId,
       is_active: true,
-      pin_code: userData.pin ? hashPin(userData.pin) : undefined,
+      pin_code: userData.pin ? await hashPin(userData.pin) : undefined,
       employee_id: userData.employeeId,
       commission_rate: userData.commissionRate || 0,
       hourly_rate: userData.hourlyRate,
@@ -336,8 +362,8 @@ export const AuthService = {
     if (updates.roleId !== undefined) updateData.role_id = updates.roleId;
     if (updates.locationId !== undefined) updateData.location_id = updates.locationId;
     if (updates.isActive !== undefined) updateData.is_active = updates.isActive;
-    if (updates.password !== undefined) updateData.password_hash = hashPassword(updates.password);
-    if (updates.pin !== undefined) updateData.pin_code = hashPin(updates.pin);
+    if (updates.password !== undefined) updateData.password_hash = await hashPassword(updates.password);
+    if (updates.pin !== undefined) updateData.pin_code = await hashPin(updates.pin);
     if (updates.employeeId !== undefined) updateData.employee_id = updates.employeeId;
     if (updates.commissionRate !== undefined) updateData.commission_rate = updates.commissionRate;
     if (updates.hourlyRate !== undefined) updateData.hourly_rate = updates.hourlyRate;
@@ -450,20 +476,25 @@ export const AuthService = {
    * Verify manager PIN for sensitive operations
    */
   async verifyManagerPin(pin: string, workspaceId: string): Promise<boolean> {
-    const pinHash = hashPin(pin);
-    const user = await db.users
+    const users = await db.users
       .where('workspace_id')
       .equals(workspaceId)
-      .filter(u => u.pin_code === pinHash && u.is_active)
-      .first();
+      .filter(u => u.is_active && !!u.pin_code)
+      .toArray();
 
-    if (!user) return false;
+    for (const user of users) {
+      const valid = await verifyHash(pin, user.pin_code!);
+      if (valid) {
+        const role = await db.roles.get(user.role_id);
+        if (!role) continue;
+        // Check if user has manager or admin level permissions
+        if (role.permissions.includes('pos.refund') || role.permissions.includes('pos.void')) {
+          return true;
+        }
+      }
+    }
 
-    const role = await db.roles.get(user.role_id);
-    if (!role) return false;
-
-    // Check if user has manager or admin level permissions
-    return role.permissions.includes('pos.refund') || role.permissions.includes('pos.void');
+    return false;
   },
 
   /**
@@ -582,7 +613,7 @@ export const AuthService = {
    */
   async resetPassword(userId: string, newPassword: string): Promise<void> {
     await db.users.update(userId, {
-      password_hash: hashPassword(newPassword),
+      password_hash: await hashPassword(newPassword),
       updated_at: new Date().toISOString(),
       _dirty: true,
     });
