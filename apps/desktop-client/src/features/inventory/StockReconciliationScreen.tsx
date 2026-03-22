@@ -57,7 +57,10 @@ export function StockReconciliationScreen() {
     } catch (error) {
       console.error('[StockRecon] Update count failed:', error);
       toast.error('Failed to update count');
-    }= async () => {
+    }
+  };
+
+  const handleComplete = async () => {
     if (!activeRecon) return;
     try {
       const adjustments = await StockReconciliationService.completeReconciliation(activeRecon.id, 'current-user', true);
