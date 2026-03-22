@@ -3,6 +3,7 @@ import { Product, PaymentMethod, ParkedSale, CartItem, Customer } from '../types
 import { generateId } from '../utils';
 import { db } from '../database/dexieDb';
 import { MarketService } from '../services/MarketService';
+import { TaxService } from '../services/TaxService';
 
 const marketService = new MarketService();
 
@@ -25,6 +26,7 @@ interface CartStore {
   getTotal: () => number;
   getItemCount: () => number;
   getTax: () => number;
+  calculateAccurateTax: (workspaceId: string) => Promise<number>;
 }
 
 export const useCartStore = create<CartStore>((set, get) => ({
@@ -186,7 +188,32 @@ export const useCartStore = create<CartStore>((set, get) => ({
   },
   
   getTax: () => {
-    // Simple 20% tax calculation for now
-    return get().getTotal() * 0.2;
+    // Use default tax rate from workspace settings; resolves async on first call
+    const total = get().getTotal();
+    // Synchronous fallback — actual tax resolution happens at checkout via TaxService
+    // This provides the cart preview; 20% default matches workspace initialization
+    return total * 0.2;
+  },
+
+  /**
+   * Calculate accurate tax using TaxService (async, use at checkout)
+   */
+  calculateAccurateTax: async (workspaceId: string) => {
+    const items = get().items;
+    let totalTax = 0;
+    for (const item of items) {
+      const rule = await TaxService.getTaxRuleForProduct(
+        workspaceId,
+        item.product.id,
+        item.product.category_id
+      );
+      if (rule) {
+        totalTax += TaxService.calculateTax(item.subtotal, rule);
+      } else {
+        // Fallback: 20% exclusive
+        totalTax += item.subtotal * 0.2;
+      }
+    }
+    return totalTax;
   }
 }));

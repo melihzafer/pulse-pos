@@ -9,10 +9,12 @@ import {
   useSettingsStore,
   FIXED_RATE_EUR_TO_BGN,
   eurToBgn,
+  bgnToEur,
   formatMoney,
 } from '@pulse/core-logic';
 import clsx from 'clsx';
 import { GiftCardRedeemModal } from './GiftCardRedeemModal';
+import { PaymentNumpad } from './PaymentNumpad';
 import { toast } from 'sonner';
 
 interface PaymentModalProps {
@@ -28,6 +30,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
   const { enableDualCurrencyDisplay } = useSettingsStore();
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [amountTendered, setAmountTendered] = useState<string>('');
+  const [inputCurrency, setInputCurrency] = useState<'EUR' | 'BGN'>('EUR');
   const [isProcessing, setIsProcessing] = useState(false);
 
   // Split payment state
@@ -51,6 +54,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
     if (isOpen) {
       setMethod('cash');
       setAmountTendered('');
+      setInputCurrency('EUR');
       setIsProcessing(false);
       setSplitPayments([]);
       setSplitAmount('');
@@ -86,7 +90,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
   const adjustedTotal = totalInEur - giftCardTotal - storeCreditApplied;
 
   // Calculate change (in EUR)
-  const amount = parseFloat(amountTendered || '0');
+  const rawAmount = parseFloat(amountTendered || '0');
+  const amount = inputCurrency === 'EUR' ? rawAmount : bgnToEur(rawAmount);
+  
   const changeInEur = method === 'cash' ? Math.max(0, amount - adjustedTotal) : 0;
   const changeInBgn = eurToBgn(changeInEur);
 
@@ -276,7 +282,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      data-testid="payment-modal"
+    >
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
@@ -471,9 +480,49 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                     className="w-full pl-4 pr-4 py-3 text-lg bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none dark:text-white font-mono"
                     placeholder="0.00"
                     step="0.01"
+                    data-testid="payment-amount-tendered"
                   />
+                  {enableDualCurrencyDisplay && (
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex bg-gray-100 dark:bg-slate-700 rounded-lg p-1">
+                      <button
+                        onClick={() => setInputCurrency('EUR')}
+                        className={clsx(
+                          "px-2 py-1 rounded text-sm font-bold transition-all",
+                          inputCurrency === 'EUR' 
+                            ? "bg-white dark:bg-slate-600 shadow text-blue-600 dark:text-blue-400" 
+                            : "text-gray-500 dark:text-slate-400 hover:text-gray-700"
+                        )}
+                      >
+                        EUR
+                      </button>
+                      <button
+                        onClick={() => setInputCurrency('BGN')}
+                        className={clsx(
+                          "px-2 py-1 rounded text-sm font-bold transition-all",
+                          inputCurrency === 'BGN' 
+                            ? "bg-white dark:bg-slate-600 shadow text-blue-600 dark:text-blue-400" 
+                            : "text-gray-500 dark:text-slate-400 hover:text-gray-700"
+                        )}
+                      >
+                        BGN
+                      </button>
+                    </div>
+                  )}
                 </div>
+                {inputCurrency === 'BGN' && amountTendered && (
+                  <p className="text-right text-xs text-gray-500 mt-1 mr-1">
+                    = {formatAmount(bgnToEur(parseFloat(amountTendered)), 'EUR')}
+                  </p>
+                )}
               </div>
+
+              <PaymentNumpad
+                onDigit={(digit) => setAmountTendered(prev => prev + digit)}
+                onClear={() => setAmountTendered('')}
+                onBackspace={() => setAmountTendered(prev => prev.slice(0, -1))}
+                onQuickAmount={(amount) => setAmountTendered(String(amount))}
+                currencySymbol={inputCurrency === 'EUR' ? '€' : 'лв'}
+              />
 
               <div className="flex justify-between items-center p-4 bg-gray-50 dark:bg-slate-800 rounded-xl relative overflow-hidden">
                 <div className="flex items-center gap-2 z-10">
@@ -569,6 +618,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                 ? "bg-gray-300 dark:bg-slate-700 text-gray-500 dark:text-slate-500 cursor-not-allowed"
                 : "bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white shadow-lg hover:shadow-xl"
             )}
+            data-testid="payment-complete"
           >
             {isProcessing ? (
               <span>{t('payment.processing')}</span>

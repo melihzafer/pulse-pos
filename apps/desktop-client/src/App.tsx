@@ -19,14 +19,22 @@ import { TimeClockScreen } from './features/employees/TimeClockScreen';
 import { ActivityLogViewer } from './features/employees/ActivityLogViewer';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ReceiptDesignerScreen, ZReportScreen, LabelPrintingScreen } from './features/receipts';
+import { VariantMatrixScreen } from './features/inventory/VariantMatrixScreen';
+import { CustomerDebtScreen } from './features/customers/CustomerDebtScreen';
+import { StockReconciliationScreen } from './features/inventory/StockReconciliationScreen';
+import { BatchTrackingScreen } from './features/inventory/BatchTrackingScreen';
+import { CommissionReport } from './features/reports/CommissionReport';
 import { Toaster } from 'sonner';
 import { CustomerDisplayScreen } from './features/customer-display/CustomerDisplayScreen';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { useAuthStore, createDatabase, MyDatabase } from '@pulse/core-logic';
+import { useAuthStore, createDatabase, MyDatabase, SetupService } from '@pulse/core-logic';
 import { sendNotification } from './utils/notifications';
 import { seedDatabase } from './utils/seedData';
 import { Provider } from 'rxdb-hooks';
+import { SetupWizard } from './features/setup/SetupWizard';
+
+const DEFAULT_WORKSPACE_ID = 'default-workspace';
 
 function App() {
   const { t } = useTranslation();
@@ -34,6 +42,7 @@ function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [db, setDb] = useState<MyDatabase | null>(null);
+  const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
   const isCustomerDisplay = new URLSearchParams(window.location.search).get('mode') === 'customer-display';
 
   // Initialize DB
@@ -41,43 +50,45 @@ function App() {
     createDatabase().then(setDb);
   }, []);
 
+  // Check setup state
+  useEffect(() => {
+    SetupService.isSetupComplete(DEFAULT_WORKSPACE_ID).then(complete => {
+      setSetupComplete(complete);
+    });
+  }, []);
+
   // IMPORTANT: All hooks must be called before any conditional returns
-  // Auto-seed database with sample products if empty
-  // Auto-seed database with sample products if empty
+  // Seed RxDB with sample products if empty (only when setup is complete)
   useEffect(() => {
     const checkAndSeedDatabase = async () => {
-      if (!db) return;
+      if (!db || !setupComplete) return;
       try {
         const productCount = await db.products.count().exec();
         const customerCount = await db.customers.count().exec();
         
-        console.log(`📊 Mevcut durum: ${productCount} ürün, ${customerCount} müşteri`);
+        console.log(`📊 Current state: ${productCount} products, ${customerCount} customers`);
         
-        // Re-seed if: no products or no customers
         if (productCount === 0 || customerCount === 0) {
-          console.log('🔄 Veritabanı yeniden yükleniyor (schema güncellemesi)...');
+          console.log('🔄 Reloading database (schema update)...');
           await seedDatabase(db);
-          console.log('✅ Örnek veriler başarıyla yüklendi!');
+          console.log('✅ Sample data loaded!');
           
-          // Show success notification
           sendNotification({
             title: 'Database Refreshed',
             message: 'Sample products and customers reloaded with latest schema!',
             type: 'success',
             category: 'general'
           });
-        } else {
-          console.log(`✓ Veritabanı hazır (yeni schema): ${productCount} ürün, ${customerCount} müşteri`);
         }
       } catch (error) {
-        console.error('❌ Veritabanı seed hatası:', error);
+        console.error('❌ Database seed error:', error);
       }
     };
 
     if (isAuthenticated && db) {
       checkAndSeedDatabase();
     }
-  }, [isAuthenticated, db]);
+  }, [isAuthenticated, db, setupComplete]);
 
   // Listen for sync errors
   useEffect(() => {
@@ -115,6 +126,28 @@ function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [theme]);
+
+  // Show setup wizard if setup is not complete
+  if (!isCustomerDisplay && setupComplete === false) {
+    return (
+      <div className={theme === 'dark' ? 'dark' : ''}>
+        <Toaster position="top-center" richColors />
+        <SetupWizard
+          workspaceId={DEFAULT_WORKSPACE_ID}
+          onComplete={() => setSetupComplete(true)}
+        />
+      </div>
+    );
+  }
+
+  // Loading setup state
+  if (!isCustomerDisplay && setupComplete === null) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-50 dark:bg-slate-900">
+        <div className="text-gray-500 dark:text-gray-400">Checking setup...</div>
+      </div>
+    );
+  }
 
   // If not customer display and not authenticated, show login
   if (!isCustomerDisplay && !isAuthenticated) {
@@ -202,6 +235,11 @@ function App() {
               {activeTab === 'receipt-designer' && <ReceiptDesignerScreen />}
               {activeTab === 'z-report' && <ZReportScreen />}
               {activeTab === 'label-printing' && <LabelPrintingScreen />}
+              {activeTab === 'variants' && <VariantMatrixScreen />}
+              {activeTab === 'customer-debt' && <CustomerDebtScreen />}
+              {activeTab === 'stock-reconciliation' && <StockReconciliationScreen />}
+              {activeTab === 'batch-tracking' && <BatchTrackingScreen />}
+              {activeTab === 'commission-report' && <CommissionReport />}
               {activeTab === 'settings' && <SettingsScreen />}
             </div>
           </div>
