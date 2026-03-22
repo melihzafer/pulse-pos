@@ -5,10 +5,13 @@ import './index.css'
 import './i18n'
 import './utils/seedData' // Auto-seed database
 import './utils/dbTest' // Database testing utilities
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 )
 

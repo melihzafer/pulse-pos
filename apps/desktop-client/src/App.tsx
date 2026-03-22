@@ -47,14 +47,14 @@ function App() {
 
   // Initialize DB
   useEffect(() => {
-    createDatabase().then(setDb);
+    createDatabase().then(d => setDb(d)).catch(e => console.error('RxDB init failed:', e));
   }, []);
 
   // Check setup state
   useEffect(() => {
     SetupService.isSetupComplete(DEFAULT_WORKSPACE_ID).then(complete => {
       setSetupComplete(complete);
-    });
+    }).catch(e => console.error('Setup check failed:', e));
   }, []);
 
   // IMPORTANT: All hooks must be called before any conditional returns
