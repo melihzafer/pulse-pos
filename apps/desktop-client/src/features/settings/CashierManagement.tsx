@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Edit2, Trash2, UserPlus, Shield, User as UserIcon, X } from 'lucide-react';
-import { db, Cashier } from '@pulse/core-logic';
+import { db, Cashier, hashSecret } from '@pulse/core-logic';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useSettingsStore } from './store';
@@ -117,7 +117,7 @@ export const CashierManagement: React.FC = () => {
 
         // Only update PIN if provided
         if (formData.pin_code) {
-          updateData.pin_code = formData.pin_code;
+          updateData.pin_code = await hashSecret(formData.pin_code);
         }
 
         await db.cashiers.update(editingCashier.id, updateData);
@@ -140,7 +140,7 @@ export const CashierManagement: React.FC = () => {
           id: crypto.randomUUID(),
           workspace_id: workspaceId || 'default',
           username: formData.username.trim(),
-          pin_code: formData.pin_code,
+          pin_code: await hashSecret(formData.pin_code),
           full_name: formData.full_name.trim(),
           role: formData.role,
           is_active: formData.is_active,

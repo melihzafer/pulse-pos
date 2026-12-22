@@ -1,7 +1,6 @@
 import { db } from '@pulse/core-logic';
-import { v4 as uuidv4 } from 'uuid';
+import { seedDatabase } from './seedData';
 
-const SAMPLE_WORKSPACE_ID = '550e8400-e29b-41d4-a716-446655440000';
 
 /**
  * Database Testing Utilities
@@ -37,7 +36,7 @@ export const dbTest = {
       const cashiers = await db.cashiers.toArray();
       console.log(`Found ${cashiers.length} cashiers:`);
       cashiers.forEach(c => {
-        console.log(`  ${c.is_active ? '✅' : '❌'} ${c.username} (${c.role}) - PIN: ${c.pin_code} ${c._deleted ? '[DELETED]' : ''}`);
+        console.log(`  ${c.is_active ? '✅' : '❌'} ${c.username} (${c.role}) ${c._deleted ? '[DELETED]' : ''}`);
       });
       return cashiers;
     } catch (error) {
@@ -46,82 +45,8 @@ export const dbTest = {
     }
   },
 
-  /**
-   * Create default admin
-   */
-  async createAdmin() {
-    console.log('🔑 Creating admin user...');
-    try {
-      const existing = await db.cashiers.where('username').equals('admin').first();
-      
-      if (existing) {
-        console.log('⚠️ Admin already exists:', existing);
-        return { status: 'exists', cashier: existing };
-      }
-
-      const adminId = uuidv4();
-      await db.cashiers.add({
-        id: adminId,
-        workspace_id: SAMPLE_WORKSPACE_ID,
-        username: 'admin',
-        pin_code: '1234',
-        full_name: 'Administrator',
-        is_active: true,
-        role: 'admin',
-        created_at: new Date().toISOString(),
-        _synced: false,
-        _dirty: true,
-      });
-
-      console.log('✅ Admin created!');
-      console.log('📋 Username: admin');
-      console.log('📋 PIN: 1234');
-      
-      return { status: 'created' };
-    } catch (error) {
-      console.error('❌ Error:', error);
-      return { status: 'error', error };
-    }
-  },
-
-  /**
-   * Test login
-   */
-  async testLogin(username: string = 'admin', pin: string = '1234') {
-    console.log('🔐 Testing login...');
-    console.log('Username:', username);
-    console.log('PIN:', pin);
-    
-    try {
-      const allCashiers = await db.cashiers.toArray();
-      console.log('Total cashiers:', allCashiers.length);
-      
-      const cashier = allCashiers.find(c => 
-        c.username.toLowerCase() === username.toLowerCase() &&
-        c.pin_code === pin &&
-        c.is_active &&
-        !c._deleted
-      );
-
-      if (cashier) {
-        console.log('✅ Login successful!');
-        console.log('User:', cashier.full_name);
-        console.log('Role:', cashier.role);
-        return { status: 'success', cashier };
-      } else {
-        console.log('❌ Login failed');
-        console.log('Looking for:', { username, pin });
-        console.log('Available cashiers:');
-        allCashiers.forEach(c => {
-          console.log(`  - ${c.username} / ${c.pin_code} (active: ${c.is_active}, deleted: ${c._deleted})`);
-        });
-        return { status: 'failed' };
-      }
-    } catch (error) {
-      console.error('❌ Error:', error);
-      return { status: 'error', error };
-    }
-  },
+  /** Add sample products and customers to empty tables */
+  seedDemoData: () => seedDatabase(),
 
   /**
    * Delete all cashiers (for testing)
@@ -168,8 +93,6 @@ if (typeof window !== 'undefined') {
   console.log('🔧 Database test utilities loaded. Type "dbTest" in console to see available commands.');
   console.log('   dbTest.checkDb() - Check database status');
   console.log('   dbTest.listCashiers() - List all cashiers');
-  console.log('   dbTest.createAdmin() - Create admin user');
-  console.log('   dbTest.testLogin() - Test login with admin/1234');
   console.log('   dbTest.deleteAllCashiers() - Delete all cashiers');
   console.log('   dbTest.resetDb() - Reset entire database');
 }

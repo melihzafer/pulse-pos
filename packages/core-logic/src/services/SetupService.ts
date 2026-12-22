@@ -1,18 +1,16 @@
 import { db, LocalWorkspaceSettings } from '../database/dexieDb';
 import type { WorkspaceSettings } from '../types';
 import { AuthService } from './AuthService';
+import { DemoDataService } from './DemoDataService';
 import { TaxService } from './TaxService';
 
 export const SetupService = {
   /**
-   * Check if workspace has completed setup
+   * Setup is done once an account exists. Installs from before the wizard have
+   * accounts but no workspace settings and must not be asked to create an admin.
    */
-  async isSetupComplete(workspaceId: string): Promise<boolean> {
-    const settings = await db.workspace_settings
-      .where('workspace_id')
-      .equals(workspaceId)
-      .first();
-    return settings?.setup_completed === true;
+  async isSetupComplete(): Promise<boolean> {
+    return !(await AuthService.needsSetup());
   },
 
   /**
@@ -27,7 +25,8 @@ export const SetupService = {
   },
 
   /**
-   * Run initial workspace setup
+   * Run initial workspace setup. The admin account is written last: if anything
+   * before it fails, the wizard opens again and can simply be repeated.
    */
   async runSetup(data: {
     workspaceId: string;
@@ -38,9 +37,9 @@ export const SetupService = {
     defaultTaxType?: 'inclusive' | 'exclusive';
     receiptHeader?: string;
     receiptFooter?: string;
-    adminUsername?: string;
-    adminPassword?: string;
-    adminPin?: string;
+    adminUsername: string;
+    adminPassword: string;
+    adminPin: string;
     seedDemoData?: boolean;
   }): Promise<WorkspaceSettings> {
     const {
@@ -54,9 +53,12 @@ export const SetupService = {
       receiptFooter,
     } = data;
 
-    // 1. Create workspace settings
+    if (!(await AuthService.needsSetup())) throw new Error('Setup is already complete');
+
+    // 1. Save workspace settings
+    const previous = await this.getSettings(workspaceId);
     const settings: LocalWorkspaceSettings = {
-      id: crypto.randomUUID(),
+      id: previous?.id ?? crypto.randomUUID(),
       workspace_id: workspaceId,
       setup_completed: true,
       business_name: businessName,
@@ -71,13 +73,22 @@ export const SetupService = {
       _dirty: true,
     };
 
-    await db.workspace_settings.add(settings);
+    await db.workspace_settings.put(settings);
 
-    // 2. Initialize auth (roles, permissions, default admin)
-    await AuthService.initializeAuth(workspaceId);
-
-    // 3. Initialize default tax rules
+    // 2. Initialize default tax rules
     await TaxService.initializeDefaultTaxRules(workspaceId, defaultTaxRate, defaultTaxType);
+
+    // 3. Sample products and customers, only when asked for
+    if (data.seedDemoData) await DemoDataService.seed(workspaceId);
+
+    // 4. Create roles, permissions and the admin account
+    await AuthService.createFirstAdmin({
+      workspaceId,
+      username: data.adminUsername.trim(),
+      fullName: data.adminUsername.trim(),
+      password: data.adminPassword,
+      pin: data.adminPin,
+    });
 
     return settings;
   },
@@ -105,21 +116,4 @@ export const SetupService = {
     });
   },
 
-  /**
-   * Quick setup with sensible defaults (for dev/testing)
-   */
-  async quickSetup(workspaceId: string): Promise<WorkspaceSettings> {
-    const existing = await this.getSettings(workspaceId);
-    if (existing?.setup_completed) {
-      return existing;
-    }
-
-    return this.runSetup({
-      workspaceId,
-      businessName: 'My Store',
-      defaultCurrency: 'BGN',
-      defaultTaxRate: 20,
-      defaultTaxType: 'exclusive',
-    });
-  },
 };

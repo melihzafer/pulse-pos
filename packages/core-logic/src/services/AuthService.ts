@@ -1,8 +1,7 @@
-import { db, LocalUser, LocalRole, LocalActivityLog } from '../database/dexieDb';
+import { db, Cashier, LocalUser, LocalRole, LocalActivityLog } from '../database/dexieDb';
 import type { User, Role, Permission, ActivityLogAction } from '../types';
-import { hash as bcryptHash, compare as bcryptCompare } from 'bcrypt-ts';
-
-const BCRYPT_ROUNDS = 10;
+import { hashSecret, verifySecret } from '../utils/credentials';
+import { LoginThrottle } from './LoginThrottle';
 
 // Default permissions for the system
 export const DEFAULT_PERMISSIONS: Permission[] = [
@@ -101,37 +100,13 @@ export const DEFAULT_ROLES: Omit<Role, 'id' | 'workspace_id' | 'created_at'>[] =
   },
 ];
 
-// Secure password hashing with bcrypt
-async function hashPin(pin: string): Promise<string> {
-  return bcryptHash(pin, BCRYPT_ROUNDS);
-}
-
-async function hashPassword(password: string): Promise<string> {
-  return bcryptHash(password, BCRYPT_ROUNDS);
-}
-
-async function verifyHash(plain: string, hash: string): Promise<boolean> {
-  // Support legacy hashes during migration (prefix-based detection)
-  if (hash.startsWith('pin_') || hash.startsWith('pwd_')) {
-    return legacyHash(plain, hash.startsWith('pin_') ? 'pin_' : 'pwd_') === hash;
-  }
-  return bcryptCompare(plain, hash);
-}
-
-// Legacy hash kept only for verifying old records during migration
-function legacyHash(input: string, prefix: string): string {
-  let hash = 0;
-  for (let i = 0; i < input.length; i++) {
-    const char = input.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
-  }
-  return prefix + Math.abs(hash).toString(16);
-}
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const accountKey = (username: string) => `login:${username.trim().toLowerCase()}`;
 
 export const AuthService = {
   /**
-   * Initialize default permissions, roles, and admin user
+   * Initialize default permissions and roles. The first admin is created by the
+   * owner in the setup wizard, there is no default account.
    */
   async initializeAuth(workspaceId: string): Promise<void> {
     // Check if already initialized
@@ -150,11 +125,8 @@ export const AuthService = {
     }
 
     // Add default roles
-    const roleIds: Record<string, string> = {};
     for (const roleData of DEFAULT_ROLES) {
       const roleId = crypto.randomUUID();
-      roleIds[roleData.name] = roleId;
-      
       const role: LocalRole = {
         id: roleId,
         workspace_id: workspaceId,
@@ -165,96 +137,80 @@ export const AuthService = {
       };
       await db.roles.add(role);
     }
+  },
 
-    // Create default admin user
-    const adminUser: LocalUser = {
-      id: crypto.randomUUID(),
-      workspace_id: workspaceId,
-      username: 'admin',
-      email: 'admin@pulse.local',
-      password_hash: await hashPassword('admin123'),
-      full_name: 'System Administrator',
-      role_id: roleIds['Admin'],
-      is_active: true,
-      pin_code: await hashPin('1234'),
-      commission_rate: 0,
-      created_at: new Date().toISOString(),
-      _synced: false,
-      _dirty: true,
-    };
-    await db.users.add(adminUser);
+  /** True until the first account exists on this device. */
+  async needsSetup(): Promise<boolean> {
+    const [users, cashiers] = await Promise.all([
+      db.users.filter(u => !u._deleted).count(),
+      db.cashiers.filter(c => !c._deleted).count(),
+    ]);
+    return users + cashiers === 0;
+  },
 
-    console.log('Auth system initialized with default admin user (admin/admin123, PIN: 1234)');
+  /** Creates the owner account chosen during first-run setup. */
+  async createFirstAdmin(data: {
+    workspaceId: string;
+    username: string;
+    fullName: string;
+    password: string;
+    pin: string;
+  }): Promise<User> {
+    if (!(await this.needsSetup())) throw new Error('Setup is already complete');
+    await this.initializeAuth(data.workspaceId);
+    const adminRole = await db.roles
+      .where('workspace_id')
+      .equals(data.workspaceId)
+      .filter(r => r.name === 'Admin')
+      .first();
+    if (!adminRole) throw new Error('Admin role is missing');
+    return this.createUser({ ...data, roleId: adminRole.id });
   },
 
   /**
    * Login with username and password
    */
   async loginWithPassword(username: string, password: string): Promise<User | null> {
-    const user = await db.users
-      .where('username')
-      .equals(username)
-      .first();
+    const users = await findUsers(username);
+    if (users.length === 0) return null;
 
-    if (!user || !user.is_active) {
-      return null;
+    await LoginThrottle.begin(accountKey(username));
+    for (const user of users) {
+      const { valid, needsRehash } = await verifySecret(password, user.password_hash, 'password');
+      if (!valid) continue;
+      await LoginThrottle.succeed(accountKey(username));
+      return finishLogin(user, needsRehash ? { password_hash: await hashSecret(password) } : {}, 'password');
     }
-
-    const valid = await verifyHash(password, user.password_hash);
-    if (!valid) {
-      return null;
-    }
-
-    // Migrate legacy hash to bcrypt on successful login
-    if (user.password_hash.startsWith('pwd_')) {
-      const newHash = await hashPassword(password);
-      await db.users.update(user.id, { password_hash: newHash, _dirty: true });
-    }
-
-    // Update last login
-    await db.users.update(user.id, {
-      last_login: new Date().toISOString(),
-      _dirty: true,
-    });
-
-    // Log activity
-    await this.logActivity(user.workspace_id, user.id, 'login', 'user', user.id, 'User logged in with password');
-
-    return user;
+    return null;
   },
 
   /**
-   * Login with PIN code (quick login for POS)
+   * Login with username and PIN (quick login for POS). Accounts from the older
+   * cashier table are accepted too. Both count as one attempt for the lockout.
    */
-  async loginWithPin(pin: string, workspaceId: string): Promise<User | null> {
-    const users = await db.users
-      .where('workspace_id')
-      .equals(workspaceId)
-      .filter(u => u.is_active && !!u.pin_code)
+  async loginWithPin(username: string, pin: string): Promise<{ user: User } | { cashier: Cashier } | null> {
+    const users = await findUsers(username);
+    const cashiers = await db.cashiers
+      .filter(c => sameName(c.username, username) && c.is_active && !c._deleted)
       .toArray();
+    if (users.length + cashiers.length === 0) return null;
 
+    await LoginThrottle.begin(accountKey(username));
     for (const user of users) {
-      const valid = await verifyHash(pin, user.pin_code!);
-      if (valid) {
-        // Migrate legacy hash to bcrypt on successful login
-        if (user.pin_code!.startsWith('pin_')) {
-          const newHash = await hashPin(pin);
-          await db.users.update(user.id, { pin_code: newHash, _dirty: true });
-        }
-
-        // Update last login
-        await db.users.update(user.id, {
-          last_login: new Date().toISOString(),
-          _dirty: true,
-        });
-
-        // Log activity
-        await this.logActivity(user.workspace_id, user.id, 'login', 'user', user.id, 'User logged in with PIN');
-
-        return user;
-      }
+      const { valid, needsRehash } = await verifySecret(pin, user.pin_code, 'pin');
+      if (!valid) continue;
+      await LoginThrottle.succeed(accountKey(username));
+      return { user: await finishLogin(user, needsRehash ? { pin_code: await hashSecret(pin) } : {}, 'PIN') };
     }
-
+    for (const cashier of cashiers) {
+      const { valid, needsRehash } = await verifySecret(pin, cashier.pin_code, 'pin');
+      if (!valid) continue;
+      await LoginThrottle.succeed(accountKey(username));
+      if (needsRehash) {
+        await db.cashiers.update(cashier.id, { pin_code: await hashSecret(pin), _dirty: true });
+      }
+      return { cashier };
+    }
     return null;
   },
 
@@ -309,7 +265,9 @@ export const AuthService = {
     hourlyRate?: number;
   }): Promise<User> {
     // Check if username exists
-    const existing = await db.users.where('username').equals(userData.username).first();
+    const [existing] = await db.users
+      .filter(u => sameName(u.username, userData.username) && !u._deleted)
+      .toArray();
     if (existing) {
       throw new Error('Username already exists');
     }
@@ -319,12 +277,12 @@ export const AuthService = {
       workspace_id: userData.workspaceId,
       username: userData.username,
       email: userData.email,
-      password_hash: await hashPassword(userData.password),
+      password_hash: await hashSecret(userData.password),
       full_name: userData.fullName,
       role_id: userData.roleId,
       location_id: userData.locationId,
       is_active: true,
-      pin_code: userData.pin ? await hashPin(userData.pin) : undefined,
+      pin_code: userData.pin ? await hashSecret(userData.pin) : undefined,
       employee_id: userData.employeeId,
       commission_rate: userData.commissionRate || 0,
       hourly_rate: userData.hourlyRate,
@@ -362,8 +320,8 @@ export const AuthService = {
     if (updates.roleId !== undefined) updateData.role_id = updates.roleId;
     if (updates.locationId !== undefined) updateData.location_id = updates.locationId;
     if (updates.isActive !== undefined) updateData.is_active = updates.isActive;
-    if (updates.password !== undefined) updateData.password_hash = await hashPassword(updates.password);
-    if (updates.pin !== undefined) updateData.pin_code = await hashPin(updates.pin);
+    if (updates.password !== undefined) updateData.password_hash = await hashSecret(updates.password);
+    if (updates.pin !== undefined) updateData.pin_code = await hashSecret(updates.pin);
     if (updates.employeeId !== undefined) updateData.employee_id = updates.employeeId;
     if (updates.commissionRate !== undefined) updateData.commission_rate = updates.commissionRate;
     if (updates.hourlyRate !== undefined) updateData.hourly_rate = updates.hourlyRate;
@@ -476,24 +434,27 @@ export const AuthService = {
    * Verify manager PIN for sensitive operations
    */
   async verifyManagerPin(pin: string, workspaceId: string): Promise<boolean> {
-    const users = await db.users
+    const key = `manager-pin:${workspaceId}`;
+    await LoginThrottle.begin(key);
+
+    const roles = await db.roles.where('workspace_id').equals(workspaceId).toArray();
+    const managerRoles = new Set(
+      roles
+        .filter(r => r.permissions.includes('pos.refund') || r.permissions.includes('pos.void'))
+        .map(r => r.id),
+    );
+    const managers = await db.users
       .where('workspace_id')
       .equals(workspaceId)
-      .filter(u => u.is_active && !!u.pin_code)
+      .filter(u => u.is_active && !u._deleted && !!u.pin_code && managerRoles.has(u.role_id))
       .toArray();
 
-    for (const user of users) {
-      const valid = await verifyHash(pin, user.pin_code!);
-      if (valid) {
-        const role = await db.roles.get(user.role_id);
-        if (!role) continue;
-        // Check if user has manager or admin level permissions
-        if (role.permissions.includes('pos.refund') || role.permissions.includes('pos.void')) {
-          return true;
-        }
+    for (const user of managers) {
+      if ((await verifySecret(pin, user.pin_code, 'pin')).valid) {
+        await LoginThrottle.succeed(key);
+        return true;
       }
     }
-
     return false;
   },
 
@@ -613,7 +574,7 @@ export const AuthService = {
    */
   async resetPassword(userId: string, newPassword: string): Promise<void> {
     await db.users.update(userId, {
-      password_hash: await hashPassword(newPassword),
+      password_hash: await hashSecret(newPassword),
       updated_at: new Date().toISOString(),
       _dirty: true,
     });
@@ -630,3 +591,13 @@ export const AuthService = {
     await db.roles.update(roleId, { _deleted: true, _dirty: true });
   },
 };
+
+const findUsers = (username: string): Promise<LocalUser[]> =>
+  db.users.filter(u => sameName(u.username, username) && u.is_active && !u._deleted).toArray();
+
+async function finishLogin(user: LocalUser, rehashed: Partial<LocalUser>, method: 'PIN' | 'password'): Promise<User> {
+  const updates: Partial<LocalUser> = { ...rehashed, last_login: new Date().toISOString(), _dirty: true };
+  await db.users.update(user.id, updates);
+  await AuthService.logActivity(user.workspace_id, user.id, 'login', 'user', user.id, `User logged in with ${method}`);
+  return { ...user, ...updates };
+}

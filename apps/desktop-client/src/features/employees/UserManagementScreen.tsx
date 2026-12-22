@@ -452,7 +452,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
     email: user?.email || '',
     first_name: user?.first_name || '',
     last_name: user?.last_name || '',
-    pin_code: user?.pin_code || '',
+    pin_code: '', // stored as a hash, never shown
     role_id: user?.role_id || '',
     hourly_rate: user?.hourly_rate?.toString() || '',
     password: '',

@@ -464,7 +464,7 @@ export const UserSchema = z.object({
   location_id: z.string().uuid().optional(), // Assigned location
   role_id: z.string().uuid(),
   is_active: z.boolean().default(true),
-  pin_code: z.string().optional(), // 4-6 digit for quick POS login
+  pin_code: z.string().optional(), // bcrypt hash of a 4-6 digit PIN
   commission_rate: z.number().default(0), // Commission % (0-100)
   hourly_rate: z.number().optional(), // For payroll
   last_login: z.string().datetime().optional(),

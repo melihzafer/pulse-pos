@@ -4,4 +4,4 @@ export * from './date';
 export * from './barcode';
 export * from './upsell';
 export * from './currencyConfig';
-
+export * from './credentials';

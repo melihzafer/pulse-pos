@@ -2,6 +2,17 @@ import { useState } from 'react';
 import { SetupService } from '@pulse/core-logic';
 import { toast } from 'sonner';
 
+const MIN_PASSWORD_LENGTH = 10;
+
+/** Empty when the account is fine. The PIN length matches what the login screen accepts. */
+function checkAdmin({ username, password, pin }: AdminInfo): string {
+  if (username.trim().length < 3) return 'Username must be at least 3 characters';
+  if (password.length < MIN_PASSWORD_LENGTH) return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  if (pin.length < 4 || pin.length > 6) return 'PIN must be 4-6 digits';
+  if (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin)) return 'Choose a PIN that is harder to guess';
+  return '';
+}
+
 interface SetupWizardProps {
   workspaceId: string;
   onComplete: () => void;
@@ -29,10 +40,10 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
   const [step, setStep] = useState<Step>('welcome');
   const [business, setBusiness] = useState<BusinessInfo>({
     businessName: '',
-    currency: 'USD',
+    currency: 'EUR',
   });
   const [admin, setAdmin] = useState<AdminInfo>({
-    username: 'admin',
+    username: '',
     password: '',
     pin: '',
   });
@@ -40,30 +51,27 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
     taxRate: 20,
     taxType: 'exclusive',
   });
+  const [demoData, setDemoData] = useState(false);
+  const [quick, setQuick] = useState(false);
   const [error, setError] = useState('');
 
-  const handleQuickSetup = async () => {
-    setStep('completing');
-    try {
-      await SetupService.quickSetup(workspaceId);
-      toast.success('Setup complete! Default admin created (admin / admin123, PIN: 1234)');
-      onComplete();
-    } catch (err) {
-      setError(String(err));
-      setStep('welcome');
-    }
+  /** Quick setup keeps the default business and tax values but still needs an owner account. */
+  const start = (quickSetup: boolean) => {
+    setError('');
+    setQuick(quickSetup);
+    setDemoData(quickSetup);
+    setStep(quickSetup ? 'admin' : 'business');
+  };
+
+  const handleAdminNext = () => {
+    const problem = checkAdmin(admin);
+    setError(problem);
+    if (problem) return;
+    if (quick) handleFinish();
+    else setStep('tax');
   };
 
   const handleFinish = async () => {
-    if (!admin.password || admin.password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
-    }
-    if (!admin.pin || admin.pin.length < 4) {
-      setError('PIN must be at least 4 digits');
-      return;
-    }
-
     setStep('completing');
     setError('');
     try {
@@ -76,12 +84,13 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
         adminUsername: admin.username,
         adminPassword: admin.password,
         adminPin: admin.pin,
+        seedDemoData: demoData,
       });
-      toast.success('Setup complete!');
+      toast.success('Setup complete! Sign in with your new account.');
       onComplete();
     } catch (err) {
-      setError(String(err));
-      setStep('tax');
+      setError(err instanceof Error ? err.message : String(err));
+      setStep(quick ? 'admin' : 'tax');
     }
   };
 
@@ -126,16 +135,16 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
             </p>
             <div className="space-y-3">
               <button
-                onClick={() => { setError(''); setStep('business'); }}
+                onClick={() => start(false)}
                 className="w-full py-3 px-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-medium"
               >
                 Custom Setup
               </button>
               <button
-                onClick={handleQuickSetup}
+                onClick={() => start(true)}
                 className="w-full py-3 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition font-medium"
               >
-                Quick Setup (Demo Defaults)
+                Quick Setup (with sample products)
               </button>
             </div>
           </div>
@@ -216,7 +225,7 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
                   type="password"
                   value={admin.password}
                   onChange={(e) => setAdmin(prev => ({ ...prev, password: e.target.value }))}
-                  placeholder="Min. 6 characters"
+                  placeholder={`Min. ${MIN_PASSWORD_LENGTH} characters`}
                   className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
                 />
               </div>
@@ -229,24 +238,24 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
                   inputMode="numeric"
                   value={admin.pin}
                   onChange={(e) => setAdmin(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '') }))}
-                  placeholder="Min. 4 digits"
-                  maxLength={8}
+                  placeholder="4-6 digits"
+                  maxLength={6}
                   className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
                 />
               </div>
             </div>
             <div className="flex gap-3">
               <button
-                onClick={() => setStep('business')}
+                onClick={() => { setError(''); setStep(quick ? 'welcome' : 'business'); }}
                 className="flex-1 py-2.5 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition"
               >
                 Back
               </button>
               <button
-                onClick={() => { setError(''); setStep('tax'); }}
+                onClick={handleAdminNext}
                 className="flex-1 py-2.5 px-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-medium"
               >
-                Next
+                {quick ? 'Complete Setup' : 'Next'}
               </button>
             </div>
           </div>
@@ -285,6 +294,15 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
                 </select>
               </div>
             </div>
+            <label className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={demoData}
+                onChange={(e) => setDemoData(e.target.checked)}
+                className="w-4 h-4"
+              />
+              Add sample products and customers to try the app
+            </label>
             <div className="flex gap-3">
               <button
                 onClick={() => setStep('admin')}

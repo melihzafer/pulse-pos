@@ -1,4 +1,5 @@
 import Dexie, { Table } from 'dexie';
+import { DEFAULT_WORKSPACE_ID, PLACEHOLDER_WORKSPACE_ID } from './workspace';
 import type { 
   Product, Sale, SaleItem, StockMovement, Workspace, ParkedSale, Shift, CashTransaction, 
   Customer, ProductBarcode, Promotion, Supplier, ProductSupplier, PurchaseOrder, PurchaseOrderItem,
@@ -84,11 +85,18 @@ export interface PayItForwardItem {
   _dirty?: boolean;
 }
 
+/** Failed login counter per account. Local to the device, never synced. */
+export interface LoginThrottleState {
+  id: string;
+  failures: number;
+  locked_until: number;
+}
+
 export interface Cashier {
   id: string;
   workspace_id: string;
   username: string;
-  pin_code: string; // 4-6 digit PIN
+  pin_code: string; // bcrypt hash of a 4-6 digit PIN (plain digits before migration)
   full_name: string;
   is_active: boolean;
   role: 'admin' | 'manager' | 'cashier';
@@ -358,6 +366,7 @@ export class PulseDatabase extends Dexie {
   commission_rates!: Table<LocalCommissionRate, string>;
   commission_earned!: Table<LocalCommissionEarned, string>;
   commission_payouts!: Table<LocalCommissionPayout, string>;
+  login_throttle!: Table<LoginThrottleState, string>;
 
   constructor() {
     super('PulseDB');
@@ -553,6 +562,19 @@ export class PulseDatabase extends Dexie {
       commission_rates: 'id, workspace_id, user_id, is_active, *_synced, *_dirty',
       commission_earned: 'id, workspace_id, user_id, sale_id, status, created_at, *_synced, *_dirty',
       commission_payouts: 'id, workspace_id, user_id, status, *_synced, *_dirty'
+    });
+
+    // Login lockout, and one workspace id for all local data (see workspace.ts)
+    this.version(24).stores({
+      login_throttle: 'id'
+    }).upgrade(async tx => {
+      const tables = this.tables.filter(table => 'workspace_id' in table.schema.idxByName);
+      for (const { name } of tables) {
+        await tx.table(name)
+          .where('workspace_id')
+          .equals(PLACEHOLDER_WORKSPACE_ID)
+          .modify({ workspace_id: DEFAULT_WORKSPACE_ID });
+      }
     });
   }
 }
