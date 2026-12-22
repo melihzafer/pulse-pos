@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input, Segmented, Select } from '../../../components/ui';
 import { toDateInput } from '../../../lib/format';
@@ -6,6 +6,28 @@ import { resolvePeriod, type Period, type PeriodKey } from '../../reports/period
 
 const ALL: PeriodKey[] = ['today', 'yesterday', '7d', '30d', 'week', 'month', 'year', 'custom'];
 const QUICK: PeriodKey[] = ['today', 'yesterday', '7d', '30d', 'custom'];
+
+/** Anything earlier is a year that is still being typed */
+const FLOOR = '2000-01-01';
+
+/** Keeps what is being typed, and reports only full, sensible dates */
+const DateInput: React.FC<{ label: string; value: string; onPick: (day: string) => void }> = ({ label, value, onPick }) => {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <Input
+      type="date"
+      className="!w-auto"
+      aria-label={label}
+      value={text}
+      min={FLOOR}
+      max={toDateInput()}
+      onChange={(e) => { setText(e.target.value); if (e.target.value >= FLOOR) onPick(e.target.value); }}
+      // An emptied or half typed date goes back to the day on screen
+      onBlur={() => setText(value)}
+    />
+  );
+};
 
 interface DateRangePickerProps {
   value: Period;
@@ -37,15 +59,11 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChang
       {value.key === 'custom' && (
         <div className="flex items-center gap-2">
           {(['fromDate', 'toDate'] as const).map((field) => (
-            <Input
+            <DateInput
               key={field}
-              type="date"
-              className="!w-auto"
-              aria-label={t(field === 'fromDate' ? 'period.from' : 'period.to')}
+              label={t(field === 'fromDate' ? 'period.from' : 'period.to')}
               value={value[field]}
-              max={toDateInput()}
-              // An emptied date field keeps the previous day, the screen never goes blank
-              onChange={(e) => { if (e.target.value) onChange({ ...value, [field]: e.target.value }); }}
+              onPick={(day) => onChange({ ...value, [field]: day })}
             />
           ))}
         </div>

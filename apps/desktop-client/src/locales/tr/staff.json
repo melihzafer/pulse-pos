@@ -84,7 +84,7 @@
     "isInactive": "Pasif"
   },
   "userForm": {
-    "editTitle": "{{name}} düzenle",
+    "editTitle": "Düzenle: {{name}}",
     "fullName": "Ad soyad",
     "usernameHint": "Girişte bu yazılır",
     "ownRole": "Rolünü başkası değiştirebilir",
@@ -122,7 +122,7 @@
     "duplicate": "Çoğalt",
     "duplicateToChange": "Değiştirmek için çoğalt",
     "copyName": "{{name}} kopyası",
-    "editTitle": "{{name}} düzenle",
+    "editTitle": "Düzenle: {{name}}",
     "readOnly": "Hazır rol değiştirilemez.",
     "save": "Rolü kaydet",
     "saved": "{{name}} kaydedildi",
@@ -244,7 +244,7 @@
     },
     "employees_view": {
       "name": "Ekibi gör",
-      "about": "Mesai saatinde herkesin saatleri"
+      "about": "Mesai ekranında herkesin saatleri"
     },
     "employees_manage": {
       "name": "Personel yönetimi",
@@ -284,10 +284,10 @@
     }
   },
   "clock": {
-    "title": "Mesai saati",
+    "title": "Mesai",
     "mine": "Benim saatlerim",
     "team": "Ekip",
-    "colleague": "Arkadaşın için bas",
+    "colleague": "İş arkadaşı için",
     "range": "{{from}} – {{to}}",
     "previousWeek": "Önceki hafta",
     "nextWeek": "Sonraki hafta",
@@ -363,7 +363,7 @@
     "saved": "{{name}} saatleri kaydedildi"
   },
   "log": {
-    "title": "İşlem kayıtları",
+    "title": "İşlem kaydı",
     "search": "Ara",
     "who": "Kim",
     "what": "Ne yaptı",
@@ -418,7 +418,7 @@
     "gift_card": "Hediye kartı",
     "customer": "Müşteri",
     "debt": "Müşteri borcu",
-    "layaway": "Kaparolu satış",
+    "layaway": "Taksitli satış",
     "promotion": "Kampanya",
     "supplier": "Tedarikçi",
     "purchase_order": "Satın alma siparişi",
@@ -490,7 +490,7 @@
     },
     "shopName": "İşletme adı",
     "address": "Adres",
-    "vatNumber": "KDV numarası",
+    "vatNumber": "Vergi numarası",
     "taxRate": "KDV oranı, %",
     "taxHint": "Raf fiyatlarına KDV dahil. Para birimi: EUR",
     "nameRequired": "İşletme adını yaz",

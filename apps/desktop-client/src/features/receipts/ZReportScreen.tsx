@@ -114,6 +114,10 @@ export const ZReportScreen: React.FC = () => {
   const cancelled = data?.cancelled;
   const counted = shift?.status === 'closed' ? shift.end_cash_actual : undefined;
 
+  // A day with only drawer movements, collected payments or a shift still has a report to print
+  const nothingHappened = !shift && summary !== undefined && !shifts?.length && !cancelled?.voidCount
+    && [summary.salesCount, summary.refunds, summary.cash.payIn, summary.cash.payOut, summary.layawayPayments, summary.debtPayments].every((n) => !n);
+
   const shiftLabel = (s: StoredShift) =>
     `${formatTime(s.start_time)} – ${s.end_time ? formatTime(s.end_time) : t('z.stillOpen')}, ${nameOf(s.user_id)}`;
 
@@ -195,7 +199,7 @@ export const ZReportScreen: React.FC = () => {
       title={t('z.title')}
       actions={
         <>
-          <Button icon={Printer} onClick={print} loading={printing} disabled={!summary || (summary.salesCount === 0 && !shift && !summary.refunds && !cancelled?.voidCount)}>{t('print.button')}</Button>
+          <Button icon={Printer} onClick={print} loading={printing} disabled={!summary || nothingHappened}>{t('print.button')}</Button>
           {openShift && canCloseShift && <Button variant="primary" onClick={() => setClosing(true)}>{t('shift.close')}</Button>}
         </>
       }

@@ -10,7 +10,7 @@
   "sections": {
     "label": "Settings sections",
     "business": "Business",
-    "till": "Till",
+    "till": "Register",
     "printer": "Printer",
     "receipts": "Receipts and tax",
     "notifications": "Notifications",
@@ -36,13 +36,13 @@
     "headerHint": "For example a greeting or opening hours",
     "footer": "Text below the total",
     "footerHint": "For example your return rules",
-    "displayTitle": "On the till and receipt",
+    "displayTitle": "On the register and receipt",
     "dual": "Show BGN next to EUR",
     "dualHint": "Totals and change in both, at 1 EUR = {{rate}} BGN",
     "designer": "Receipt designer"
   },
   "till": {
-    "title": "Till",
+    "title": "Register",
     "description": "These apply to this computer and save at once",
     "enableShifts": "Cash shifts",
     "enableShiftsHint": "Open the drawer with a float and count it at the end",
@@ -56,7 +56,7 @@
     "moveStock": "Product stock will switch to what is recorded for {{name}}. The current numbers are kept for the location you are leaving.",
     "moveLabel": "New sales count for {{name}}. Stock numbers stay as they are.",
     "moveConfirm": "Change location",
-    "moved": "This till is now at {{name}}"
+    "moved": "This register is now at {{name}}"
   },
   "printer": {
     "title": "Receipt printer",
@@ -111,7 +111,7 @@
     "lockOff": "Never",
     "lockAfter": "After {{minutes}} min",
     "locationTitle": "Location",
-    "location": "This till is at",
+    "location": "This register is at",
     "locationHint": "Sales and shifts on this computer count for it"
   },
   "data": {
@@ -151,7 +151,7 @@
     "status": "Status",
     "active": "Active",
     "inactive": "Inactive",
-    "thisTill": "This till",
+    "thisTill": "This register",
     "useForTill": "Use this computer at {{name}}",
     "edit": "Edit {{name}}",
     "activate": "Activate {{name}}",
@@ -274,7 +274,7 @@
     "salesChart": "Sales by location",
     "profitChart": "Revenue and profit",
     "noSales": "No sales in this period",
-    "noSalesHint": "Choose a longer period. Sales appear here as soon as a till records them.",
+    "noSalesHint": "Choose a longer period. Sales appear here as soon as a register records them.",
     "export": "Export to Excel",
     "exported": "{{file}} is ready. Choose where to keep it.",
     "exportFailed": "The Excel file could not be made",

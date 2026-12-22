@@ -70,7 +70,7 @@
     "heightHint": "2 to 80 points",
     "alignment": "Alignment",
     "left": "Left",
-    "center": "Centre",
+    "center": "Center",
     "right": "Right",
     "size": "Text size",
     "sizes": {
@@ -206,6 +206,8 @@
     "selectAll": "Select all ({{count}})",
     "useStock": "Match stock",
     "useStockHint": "Sets one label for each unit in stock",
+    "noStockSkipped_one": "{{count}} product without stock was removed from the selection",
+    "noStockSkipped_other": "{{count}} products without stock were removed from the selection",
     "clear": "Clear selection",
     "selected_one": "{{count}} product selected",
     "selected_other": "{{count}} products selected",

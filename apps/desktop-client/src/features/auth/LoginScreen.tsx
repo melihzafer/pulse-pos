@@ -22,6 +22,8 @@ export const LoginScreen: React.FC = () => {
   const [mode, setMode] = useState<LoginMode>('pin');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Only a rejected sign-in has something that could have been forgotten
+  const [rejected, setRejected] = useState(false);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const secretRef = useRef<HTMLInputElement>(null);
@@ -44,6 +46,7 @@ export const LoginScreen: React.FC = () => {
   const changeSecret = (value: string) => {
     setSecret(value);
     setError('');
+    setRejected(false);
   };
   const pick = (name: string) => {
     setUsername(name);
@@ -64,6 +67,7 @@ export const LoginScreen: React.FC = () => {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || secondsLeft) return;
+    setRejected(false);
     if (!username.trim()) {
       setError(t('login.usernameRequired'));
       usernameRef.current?.focus();
@@ -88,6 +92,7 @@ export const LoginScreen: React.FC = () => {
       }
       changeSecret('');
       setError(t(mode === 'pin' ? 'login.wrongPin' : 'login.wrongPassword'));
+      setRejected(true);
       secretRef.current?.focus();
     } catch (caught) {
       changeSecret('');
@@ -129,7 +134,7 @@ export const LoginScreen: React.FC = () => {
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
-                onChange={(e) => { setUsername(e.target.value); setError(''); setLockedUntil(0); }}
+                onChange={(e) => { setUsername(e.target.value); setError(''); setRejected(false); setLockedUntil(0); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && username.trim() && !secret) {
                     e.preventDefault();
@@ -180,7 +185,7 @@ export const LoginScreen: React.FC = () => {
             {message && (
               <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
                 {message}
-                {!secondsLeft && <span className="block text-ink-muted">{t('login.forgot')}</span>}
+                {!secondsLeft && rejected && <span className="block text-ink-muted">{t('login.forgot')}</span>}
               </p>
             )}
 

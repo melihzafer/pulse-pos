@@ -50,7 +50,8 @@ export function ReceivePurchaseOrderModal({ purchaseOrder, onClose, onSuccess }:
     const barcodes = await db.product_barcodes.filter((b) => !b._deleted).toArray();
     const variants = await db.product_variants.where('product_id').anyOf(rows.map((r) => r.item.product_id))
       .filter((v) => !v._deleted && v.is_active).sortBy('name');
-    return { rows, barcodes, variants };
+    const links = await db.product_suppliers.where('supplier_id').equals(purchaseOrder.supplier_id).filter((l) => !l._deleted).toArray();
+    return { rows, barcodes, variants, links };
   }, [purchaseOrder.id]);
 
   const open = (data?.rows ?? [])
@@ -88,11 +89,17 @@ export function ReceivePurchaseOrderModal({ purchaseOrder, onClose, onSuccess }:
 
   useBarcodeScanner({
     onScan: (code) => {
-      const extra = data?.barcodes.find((b) => b.barcode === code);
-      const line = lines.find((l) => l.variant && [l.variant.barcode, l.variant.sku].includes(code))
-        ?? lines.find((l) => [l.product?.barcode, l.product?.sku].includes(code) || l.item.product_id === extra?.product_id);
+      // The same codes, ignoring case, that add a product to an order (findByCode in catalog.ts)
+      const wanted = code.trim().toLowerCase();
+      const is = (value: string | undefined) => value?.toLowerCase() === wanted;
+      const ofVariant = (v: ProductVariant) => is(v.barcode) || is(v.sku);
+      const supplierCode = (productId: string) => data?.links.some((l) => l.product_id === productId && is(l.supplier_sku));
+      const direct = lines.find((l) => l.variant && ofVariant(l.variant))
+        ?? lines.find((l) => is(l.product?.barcode) || is(l.product?.sku) || supplierCode(l.item.product_id));
+      const extra = direct ? undefined : data?.barcodes.find((b) => b.barcode === code.trim());
+      const line = direct ?? lines.find((l) => l.item.product_id === extra?.product_id);
       if (!line) { toast.error(t('receive.notOnOrder', { code })); return; }
-      if (line.variant && ![line.variant.barcode, line.variant.sku].includes(code)) {
+      if (line.variant && !ofVariant(line.variant)) {
         toast.error(t('receive.scanVariant', { name: line.item.product_name }));
         return;
       }

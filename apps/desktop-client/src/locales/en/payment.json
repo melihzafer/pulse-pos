@@ -134,6 +134,7 @@
     "handed": "Customer gave {{amount}}",
     "items": "Items",
     "discounts": "Discounts",
+    "beforeDiscounts": "Before discounts",
     "total": "Total",
     "vat": "Of which VAT {{rate}}",
     "vatMixed": "Of which VAT",

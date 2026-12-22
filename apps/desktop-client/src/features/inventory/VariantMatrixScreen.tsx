@@ -557,6 +557,9 @@ const Variants: React.FC<{ product: Product }> = ({ product }) => {
                     <th scope="row" className="h-12 py-2 pl-3 pr-1 text-left font-medium">
                       <span className={clsx('block whitespace-nowrap', !active && 'text-ink-faint')}>{v.name}</span>
                       {!active && <Badge>{t('variants.off')}</Badge>}
+                      {v.is_active && (v.stock_quantity <= 0
+                        ? <Badge tone="bad">{t('badge.out')}</Badge>
+                        : v.stock_quantity <= v.min_stock_level && <Badge tone="warn">{t('badge.low')}</Badge>)}
                     </th>
                     {cell(v, 'sku', t('form.sku'), 'font-mono', !active)}
                     {cell(v, 'barcode', t('col.barcode'), 'font-mono min-w-[8rem]', !active)}

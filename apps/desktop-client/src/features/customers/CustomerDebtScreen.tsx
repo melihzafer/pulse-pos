@@ -44,7 +44,13 @@ export const CustomerDebtScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate,
   const dialog = adding && (
     <OpenAccountDialog initial={adding.customer} onClose={() => setAdding(null)} onOpened={(id) => { setAdding(null); setOpenId(id); }} />
   );
-  if (openId) return <DebtAccountView accountId={openId} onBack={() => setOpenId(null)} onNavigate={onNavigate} />;
+  // An account reached through a link goes back to that customer's profile, not to the list
+  const back = async () => {
+    const account = wanted && openId ? await db.customer_debt_accounts.get(openId) : undefined;
+    if (onNavigate && account && (account.id === wanted || account.customer_id === wanted)) onNavigate('customers', { id: account.customer_id });
+    else setOpenId(null);
+  };
+  if (openId) return <DebtAccountView accountId={openId} onBack={() => void back()} onNavigate={onNavigate} />;
 
   const all = data ?? [];
   const owing = all.filter((a) => a.current_balance > 0);

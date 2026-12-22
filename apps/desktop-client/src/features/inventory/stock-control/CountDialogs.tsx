@@ -131,7 +131,7 @@ export const StartCountDialog: React.FC<{ workspaceId: string; locationId?: stri
     >
       <div className="space-y-4">
         <Field label={t('start.what')} error={sizes && !sizes[scope] ? t('start.empty') : undefined}>
-          <Select value={scope} onChange={(e) => setScope(e.target.value as CountScope)} data-autofocus>
+          <Select value={scope} onChange={(e) => setScope(e.target.value as CountScope)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void start(); } }} data-autofocus>
             {(['all', 'favourites', 'low'] as const).map((s) => (
               <option key={s} value={s}>{t(`scope.${s}`, { count: sizes?.[s] ?? 0 })}</option>
             ))}

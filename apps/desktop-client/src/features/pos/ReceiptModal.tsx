@@ -125,7 +125,12 @@ const ReceiptDialog: React.FC<{ saleId: string; onClose: () => void }> = ({ sale
           </ul>
 
           <dl className="space-y-1 text-sm">
-            {discounts > 0 && <Row label={t('receipt.discounts')} value={money(-discounts)} />}
+            {discounts > 0 && (
+              <>
+                <Row label={t('receipt.beforeDiscounts')} value={money(sumMoney([sale.total_amount, discounts]))} />
+                <Row label={t('receipt.discounts')} value={money(-discounts)} />
+              </>
+            )}
             <div className="flex justify-between gap-4 text-lg font-semibold">
               <dt>{t('receipt.total')}</dt>
               <dd className="tabular-nums">{money(sale.total_amount)}</dd>
@@ -137,7 +142,7 @@ const ReceiptDialog: React.FC<{ saleId: string; onClose: () => void }> = ({ sale
               />
             )}
             <div className="space-y-1 border-t border-line pt-1">
-              {salePayments(sale).map((payment, index) => {
+              {salePayments(sale).filter((payment) => payment.amount !== 0).map((payment, index) => {
                 const left = payment.reference ? data.cards.get(payment.reference) : undefined;
                 return (
                   <Row

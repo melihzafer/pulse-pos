@@ -26,7 +26,6 @@
     "allSales": "All sales",
     "noSalesEver": "Sales appear here after the first one.",
     "receipt": "Receipt {{number}}",
-    "noNumber": "Receipt without number",
     "lowStock_one": "{{count}} product is low or out of stock",
     "lowStock_other": "{{count}} products are low or out of stock",
     "expiring_one": "{{count}} batch is expired or expires within 7 days",

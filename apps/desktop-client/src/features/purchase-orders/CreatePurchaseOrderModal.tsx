@@ -280,6 +280,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess, draft, supplierId
               <dt><label htmlFor="po-tax" className="text-ink-muted">{t('totals.tax')}</label></dt>
               <dd><Input id="po-tax" inputMode="decimal" className="w-32 text-right" placeholder="0" aria-invalid={!(taxAmount >= 0) ? true : undefined} value={tax} onChange={(e) => change(() => setTax(e.target.value))} onKeyDown={noEnter} /></dd>
             </div>
+            {!(taxAmount >= 0) && <p role="alert" className="text-right text-bad">{t('form.badAmount')}</p>}
             {vatSuggestion > 0 && vatSuggestion !== taxAmount && (
               <div className="text-right">
                 <button type="button" className="rounded text-accent-ink hover:underline" onClick={() => change(() => setTax(vatSuggestion.toFixed(2)))}>
@@ -291,6 +292,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess, draft, supplierId
               <dt><label htmlFor="po-shipping" className="text-ink-muted">{t('totals.shipping')}</label></dt>
               <dd><Input id="po-shipping" inputMode="decimal" className="w-32 text-right" placeholder="0" aria-invalid={!(shippingAmount >= 0) ? true : undefined} value={shipping} onChange={(e) => change(() => setShipping(e.target.value))} onKeyDown={noEnter} /></dd>
             </div>
+            {!(shippingAmount >= 0) && <p role="alert" className="text-right text-bad">{t('form.badAmount')}</p>}
             <div className="flex justify-between border-t border-line-strong pt-2 text-base font-semibold">
               <dt>{t('totals.total')}</dt>
               <dd className="tabular-nums">{money(totals.total)}</dd>

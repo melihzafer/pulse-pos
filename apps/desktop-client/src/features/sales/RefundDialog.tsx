@@ -176,6 +176,7 @@ export const RefundDialog: React.FC<Props> = ({ sale, customer, refundable, retu
         <div>
           <p className="mb-1.5 font-medium text-ink">{t('refund.method')}</p>
           <Segmented size="lg" label={t('refund.method')} value={method} onChange={(m) => { setError(''); setMethod(m); }} options={methods.map((m) => ({ value: m, label: t(`method.${m}`) }))} />
+          {largest === 'food_voucher' && <p className="mt-1.5 text-warn">{t('refund.voucherPaid')}</p>}
           {tooMuchForCard && <p className="mt-1.5 text-bad" role="alert">{t('refund.cardLimit', { amount: money(cardLeft) })}</p>}
         </div>
 

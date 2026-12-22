@@ -27,6 +27,7 @@
   "row": {
     "favourite": "Favori",
     "adjust": "{{name}} stoğunu düzelt",
+    "history": "{{name}} stok geçmişi",
     "label": "{{name}} için fiyat etiketi yazdır",
     "delete": "{{name}} ürününü sil"
   },
@@ -51,7 +52,7 @@
   "form": {
     "addTitle": "Ürün ekle",
     "editTitle": "{{name}} ürününü düzenle",
-    "basics": "Temel",
+    "basics": "Temel bilgiler",
     "priceSection": "Fiyat",
     "stockSection": "Stok",
     "moreSection": "Diğer",
@@ -154,6 +155,7 @@
   },
   "history": {
     "tab": "Geçmiş",
+    "title": "Stok geçmişi",
     "when": "Ne zaman",
     "change": "Değişim",
     "why": "Neden",

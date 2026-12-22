@@ -98,7 +98,7 @@
     "password": "Password",
     "newPassword": "New password",
     "passwordRepeat": "Repeat password",
-    "passwordHint": "Optional. Till staff only need the PIN",
+    "passwordHint": "Optional. Register staff only need the PIN",
     "passwordRule": "At least 6 characters",
     "passwordDiffers": "The two passwords are different",
     "badEmail": "Check the email address",
@@ -167,7 +167,7 @@
       "about": "Lower the price of a sale"
     },
     "pos_price_override": {
-      "name": "Change prices at the till",
+      "name": "Change prices at the register",
       "about": "Type a different price while selling"
     },
     "pos_open_drawer": {
@@ -439,8 +439,8 @@
     "deactivated": "Deactivated {{name}}",
     "pinReset": "New PIN for {{name}}",
     "passwordReset": "New password for {{name}}",
-    "roleAdded": "Added role {{name}} with {{count}} permissions",
-    "roleSaved": "Changed role {{name}}, now {{count}} permissions",
+    "roleAdded": "Added role {{name}}. Permissions: {{count}}",
+    "roleSaved": "Changed role {{name}}. Permissions: {{count}}",
     "roleDeleted": "Deleted role {{name}}",
     "clockIn": "{{name}} clocked in",
     "clockOut": "{{name}} clocked out",

@@ -41,7 +41,7 @@ interface AddRequest {
 
 const TopButton: React.FC<{ icon: LucideIcon; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
   <Button size="lg" icon={icon} onClick={onClick} title={label} aria-label={label} className="!px-3">
-    <span className="hidden min-[1200px]:inline">{label}</span>
+    <span className="hidden min-[1500px]:inline">{label}</span>
   </Button>
 );
 
@@ -158,7 +158,10 @@ export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
     if (!text) return;
     const sku = text.toLowerCase();
     const bySku = products.find((p) => p.sku?.toLowerCase() === sku);
-    const found = (await marketService.findProduct(text)) ?? (bySku ? { product: bySku, quantity: 1 } : null);
+    const variantSku = [...variants.values()].flat().find((v) => v.sku?.toLowerCase() === sku);
+    const parent = variantSku && products.find((p) => p.id === variantSku.product_id);
+    const found: ScannedItemResult | null = (await marketService.findProduct(text))
+      ?? (bySku ? { product: bySku, quantity: 1 } : parent ? { product: parent, variant: variantSku, quantity: 1 } : null);
     // A long number is a code: a part of another product's barcode must not count
     const matches = found || /^\d{6,}$/.test(text) ? [] : searchProducts(products, variants, text);
     if (found) {
@@ -345,6 +348,7 @@ export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
           query={query}
           onClearSearch={() => setQuery('')}
           onProductClick={(product) => void add(product)}
+          onAddFirstProduct={hasPermission('inventory.view') && hasPermission('inventory.create') ? () => onNavigate('inventory', { new: '1' }) : undefined}
           status={<ConnectionStatus />}
         />
       </section>
@@ -391,7 +395,7 @@ export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
         onViewProfile={(id) => { close(); onNavigate('customers', { id }); }}
       />
       <SellGiftCardModal isOpen={dialog === 'giftCard'} onClose={close} />
-      <PayItForwardModal isOpen={dialog === 'payItForward'} onClose={close} products={products} />
+      <PayItForwardModal isOpen={dialog === 'payItForward'} onClose={close} products={products} variants={variants} />
       <ParkedSalesModal isOpen={dialog === 'parked'} onClose={close} onRestore={restore} />
       <ShortcutsHelpModal isOpen={dialog === 'help'} onClose={close} />
       {/* Read by screen readers when a customer is attached */}

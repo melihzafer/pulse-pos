@@ -67,6 +67,12 @@ export const CountInput: React.FC<CountInputProps> = ({ value, onCommit, onInval
       }}
       onBlur={commit}
       onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          pending.current = null;
+          setDraft(null);
+          return;
+        }
         if (e.key !== 'Enter') return;
         e.preventDefault();
         commit();

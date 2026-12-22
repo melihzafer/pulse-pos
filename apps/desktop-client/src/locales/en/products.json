@@ -25,8 +25,9 @@
     "age": "18+"
   },
   "row": {
-    "favourite": "Favourite",
+    "favourite": "Favorite",
     "adjust": "Adjust stock of {{name}}",
+    "history": "Stock history of {{name}}",
     "label": "Print price label for {{name}}",
     "delete": "Delete {{name}}"
   },
@@ -75,7 +76,7 @@
     "openVariants_other": "Open {{count}} variants",
     "minStock": "Minimum stock",
     "minStockHint": "At this level it counts as low.",
-    "favourite": "Favourite",
+    "favourite": "Favorite",
     "favouriteHint": "Shown as a quick button on the register.",
     "age": "Age restricted",
     "ageHint": "The register asks to check ID.",
@@ -103,7 +104,7 @@
     "discard": "Close without saving",
     "variantPrices": "Each variant has its own cost and price.",
     "variantMinStock": "Each variant has its own minimum stock.",
-    "unassigned": "{{quantity}} more are not on a variant and cannot be sold."
+    "unassigned": "Not on a variant, so not for sale: {{quantity}}."
   },
   "stock": {
     "title": "Stock",
@@ -134,7 +135,7 @@
     "reasonRequired": "Choose a reason.",
     "saved": "{{name}}: stock is now {{quantity}}",
     "failed": "Stock of {{name}} was not changed. Try again.",
-    "unassigned": "{{quantity}} are not on any variant. Hand them out on the Variants screen instead of adding them again here."
+    "unassigned": "Not on any variant: {{quantity}}. Hand them out on the Variants screen instead of adding them again here."
   },
   "reason": {
     "damaged": "Damaged",
@@ -154,6 +155,7 @@
   },
   "history": {
     "tab": "History",
+    "title": "Stock history",
     "when": "When",
     "change": "Change",
     "why": "Why",
@@ -167,9 +169,9 @@
     "products": "Products",
     "search": "Find a product",
     "introTitle": "Choose a product",
-    "introHint": "Variants are versions of one product, such as sizes or colours. Each has its own barcode, price and stock, and the register asks which one is sold.",
+    "introHint": "Variants are versions of one product, such as sizes or colors. Each has its own barcode, price and stock, and the register asks which one is sold.",
     "noProductsTitle": "No products yet",
-    "noProductsHint": "Add a product first, then give it sizes or colours here.",
+    "noProductsHint": "Add a product first, then give it sizes or colors here.",
     "base": "New variants start at {{price}}",
     "optionName": "New option",
     "optionNameExample": "Size",
@@ -210,12 +212,12 @@
     "all": "All",
     "allTo": "Put all on {{name}}",
     "tooMany": "Only {{quantity}} to hand out.",
-    "left": "{{quantity}} stay unassigned. The register cannot sell them until you hand them out.",
+    "left": "Still unassigned: {{quantity}}. The register cannot sell them until you hand them out.",
     "allHandedOut": "Everything is handed out.",
     "splitTitle": "{{quantity}} in stock not on any variant",
     "splitHint": "Enter how many go to each variant. You can also do this later.",
     "splitNotAllowed": "Someone who may adjust stock can hand it out to the variants.",
-    "backToProduct": "{{quantity}} go back to the product itself.",
+    "backToProduct": "Going back to the product itself: {{quantity}}.",
     "switchOffStale_one": "Switch off {{count}} variant that no longer matches",
     "switchOffStale_other": "Switch off {{count}} variants that no longer match",
     "withStock": "{{name}} ({{quantity}} in stock)",

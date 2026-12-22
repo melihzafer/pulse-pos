@@ -169,7 +169,7 @@
       "food_voucher": "Ваучер за храна",
       "gift_card": "Подаръчна карта",
       "store_credit": "Кредит в магазина",
-      "on_account": "На сметка"
+      "on_account": "На вересия"
     }
   },
   "example": {
@@ -206,6 +206,8 @@
     "selectAll": "Избери всички ({{count}})",
     "useStock": "Колкото наличността",
     "useStockHint": "Задава по един етикет за всяка налична бройка",
+    "noStockSkipped_one": "{{count}} продукт без наличност е премахнат от избора",
+    "noStockSkipped_other": "{{count}} продукта без наличност са премахнати от избора",
     "clear": "Изчисти избора",
     "selected_one": "Избран е {{count}} продукт",
     "selected_other": "Избрани са {{count}} продукта",

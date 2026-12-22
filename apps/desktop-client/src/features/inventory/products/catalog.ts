@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CodeTakenError, StockService, VariantService, db, roundMoney } from '@pulse/core-logic';
 import type { Product, ProductBarcode, ProductVariant } from '@pulse/core-logic';
-import { locale, parseAmount } from '../../../lib/format';
+import { amountText, locale, parseAmount } from '../../../lib/format';
 
 export interface ProductRow {
   product: Product;
@@ -41,9 +41,7 @@ export const parseQuantity = (text: string): number => {
   return /^(\d+\.?\d{0,3}|\.\d{1,3})$/.test(clean) ? Number(clean) : NaN;
 };
 
-/** An amount as it is put back into a text field, with the decimal mark of the app language */
-export const amountText = (value: number) =>
-  value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+export { amountText };
 
 export const quantityText = (value: number) => value.toLocaleString(locale(), { maximumFractionDigits: 3, useGrouping: false });
 

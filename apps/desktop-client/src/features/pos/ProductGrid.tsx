@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { Package, SearchX, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { db, logActivity, promotionCovers, useSettingsStore, type Promotion } from '@pulse/core-logic';
+import { db, logActivity, promotionCovers, useAuthStore, useSettingsStore, type Promotion } from '@pulse/core-logic';
 import { Button, EmptyState, Segmented, Select, Skeleton } from '../../components/ui';
 import { formatNumber, formatPercent, money } from '../../lib/format';
 import { searchProducts, type RegisterProduct, type VariantMap } from './catalog';
@@ -17,6 +17,8 @@ interface ProductGridProps {
   query: string;
   onClearSearch: () => void;
   onProductClick: (product: RegisterProduct) => void;
+  /** Given only to people who can add a product; fills an empty list */
+  onAddFirstProduct?: () => void;
   /** Sits to the right of the filters */
   status?: React.ReactNode;
 }
@@ -30,11 +32,12 @@ interface PromotionRules {
   min_amount?: number;
 }
 
-export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, promotions, loading, query, onClearSearch, onProductClick, status }) => {
+export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, promotions, loading, query, onClearSearch, onProductClick, onAddFirstProduct, status }) => {
   const { t } = useTranslation('pos');
   const [tab, setTab] = useState<'all' | 'favorites'>('all');
   const [category, setCategory] = useState('');
   const allowOversell = useSettingsStore((s) => s.allowOversell);
+  const canEdit = useAuthStore((s) => s.hasPermission('inventory.edit'));
 
   const categories = useMemo(
     () => [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => Boolean(c)))].sort((a, b) => a.localeCompare(b)),
@@ -47,6 +50,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, pr
     : products.filter((p) => (tab === 'all' || p.is_quick_key) && (!usableCategory || p.category?.trim() === usableCategory));
 
   const toggleFavorite = async (product: RegisterProduct) => {
+    if (!canEdit) return;
     const favorite = !product.is_quick_key;
     try {
       await db.products.update(product.id, { is_quick_key: favorite, updated_at: new Date().toISOString(), _dirty: true, _synced: false });
@@ -89,7 +93,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, pr
     const stock = options ? options.reduce((sum, v) => sum + Math.max(0, v.stock_quantity), 0) : product.stock_quantity ?? 0;
     const out = stock <= 0;
     const low = !out && !options && stock <= product.min_stock_level;
-    const prices = options?.map((v) => v.sale_price);
+    // The price shown is one that can be sold now; with nothing left, the usual prices
+    const sellable = options?.filter((v) => allowOversell || v.stock_quantity > 0);
+    const prices = (sellable?.length ? sellable : options)?.map((v) => v.sale_price);
     const from = prices && Math.min(...prices) !== Math.max(...prices);
     const offer = promotions
       .filter((p) => promotionCovers(p, product.id))
@@ -122,13 +128,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, pr
                 <span className="text-sm font-medium text-bad">{t('tile.out')}</span>
               ) : low ? (
                 <span className="text-sm font-medium text-warn">{t('tile.left', { count: stock, n: formatNumber(stock, 3) })}</span>
-              ) : options ? (
+              ) : options && !from ? (
                 <span className="text-sm text-ink-faint">{t('tile.options', { count: options.length })}</span>
               ) : null}
             </span>
           </span>
         </button>
-        <button
+        {canEdit && <button
           type="button"
           onClick={() => void toggleFavorite(product)}
           aria-pressed={product.is_quick_key}
@@ -137,7 +143,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, pr
           className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-ink-faint transition-colors hover:text-ink"
         >
           <Star size={18} className={clsx(product.is_quick_key && 'fill-current text-accent-ink')} aria-hidden />
-        </button>
+        </button>}
       </li>
     );
   };
@@ -181,12 +187,17 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, pr
             action={<Button size="lg" onClick={onClearSearch}>{t('grid.clearSearch')}</Button>}
           />
         ) : products.length === 0 ? (
-          <EmptyState icon={Package} title={t('grid.noProducts')} hint={t('grid.noProductsHint')} />
+          <EmptyState
+            icon={Package}
+            title={t('grid.noProducts')}
+            hint={t('grid.noProductsHint')}
+            action={onAddFirstProduct && <Button size="lg" variant="primary" onClick={onAddFirstProduct}>{t('grid.addProduct')}</Button>}
+          />
         ) : (
           <EmptyState
             icon={Star}
             title={t(tab === 'favorites' ? 'grid.noFavorites' : 'grid.noneInCategory')}
-            hint={tab === 'favorites' ? t('grid.noFavoritesHint') : undefined}
+            hint={tab === 'favorites' && canEdit ? t('grid.noFavoritesHint') : undefined}
             action={<Button size="lg" onClick={() => { setTab('all'); setCategory(''); }}>{t('grid.showAll')}</Button>}
           />
         )}

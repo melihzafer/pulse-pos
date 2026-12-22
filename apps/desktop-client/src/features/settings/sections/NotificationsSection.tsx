@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isSupabaseConfigured, useSettingsStore } from '@pulse/core-logic';
 import { Field, Input, Panel, Switch } from '../../../components/ui';
-import { parseAmount } from '../../../lib/format';
+import { amountText, parseAmount } from '../../../lib/format';
 import { FormPanel, logSetting, useSavedNote } from '../parts';
 
 type Toggle = 'soundEnabled' | 'lowStock' | 'highValueSale' | 'failedSync';
@@ -43,7 +43,7 @@ const Limits: React.FC = () => {
   const { t } = useTranslation('settings');
   const notifications = useSettingsStore((s) => s.notifications);
   const [stock, setStock] = useState(String(notifications.lowStockThreshold));
-  const [amount, setAmount] = useState(String(notifications.highValueThreshold));
+  const [amount, setAmount] = useState(amountText(notifications.highValueThreshold));
   const [errors, setErrors] = useState<{ stock?: string; amount?: string }>({});
   const dirty = stock.trim() !== String(notifications.lowStockThreshold) || parseAmount(amount) !== notifications.highValueThreshold;
 
@@ -62,7 +62,7 @@ const Limits: React.FC = () => {
     };
     useSettingsStore.getState().updateSettings({ notifications: { ...notifications, ...limits } });
     setStock(String(limits.lowStockThreshold));
-    setAmount(String(limits.highValueThreshold));
+    setAmount(amountText(limits.highValueThreshold));
     logSetting(`Notification limits: low stock ${limits.lowStockThreshold}, large sale ${limits.highValueThreshold}`);
     return true;
   };

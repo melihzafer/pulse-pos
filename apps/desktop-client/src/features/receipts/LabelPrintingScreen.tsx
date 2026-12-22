@@ -111,6 +111,18 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
     setSearch('');
   };
 
+  const matchStock = () => {
+    const next = new Map<string, string>();
+    for (const id of picked.keys()) {
+      const stock = products?.find((p) => p.id === id)?.stock_quantity ?? 0;
+      // Part of a unit (weighed goods) still gets one label
+      if (stock > 0) next.set(id, String(Math.min(LABEL_LIMITS.copies[1], Math.max(1, Math.floor(stock)))));
+    }
+    setPicked(next);
+    const skipped = picked.size - next.size;
+    if (skipped > 0) toast.info(t('labels.noStockSkipped', { count: skipped }), { id: 'label-stock' });
+  };
+
   const texts = { sku: t('labels.sku'), dualCurrency };
   const css = labelCss(settings);
 
@@ -219,10 +231,7 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
           <Button size="sm" disabled={shown.length === 0} onClick={() => update((m) => shown.forEach((p) => { if (!m.has(p.id)) m.set(p.id, String(settings.copies)); }))}>
             {t('labels.selectAll', { count: shown.length })}
           </Button>
-          <Button size="sm" disabled={picked.size === 0} title={t('labels.useStockHint')} onClick={() => update((m) => m.forEach((_, id) => {
-            const stock = Math.floor(products?.find((p) => p.id === id)?.stock_quantity ?? 0);
-            m.set(id, String(Math.min(LABEL_LIMITS.copies[1], Math.max(1, stock))));
-          }))}>
+          <Button size="sm" disabled={picked.size === 0} title={t('labels.useStockHint')} onClick={matchStock}>
             {t('labels.useStock')}
           </Button>
           <Button size="sm" variant="ghost" disabled={picked.size === 0} onClick={() => setPicked(new Map())}>{t('labels.clear')}</Button>

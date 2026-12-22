@@ -30,7 +30,7 @@ const MAX_AMOUNT = 1_000_000;
 
 export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, ...rest }) => (isOpen ? <ShiftDialog {...rest} /> : null);
 
-/** confirm() focuses its action button; here a repeated Enter must land on Cancel instead */
+/** A blind count is final, so a repeated Enter must land on Cancel. Only dangerous questions do that by themselves. */
 const confirmFromCancel = (options: Parameters<typeof confirm>[0]) => {
   const answer = confirm(options);
   window.setTimeout(() => [...document.querySelectorAll('[role=dialog]')].at(-1)?.querySelector<HTMLElement>('footer button')?.focus(), 50);
@@ -177,7 +177,7 @@ const ShiftDialog: React.FC<Omit<ShiftModalProps, 'isOpen'>> = ({ onClose, start
   const typed = [amount, reason, countText, note, ...Object.values(counts)].some((text) => text.trim() !== '');
   /** Escape, a click outside and the close button must not throw typed work away unasked */
   const leave = async () => {
-    if (typed && !(await confirmFromCancel({
+    if (typed && !(await confirm({
       title: t('discard.title'),
       message: t('discard.message'),
       confirmLabel: t('discard.action'),

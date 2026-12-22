@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Package, PackagePlus, Plus, SearchX, Star, Tags, Trash2 } from 'lucide-react';
+import { History, Package, PackagePlus, Plus, SearchX, Star, Tags, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { logActivity, sumMoney, useAuthStore } from '@pulse/core-logic';
@@ -198,7 +198,7 @@ export const InventoryGrid: React.FC<ScreenProps> = ({ onNavigate, params }) => 
             onRowClick={canEdit ? (r) => setEditing({ id: r.product.id }) : undefined}
             actions={(r) => (
               <>
-                {canAdjust && <IconButton size="sm" icon={PackagePlus} label={t('row.adjust', { name: r.product.name })} onClick={() => setAdjustingId(r.product.id)} />}
+                <IconButton size="sm" icon={canAdjust ? PackagePlus : History} label={t(canAdjust ? 'row.adjust' : 'row.history', { name: r.product.name })} onClick={() => setAdjustingId(r.product.id)} />
                 <IconButton size="sm" icon={Tags} label={t('row.label', { name: r.product.name })} onClick={() => onNavigate('label-printing', { id: r.product.id })} />
                 {canDelete && <IconButton size="sm" icon={Trash2} tone="danger" label={t('row.delete', { name: r.product.name })} onClick={() => void remove(r)} />}
               </>
@@ -213,7 +213,7 @@ export const InventoryGrid: React.FC<ScreenProps> = ({ onNavigate, params }) => 
           row={editingRow}
           initialBarcode={editing.barcode}
           onClose={() => { setEditing(null); search.current?.focus(); }}
-          onAdjust={canAdjust ? () => setAdjustingId(editing.id) : undefined}
+          onAdjust={() => setAdjustingId(editing.id)}
           onVariants={() => onNavigate('variants', { id: editing.id ?? '' })}
         />
       )}

@@ -267,7 +267,7 @@
       "about": "Добавя и променя доставчици"
     },
     "suppliers_orders": {
-      "name": "Поръчки към доставчици",
+      "name": "Поръчки за доставка",
       "about": "Поръчва и приема стока"
     },
     "locations_view": {
@@ -363,7 +363,7 @@
     "saved": "Часовете на {{name}} са запазени"
   },
   "log": {
-    "title": "Дневник на действията",
+    "title": "Дневник",
     "search": "Търсене",
     "who": "Кой",
     "what": "Какво",
@@ -396,8 +396,8 @@
     "price_override": "Смени цена",
     "stock_adjust": "Коригира наличност",
     "permission_change": "Смени права",
-    "clock_in": "Начало на смяна",
-    "clock_out": "Край на смяна",
+    "clock_in": "Отчете вход",
+    "clock_out": "Отчете изход",
     "settings_change": "Смени настройки"
   },
   "type": {
@@ -418,15 +418,15 @@
     "gift_card": "Подаръчна карта",
     "customer": "Клиент",
     "debt": "Задължение",
-    "layaway": "Капариране",
+    "layaway": "Разсрочена продажба",
     "promotion": "Промоция",
     "supplier": "Доставчик",
-    "purchase_order": "Поръчка към доставчик",
+    "purchase_order": "Поръчка за доставка",
     "location": "Обект",
-    "transfer": "Преместване",
-    "stock_transfer": "Преместване",
+    "transfer": "Прехвърляне на стока",
+    "stock_transfer": "Прехвърляне на стока",
     "settings": "Настройки",
-    "receipt_template": "Дизайн на бележка",
+    "receipt_template": "Дизайн на бележката",
     "commission_payout": "Изплатена комисиона"
   },
   "history": {
@@ -442,8 +442,8 @@
     "roleAdded": "Добавена роля {{name}}, брой права: {{count}}",
     "roleSaved": "Променена роля {{name}}, брой права: {{count}}",
     "roleDeleted": "Изтрита роля {{name}}",
-    "clockIn": "{{name}} започна смяна",
-    "clockOut": "{{name}} приключи смяна",
+    "clockIn": "{{name}} отчете вход",
+    "clockOut": "{{name}} отчете изход",
     "corrected": "Коригирани часове на {{name}}, {{date}}, {{times}}: {{note}}",
     "approvedOne": "Одобрени часове на {{name}}, {{date}}",
     "approvedMany": "Одобрени записи за време: {{count}}"

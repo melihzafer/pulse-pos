@@ -210,31 +210,21 @@ export const Cart: React.FC<CartProps> = ({
               const name = lineName(item);
               const promo = item.discount ? promotions.find((p) => p.id === item.appliedPromotionId)?.name ?? t('cart.discount') : undefined;
               return (
-                <li key={item.id} data-line={item.id} className="px-3 py-2">
-                  <div className="flex items-start justify-between gap-3 px-1">
-                    <p className="min-w-0 break-words text-base font-medium leading-5">{name}</p>
+                <li key={item.id} data-line={item.id} className="px-3 py-1">
+                  <div className="flex items-baseline justify-between gap-3 px-1">
+                    <p className="flex min-w-0 text-base font-medium leading-5" title={name}>
+                      <span className="truncate">{item.product.name}</span>
+                      {item.variant && <span className="ml-1 max-w-[50%] shrink-0 truncate">({item.variant.name})</span>}
+                    </p>
                     <p className="shrink-0 text-base font-semibold leading-5 tabular-nums">{money(item.subtotal)}</p>
                   </div>
-                  {!item.giftCard && (
-                    <p className="flex items-baseline justify-between gap-3 px-1 text-sm text-ink-muted">
-                      <span className="shrink-0 tabular-nums">{t('cart.each', { price: money(item.priceOverride ?? item.product.sale_price) })}</span>
-                      {item.isPayItForward && <span className="truncate text-accent-ink">{t('cart.donation')}</span>}
-                      {item.redeemedFromPifId && <span className="truncate text-accent-ink">{t('cart.freeGift')}</span>}
-                      {promo && (
-                        <span className="flex min-w-0 gap-2 text-good" title={promo}>
-                          <span className="truncate">{promo}</span>
-                          <span className="shrink-0 tabular-nums">−{money(item.discount)}</span>
-                        </span>
-                      )}
-                    </p>
-                  )}
-                  <div className="mt-1 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
                     {fixed ? (
-                      <p className="flex h-11 items-center px-1 text-sm tabular-nums text-ink-muted">
-                        {item.giftCard ? '' : t('cart.quantityFixed', { n: formatNumber(item.quantity, 3) })}
-                      </p>
+                      !item.giftCard && (
+                        <p className="shrink-0 px-1 text-sm tabular-nums text-ink-muted">{t('cart.quantityFixed', { n: formatNumber(item.quantity, 3) })}</p>
+                      )
                     ) : (
-                      <div className="flex items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-1">
                         <Button className="!h-11 !w-11 !px-0" aria-label={t('cart.decrease', { name })} onClick={() => void changeQuantity(item, item.quantity - 1)}>
                           <Minus size={18} aria-hidden />
                         </Button>
@@ -244,6 +234,20 @@ export const Cart: React.FC<CartProps> = ({
                         </Button>
                       </div>
                     )}
+                    <div className="min-w-0 flex-1 text-sm leading-5 text-ink-muted">
+                      {!item.giftCard && (
+                        <p className="truncate tabular-nums">{t('cart.each', { price: money(item.priceOverride ?? item.product.sale_price) })}</p>
+                      )}
+                      {item.isPayItForward && <p className="truncate text-accent-ink" title={t('cart.donation')}>{t('cart.donation')}</p>}
+                      {item.redeemedFromPifId && <p className="truncate text-accent-ink" title={t('cart.freeGift')}>{t('cart.freeGift')}</p>}
+                      {promo && (
+                        <p className="flex min-w-0 gap-2 text-good" title={promo}>
+                          {/* The narrow cart has room for the amount only */}
+                          <span className="sr-only min-[1200px]:not-sr-only min-[1200px]:truncate">{promo}</span>
+                          <span className="shrink-0 tabular-nums">−{money(item.discount)}</span>
+                        </p>
+                      )}
+                    </div>
                     <IconButton icon={Trash2} tone="danger" size="lg" className="!h-11 !w-11" label={t('cart.remove', { name })} onClick={() => remove(item)} />
                   </div>
                 </li>

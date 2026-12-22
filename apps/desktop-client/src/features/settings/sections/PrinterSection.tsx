@@ -6,6 +6,7 @@ import { useSettingsStore, type PrinterConfig } from '@pulse/core-logic';
 import { Button, Field, Input, Panel, Segmented, Switch } from '../../../components/ui';
 import type { ScreenProps } from '../../../lib/navigation';
 import { testPrinter } from '../../../lib/print';
+import { mayLeave } from '../../../lib/unsaved';
 import { activeTemplate } from '../../receipts/templates';
 import { FormPanel, logSetting, useSavedNote } from '../parts';
 
@@ -30,6 +31,12 @@ export const PrinterSection: React.FC<{ onNavigate?: ScreenProps['onNavigate'] }
     flash();
   };
 
+  /** Leaving network mode closes the address form, so typed but unsaved text is asked about */
+  const switchMode = async (mode: PrinterConfig['mode']) => {
+    if (mode === printer.mode || (dirty && !(await mayLeave()))) return;
+    change({ mode }, `Receipt printer: ${mode}`);
+  };
+
   const test = async () => {
     setTesting(true);
     const result = await testPrinter();
@@ -46,7 +53,7 @@ export const PrinterSection: React.FC<{ onNavigate?: ScreenProps['onNavigate'] }
             <Segmented
               label={t('printer.mode')}
               value={printer.mode}
-              onChange={(mode) => change({ mode }, `Receipt printer: ${mode}`)}
+              onChange={(mode) => void switchMode(mode)}
               options={[{ value: 'system', label: t('printer.system') }, { value: 'network', label: t('printer.network') }]}
             />
             <p className="mt-2 text-sm text-ink-muted">{t(printer.mode === 'system' ? 'printer.systemHint' : 'printer.networkHint')}</p>

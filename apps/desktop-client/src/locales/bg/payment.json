@@ -17,7 +17,7 @@
     "food_voucher": "Ваучер за храна",
     "gift_card": "Подаръчна карта",
     "store_credit": "Кредит в магазина",
-    "on_account": "На сметка"
+    "on_account": "На вересия"
   },
   "available": "налични {{amount}}",
   "freeLimit": "свободни {{amount}}",
@@ -134,6 +134,7 @@
     "handed": "Клиентът даде {{amount}}",
     "items": "Артикули",
     "discounts": "Отстъпки",
+    "beforeDiscounts": "Преди отстъпките",
     "total": "Общо",
     "vat": "В това число ДДС {{rate}}",
     "vatMixed": "В това число ДДС",

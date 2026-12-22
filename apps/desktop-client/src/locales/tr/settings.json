@@ -116,7 +116,7 @@
   },
   "data": {
     "backupTitle": "Yedek",
-    "backupHint": "Tüm kayıtların ve ayarların tek dosyada. Şifreler ve PIN’ler dahil edilmez. Dosyayı bu bilgisayarın dışında sakla.",
+    "backupHint": "Tüm kayıtların ve ayarların tek dosyada. Parolalar ve PIN’ler dahil edilmez. Dosyayı bu bilgisayarın dışında sakla.",
     "backup": "Yedek dosyası kaydet",
     "ready": "{{file}} hazır. Nereye kaydedeceğini seç.",
     "failed": "Yedek dosyası oluşturulamadı",
@@ -258,7 +258,7 @@
     "byLocation": "Şubelere göre",
     "sales": "Satış",
     "withVat": "İadeden önce",
-    "count": "İşlem",
+    "count": "Satış sayısı",
     "average": "Ortalama satış",
     "refunds": "İadeler",
     "units": "Stok adedi",

@@ -38,11 +38,13 @@
     "discardTitle": "Discard this count?",
     "discardMessage_one": "{{count}} counted product is thrown away. Stock does not change.",
     "discardMessage_other": "{{count}} counted products are thrown away. Stock does not change.",
+    "discardEmptyMessage": "Nothing is counted yet. Stock does not change.",
     "discarded": "Count discarded",
     "saveFailed": "That was not saved. Try again.",
     "invalid": "Type a number of zero or more",
     "unknownCode": "No product has the code {{code}}. Add it under Products first.",
     "outside": "{{name}} is not part of this count.",
+    "pickVariant": "This code has several variants. Pick one.",
     "addAndCount": "Add and count",
     "noMatch": "Nothing in this count matches \"{{query}}\"",
     "clearSearch": "Clear search",
@@ -72,7 +74,7 @@
   },
   "scope": {
     "all": "All products ({{count}})",
-    "favourites": "Favourites ({{count}})",
+    "favourites": "Favorites ({{count}})",
     "low": "Low or out of stock ({{count}})"
   },
   "review": {
@@ -195,7 +197,7 @@
     "expire": "Expired"
   },
   "log": {
-    "started": "Stock count started with {{count}} products",
+    "started": "Stock count started. Products: {{count}}",
     "discarded": "Stock count discarded after {{counted}} of {{total}} products",
     "applied": "Stock count applied: {{counted}} counted, {{count}} corrected",
     "received": "Batch received: {{quantity}} of {{name}}",

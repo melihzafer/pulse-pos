@@ -1,4 +1,10 @@
 {
+  "notifications": {
+    "importFailed": "Old data was not imported",
+    "importFailedMessage": "Your old products are untouched. Restart the app to try again.",
+    "syncFailed": "Sync failed",
+    "syncFailedMessage": "Sales are saved on this computer. Check the connection."
+  },
   "common": {
     "loading": "Loading...",
     "save": "Save",

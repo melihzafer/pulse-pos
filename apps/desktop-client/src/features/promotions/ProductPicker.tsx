@@ -32,6 +32,10 @@ export const ProductPicker: React.FC<ProductPickerProps> = ({ id, label, items, 
   const needle = fold(query.trim());
   const found = items.filter(({ product, codes }) => !needle || fold(product.name).includes(needle) || codes.some((c) => fold(c).includes(needle)));
   const byId = new Map(items.map((i) => [i.product.id, i.product]));
+  const shown = found.slice(0, SHOWN);
+  // The checkboxes are one tab stop: arrow keys move between the rows
+  const [activeId, setActiveId] = useState('');
+  const active = Math.max(0, shown.findIndex((i) => i.product.id === activeId));
 
   const toggle = (productId: string) => {
     if (!multiple) onChange([productId]);
@@ -45,6 +49,18 @@ export const ProductPicker: React.FC<ProductPickerProps> = ({ id, label, items, 
     if (!needle || !match) return;
     if (!selected.includes(match.product.id)) toggle(match.product.id);
     setQuery('');
+  };
+
+  const onRowKey = (e: React.KeyboardEvent<HTMLInputElement>, index: number, productId: string) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      toggle(productId);
+      return;
+    }
+    const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: shown.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    e.currentTarget.closest('ul')?.querySelectorAll('input')[Math.max(0, Math.min(to, shown.length - 1))]?.focus();
   };
 
   return (
@@ -77,10 +93,20 @@ export const ProductPicker: React.FC<ProductPickerProps> = ({ id, label, items, 
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); pickTyped(); } }}
       />
       <ul className="mt-2 max-h-44 overflow-y-auto rounded-lg border border-line">
-        {found.slice(0, SHOWN).map(({ product }) => (
+        {shown.map(({ product }, index) => (
           <li key={product.id} className="border-b border-line last:border-b-0">
             <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-1.5 text-sm hover:bg-surface-sunken">
-              <input type={multiple ? 'checkbox' : 'radio'} name={id} checked={selected.includes(product.id)} onChange={() => toggle(product.id)} className="h-4 w-4 shrink-0 accent-accent" />
+              <input
+                type={multiple ? 'checkbox' : 'radio'}
+                name={id}
+                checked={selected.includes(product.id)}
+                onChange={() => toggle(product.id)}
+                // Radios already behave as one tab stop
+                tabIndex={multiple && index !== active ? -1 : undefined}
+                onFocus={() => setActiveId(product.id)}
+                onKeyDown={multiple ? (e) => onRowKey(e, index, product.id) : undefined}
+                className="h-4 w-4 shrink-0 accent-accent"
+              />
               <span className="min-w-0 flex-1 text-ink">{product.name}</span>
               <span className="tabular-nums text-ink-muted">{money(product.sale_price)}</span>
             </label>

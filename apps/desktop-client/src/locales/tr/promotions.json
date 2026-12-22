@@ -70,7 +70,7 @@
   },
   "editor": {
     "newTitle": "Yeni kampanya",
-    "editTitle": "{{name}} düzenle",
+    "editTitle": "Düzenle: {{name}}",
     "create": "Kampanyayı oluştur",
     "save": "Değişiklikleri kaydet",
     "cancel": "Vazgeç",
@@ -173,7 +173,7 @@
   },
   "picker": {
     "search": "İsim veya barkod",
-    "remove": "{{name}} çıkar",
+    "remove": "Çıkar: {{name}}",
     "noMatch": "Eşleşen ürün yok.",
     "noProducts": "Önce ürün ekle.",
     "narrow_one": "{{count}} ürün daha var. Daraltmak için yaz.",

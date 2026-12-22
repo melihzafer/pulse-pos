@@ -134,7 +134,7 @@ const AdjustmentDialog: React.FC<Omit<StockAdjustmentModalProps, 'isOpen' | 'pro
     <Modal
       open
       size="md"
-      title={t('stock.title')}
+      title={t(canAdjust ? 'stock.title' : 'history.title')}
       description={product.name}
       onClose={onClose}
       onSubmit={() => void submit()}

@@ -50,7 +50,8 @@
     "noFavorites": "Henüz favori yok",
     "noFavoritesHint": "Burada tutmak için üründeki yıldıza dokun.",
     "noneInCategory": "Bu görünümde ürün yok",
-    "showAll": "Tüm ürünleri göster"
+    "showAll": "Tüm ürünleri göster",
+    "addProduct": "Ürün ekle"
   },
   "variant": {
     "hint": "Eklemek için bir seçenek seç."
@@ -96,8 +97,8 @@
     "discount": "İndirim",
     "quantity": "{{name}} miktarı",
     "quantityFixed": "Miktar {{n}}",
-    "decrease": "{{name}} azalt",
-    "increase": "{{name}} artır",
+    "decrease": "{{name}} miktarını azalt",
+    "increase": "{{name}} miktarını artır",
     "remove": "{{name}} ürününü çıkar",
     "removed": "{{name}} çıkarıldı",
     "cleared": "Sepet boşaltıldı",

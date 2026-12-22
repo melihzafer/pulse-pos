@@ -1,7 +1,7 @@
 {
   "screen": {
     "home": "Ana sayfa",
-    "pos": "Satış",
+    "pos": "Kasa",
     "sales": "Satış geçmişi",
     "customers": "Müşteriler",
     "layaway": "Taksitli satış",
@@ -9,10 +9,10 @@
     "promotions": "Kampanyalar",
     "inventory": "Ürünler",
     "variants": "Varyantlar",
-    "batches": "Parti ve son kullanma",
+    "batches": "Son kullanma",
     "stockCount": "Stok sayımı",
     "labels": "Fiyat etiketleri",
-    "purchaseOrders": "Satın alma siparişleri",
+    "purchaseOrders": "Siparişler",
     "suppliers": "Tedarikçiler",
     "zReport": "Gün sonu",
     "analytics": "Analiz",

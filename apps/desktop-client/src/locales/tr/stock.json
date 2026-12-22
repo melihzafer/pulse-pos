@@ -38,11 +38,13 @@
     "discardTitle": "Bu sayım silinsin mi?",
     "discardMessage_one": "Sayılan {{count}} ürün silinir. Stok değişmez.",
     "discardMessage_other": "Sayılan {{count}} ürün silinir. Stok değişmez.",
+    "discardEmptyMessage": "Henüz bir şey sayılmadı. Stok değişmez.",
     "discarded": "Sayım silindi",
     "saveFailed": "Kaydedilmedi. Tekrar dene.",
     "invalid": "Sıfır ya da daha büyük bir sayı yaz",
     "unknownCode": "{{code}} koduna sahip ürün yok. Önce Ürünler ekranından ekle.",
     "outside": "{{name}} bu sayımda yok.",
+    "pickVariant": "Bu kodun birkaç çeşidi var. Birini seç.",
     "addAndCount": "Ekle ve say",
     "noMatch": "Bu sayımda \"{{query}}\" ile eşleşen yok",
     "clearSearch": "Aramayı temizle",
@@ -164,7 +166,7 @@
     "expiredAction": "Geçmiş tarihli kaydet"
   },
   "writeOff": {
-    "title": "{{name}} için zayi",
+    "title": "Zayi düş: {{name}}",
     "description": "Bu partiden ve ürün stoğundan düşer.",
     "inBatch": "Bu partide {{value}} var",
     "reason": "Sebep",

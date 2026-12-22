@@ -78,7 +78,8 @@ function figures({ sale, items, customer }: ReceiptSale) {
   const gross = sumMoney(items.map((i) => roundMoney(i.price_snapshot * i.quantity)));
   const discount = sumMoney(items.map((i) => i.discount ?? 0));
   const giftCards = sumMoney(items.filter((i) => i.gift_card_number).map((i) => i.price_snapshot * i.quantity));
-  const payments = salePayments(sale);
+  // A free sale has nothing to list: no "Cash 0,00"
+  const payments = salePayments(sale).filter((p) => p.amount !== 0);
   return {
     gross,
     discount,
@@ -121,7 +122,7 @@ export function renderReceipt(template: ReceiptTemplate, data: ReceiptSale, shop
     discount_total: () => (discount > 0 ? labelled('discount', `-${money(discount)}`) : undefined),
     tax_total: () => (sale.tax_amount === undefined ? undefined : `${taxLabel}: ${money(sale.tax_amount)}`),
     total: () => labelled('total', money(sale.total_amount)),
-    payment_method: () => labelled('payment', payments.map((p) => methodLabel(p.method)).join(', ')),
+    payment_method: () => (payments.length ? labelled('payment', payments.map((p) => methodLabel(p.method)).join(', ')) : undefined),
     amount_tendered: () => (sale.cash_tendered === undefined ? undefined : labelled('tendered', money(sale.cash_tendered))),
     change: () => (sale.change_given === undefined ? undefined : labelled('change', money(sale.change_given))),
     promo_message: () => data.promotionNames.join('\n'),

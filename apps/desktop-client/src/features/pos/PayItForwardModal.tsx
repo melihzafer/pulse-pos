@@ -6,12 +6,15 @@ import { toast } from 'sonner';
 import { db, useAuthStore, useCartStore, type PayItForwardItem, type Product } from '@pulse/core-logic';
 import { Button, confirm, EmptyState, Modal, SearchInput, Segmented, SkeletonRows } from '../../components/ui';
 import { formatDate, locale, money } from '../../lib/format';
+import type { VariantMap } from './catalog';
 import { useScanClaim } from './scanClaim';
 
 interface PayItForwardModalProps {
   isOpen: boolean;
   onClose: () => void;
   products: Product[];
+  /** Products with variants cannot be bought as a gift: a gift does not record which variant */
+  variants: VariantMap;
 }
 
 export const PayItForwardModal: React.FC<PayItForwardModalProps> = (props) =>
@@ -21,7 +24,7 @@ type Mode = 'buy' | 'give';
 const SHOWN = 60;
 const ROW = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left';
 
-const PayItForwardDialog: React.FC<PayItForwardModalProps> = ({ onClose, products }) => {
+const PayItForwardDialog: React.FC<PayItForwardModalProps> = ({ onClose, products, variants }) => {
   const { t } = useTranslation('payment');
   const canSell = useAuthStore((s) => s.hasPermission('pos.sell'));
   const cart = useCartStore((s) => s.items);
@@ -37,7 +40,7 @@ const PayItForwardDialog: React.FC<PayItForwardModalProps> = ({ onClose, product
 
   const matches = (name: string) => name.toLocaleLowerCase(locale()).includes(search.trim().toLocaleLowerCase(locale()));
   const onSale = products.filter((p) => !('_deleted' in p && p._deleted));
-  const found = onSale.filter((p) => matches(p.name) || p.barcode === search.trim());
+  const found = onSale.filter((p) => !variants.has(p.id) && (matches(p.name) || p.barcode === search.trim()));
 
   // A gift in this cart or in a parked sale must not be given a second time
   const parked = useLiveQuery(async () => (await db.parked_sales.toArray()).flatMap((sale) => sale.items), []);

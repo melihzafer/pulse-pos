@@ -6,6 +6,7 @@ import { AuthService, LoginLockedError, TimeClockService, db, usePerson, useSett
 import { Button, Field, Modal, Select } from '../../components/ui';
 import { formatTime } from '../../lib/format';
 import { SecretInput } from '../auth/SecretInput';
+import { useLockout } from '../auth/useLockout';
 
 /** Lets a colleague clock in or out with their own PIN, without signing anyone out */
 export const ColleagueClockDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -16,6 +17,7 @@ export const ColleagueClockDialog: React.FC<{ onClose: () => void }> = ({ onClos
   const [pin, setPin] = useState('');
   const [errors, setErrors] = useState<{ person?: string; pin?: string }>({});
   const [saving, setSaving] = useState(false);
+  const [secondsLeft, lockUntil] = useLockout();
 
   const people = useLiveQuery(async () => {
     const [users, cashiers] = await Promise.all([db.users.toArray(), db.cashiers.toArray()]);
@@ -30,6 +32,7 @@ export const ColleagueClockDialog: React.FC<{ onClose: () => void }> = ({ onClos
   );
 
   const submit = async () => {
+    if (secondsLeft) return;
     const person = people?.find((p) => p.id === personId);
     if (!person || open === undefined) {
       setErrors({ person: t('clock.choosePerson') });
@@ -52,8 +55,11 @@ export const ColleagueClockDialog: React.FC<{ onClose: () => void }> = ({ onClos
         .catch((error) => console.error(error));
       onClose();
     } catch (error) {
-      if (error instanceof LoginLockedError) setErrors({ pin: t('login.locked', { time: formatTime(error.retryAt), count: error.secondsLeft }) });
-      else {
+      if (error instanceof LoginLockedError) {
+        setPin('');
+        setErrors({});
+        lockUntil(error.retryAt);
+      } else {
         console.error(error);
         toast.error(t('error.failed'));
       }
@@ -72,18 +78,18 @@ export const ColleagueClockDialog: React.FC<{ onClose: () => void }> = ({ onClos
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!personId || pin.length === 0}>{t(open ? 'clock.clockOut' : 'clock.clockIn')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!personId || pin.length === 0 || secondsLeft > 0}>{t(open ? 'clock.clockOut' : 'clock.clockIn')}</Button>
         </>
       }
     >
       <div className="space-y-4">
         <Field label={t('clock.person')} required error={errors.person} hint={open ? t('clock.since') + ' ' + formatTime(open.clock_in) : undefined}>
-          <Select value={personId} onChange={(e) => { setPersonId(e.target.value); setPin(''); setErrors({}); }}>
+          <Select value={personId} onChange={(e) => { setPersonId(e.target.value); setPin(''); setErrors({}); lockUntil(0); }}>
             <option value="">{t('clock.choosePerson')}</option>
             {people?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
         </Field>
-        <Field label={t('clock.theirPin')} required error={errors.pin}>
+        <Field label={t('clock.theirPin')} required error={secondsLeft ? t('login.locked', { count: secondsLeft }) : errors.pin}>
           <SecretInput pin value={pin} onChange={(v) => { setPin(v); setErrors({}); }} autoComplete="off" />
         </Field>
       </div>

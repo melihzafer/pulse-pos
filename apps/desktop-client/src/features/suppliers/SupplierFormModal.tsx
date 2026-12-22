@@ -31,7 +31,11 @@ export function SupplierFormModal({ supplier, onClose, onSaved }: SupplierFormMo
   const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
 
-  const nameError = !form.name.trim() ? t('supplierForm.nameMissing') : undefined;
+  /** The name that was found on another supplier when saving */
+  const [taken, setTaken] = useState('');
+  const sameAs = (value: string) => value.trim().toLocaleLowerCase();
+  const nameError = !form.name.trim() ? t('supplierForm.nameMissing')
+    : sameAs(form.name) === taken ? t('supplierForm.nameTaken') : undefined;
   const emailError = form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? t('supplierForm.badEmail') : undefined;
   const leadError = form.lead.trim() && !(/^\d+$/.test(form.lead.trim()) && Number(form.lead) <= 365) ? t('supplierForm.badLead') : undefined;
 
@@ -63,6 +67,16 @@ export function SupplierFormModal({ supplier, onClose, onSaved }: SupplierFormMo
     };
     try {
       let id = supplier?.id;
+      // A name that is left as it was is not questioned again
+      if (sameAs(form.name) !== sameAs(initial.name) || !id) {
+        const others = await SupplierService.getSuppliers(workspaceId);
+        if (others.some((s) => s.id !== id && sameAs(s.name) === sameAs(form.name))) {
+          setTaken(sameAs(form.name));
+          busy.current = false;
+          setSaving(false);
+          return;
+        }
+      }
       if (id) await SupplierService.updateSupplier(id, data);
       // lead_time_days may stay unset, which the type does not say
       else id = (await SupplierService.createSupplier(workspaceId, { ...data, lead_time_days: data.lead_time_days as number, is_active: true })).id;

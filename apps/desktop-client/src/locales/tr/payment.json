@@ -134,6 +134,7 @@
     "handed": "Müşteri {{amount}} verdi",
     "items": "Ürünler",
     "discounts": "İndirimler",
+    "beforeDiscounts": "İndirimsiz tutar",
     "total": "Toplam",
     "vat": "İçindeki KDV {{rate}}",
     "vatMixed": "İçindeki KDV",

@@ -54,6 +54,8 @@ const Log: React.FC = () => {
 
   const page = useLiveQuery(() => {
     const needle = filters.search.trim().toLocaleLowerCase();
+    // Failed attempts are stored as 'login' too, but nobody signed in
+    const signedInOnly = filters.action === 'login';
     return AuthService.getActivityPage({
       workspaceId,
       userId: filters.person,
@@ -61,8 +63,9 @@ const Log: React.FC = () => {
       entityType: filters.type,
       from: filters.from ? new Date(`${filters.from}T00:00:00`).toISOString() : undefined,
       to: filters.to ? new Date(`${filters.to}T23:59:59.999`).toISOString() : undefined,
-      matches: needle
-        ? (log) => [words.person(log.user_id), words.action(log.action), words.type(log.entity_type), words.details(log)].join(' ').toLocaleLowerCase().includes(needle)
+      matches: needle || signedInOnly
+        ? (log) => !(signedInOnly && log.entity_type === 'failed_login')
+          && (!needle || [words.person(log.user_id), words.action(log.action), words.type(log.entity_type), words.details(log)].join(' ').toLocaleLowerCase().includes(needle))
         : undefined,
       limit,
     });

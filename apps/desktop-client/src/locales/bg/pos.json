@@ -27,11 +27,11 @@
     "from": "От {{price}}",
     "options_one": "{{count}} вариант",
     "options_other": "{{count}} варианта",
-    "addFavorite": "Добави {{name}} в любими",
-    "removeFavorite": "Премахни {{name}} от любими",
-    "favoriteAdded": "{{name}} е добавен в любими",
-    "favoriteRemoved": "{{name}} е премахнат от любими",
-    "favoriteFailed": "Любимият не беше запазен. Опитайте отново."
+    "addFavorite": "Добави {{name}} в любимите",
+    "removeFavorite": "Премахни {{name}} от любимите",
+    "favoriteAdded": "{{name}} е добавен в любимите",
+    "favoriteRemoved": "{{name}} е премахнат от любимите",
+    "favoriteFailed": "Любимите не бяха променени. Опитайте отново."
   },
   "promo": {
     "percentOff": "{{percent}} отстъпка",
@@ -50,7 +50,8 @@
     "noFavorites": "Все още няма любими",
     "noFavoritesHint": "Докоснете звездата на продукт, за да го запазите тук.",
     "noneInCategory": "Няма продукти в този изглед",
-    "showAll": "Покажи всички продукти"
+    "showAll": "Покажи всички продукти",
+    "addProduct": "Добавяне на продукт"
   },
   "variant": {
     "hint": "Изберете вариант за добавяне."
@@ -80,7 +81,7 @@
     "count_one": "{{n}} артикул",
     "count_other": "{{n}} артикула",
     "parked": "Отложени",
-    "payItForward": "Дарение",
+    "payItForward": "Подарък",
     "clear": "Изчисти",
     "chooseCustomer": "Избери клиент",
     "changeCustomer": "Смени клиента",

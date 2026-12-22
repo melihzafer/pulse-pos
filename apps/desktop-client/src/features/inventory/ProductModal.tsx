@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PackagePlus, Plus, Trash2 } from 'lucide-react';
+import { History, PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { CodeTakenError, LocationService, VariantService, logActivity, signedInPerson, useAuthStore, useSettingsStore } from '@pulse/core-logic';
@@ -298,10 +298,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({ row, initialBarcode 
               <p className="mb-1.5 text-sm font-medium text-ink">{t('form.current')}</p>
               <div className="flex h-10 items-center justify-between gap-3">
                 <span className="text-base font-semibold tabular-nums">{quantityText(row.stock)}</span>
-                {!hasVariants && onAdjust && (
-                  <Button size="sm" icon={PackagePlus} onClick={onAdjust}>{t('form.adjust')}</Button>
+                {onAdjust && (
+                  <Button size="sm" icon={canSetStock ? PackagePlus : History} onClick={onAdjust}>{t(canSetStock ? 'form.adjust' : 'history.title')}</Button>
                 )}
-                {hasVariants && onAdjust && <Button size="sm" icon={PackagePlus} onClick={onAdjust}>{t('form.adjust')}</Button>}
               </div>
               {row.unassigned > 0 && <p className="mt-1.5 text-sm text-warn">{t('form.unassigned', { quantity: quantityText(row.unassigned) })}</p>}
             </div>

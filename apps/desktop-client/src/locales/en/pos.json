@@ -50,7 +50,8 @@
     "noFavorites": "No favorites yet",
     "noFavoritesHint": "Tap the star on a product to keep it here.",
     "noneInCategory": "No products in this view",
-    "showAll": "Show all products"
+    "showAll": "Show all products",
+    "addProduct": "Add product"
   },
   "variant": {
     "hint": "Choose an option to add."

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { StockTransferService, logActivity, signedInPerson, type Location, type StockLine } from '@pulse/core-logic';
 import { Button, Field, IconButton, Input, Modal, SearchInput, Select } from '../../components/ui';
 import { formatNumber } from '../../lib/format';
+import { mayLeave, useUnsavedChanges } from '../../lib/unsaved';
 import { parseQuantity } from './quantity';
 import { transferMessage } from './transferMessage';
 
@@ -27,6 +28,7 @@ export const NewTransferDialog: React.FC<Props> = ({ locations, tillId, workspac
   const [notes, setNotes] = useState('');
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState<'save' | 'send' | null>(null);
+  useUnsavedChanges(picked.length > 0);
   const searchBox = useRef<HTMLInputElement>(null);
   // State alone is too late for two clicks in the same moment
   const busy = useRef(false);
@@ -102,18 +104,23 @@ export const NewTransferDialog: React.FC<Props> = ({ locations, tillId, workspac
     }
   };
 
+  /** Picked products are typed work, so closing asks first. Leaving through the sidebar does too. */
+  const close = async () => {
+    if (await mayLeave()) onClose();
+  };
+
   return (
     <Modal
       open
       size="lg"
       title={t('transfers.new')}
-      onClose={onClose}
+      onClose={() => void close()}
       onSubmit={() => void save(false)}
-      dismissible={!saving && picked.length === 0}
+      dismissible={!saving}
       footer={
         <>
           {problem && <p role="alert" className="mr-auto text-sm text-bad">{problem}</p>}
-          <Button onClick={onClose} disabled={Boolean(saving)}>{t('cancel')}</Button>
+          <Button onClick={() => void close()} disabled={Boolean(saving)}>{t('cancel')}</Button>
           <Button type="submit" loading={saving === 'save'} disabled={Boolean(saving)}>{t('transfers.create')}</Button>
           <Button variant="primary" loading={saving === 'send'} disabled={Boolean(saving)} onClick={() => void save(true)}>{t('transfers.createAndSend')}</Button>
         </>

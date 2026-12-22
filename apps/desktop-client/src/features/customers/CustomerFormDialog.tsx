@@ -66,9 +66,10 @@ export const CustomerFormDialog: React.FC<Props> = ({ customer, onClose, onSaved
         <Field label={t('form.name')} required error={tried && !name.trim() ? t('form.nameMissing') : undefined}>
           <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
         </Field>
-        <Field label={t('form.phone')} hint={twin ? t('form.phoneTaken', { name: twin.name }) : undefined}>
+        <Field label={t('form.phone')}>
           <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
         </Field>
+        {twin && <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn" role="alert">{t('form.phoneTaken', { name: twin.name })}</p>}
         <Field label={t('form.email')} error={tried && badEmail ? t('form.emailInvalid') : undefined}>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
         </Field>

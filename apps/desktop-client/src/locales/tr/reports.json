@@ -114,6 +114,7 @@
     "reasonMissing": "Neden geri geldiğini seç.",
     "note": "Not",
     "method": "Para nasıl geri verilsin?",
+    "voucherPaid": "Ödeme yemek çekiyle yapıldı. Parayı nasıl iade edeceğini seç.",
     "cardLimit": "Hediye kartıyla yalnızca {{amount}} ödendi. Başka bir yol veya daha az ürün seç.",
     "give": {
       "cash": "Kasadan müşteriye ver",
@@ -284,7 +285,7 @@
     "pay": "Öde",
     "payTitle": "{{name}} için prim ödensin mi?",
     "payMessage": "{{period}} dönemi için {{amount}} ödendi olarak işaretlenir. Yalnızca kayıt tutulur; parayı sen vermelisin. Geri alınamaz.",
-    "payConfirm": "{{amount}} ödendi",
+    "payConfirm": "{{amount}} ödendi işaretle",
     "paidDone": "{{name}} için {{amount}} ödendi",
     "nothingOpen": "Bu dönem için ödenecek bir şey kalmadı.",
     "payFailed": "Ödeme kaydedilmedi. Tekrar dene.",

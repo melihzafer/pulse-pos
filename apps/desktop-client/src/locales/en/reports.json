@@ -114,6 +114,7 @@
     "reasonMissing": "Choose why it is coming back.",
     "note": "Note",
     "method": "Give the money back as",
+    "voucherPaid": "Paid with food vouchers. Choose how to give the money back.",
     "cardLimit": "Only {{amount}} was paid with the gift card. Choose another way or fewer items.",
     "give": {
       "cash": "Hand to the customer from the drawer",

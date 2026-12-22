@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { FileDown, Printer, Undo2 } from 'lucide-react';
@@ -45,6 +45,11 @@ export const SaleDialog: React.FC<{ saleId: string; onClose: () => void }> = ({ 
     };
   }, [saleId]);
 
+  // The dialog opens before the sale has loaded, so the button is focused once it exists
+  const refundButton = useRef<HTMLButtonElement>(null);
+  const loaded = Boolean(data);
+  useEffect(() => { refundButton.current?.focus(); }, [loaded, refunding]);
+
   const send = async (kind: 'print' | 'pdf', run: () => Promise<PrintResult>) => {
     setBusy(kind);
     try {
@@ -89,7 +94,7 @@ export const SaleDialog: React.FC<{ saleId: string; onClose: () => void }> = ({ 
         <>
           <Button icon={Printer} loading={busy === 'print'} disabled={busy !== null} onClick={() => send('print', () => printReceipt(sale.id, { copy: true }))}>{t('sale.print')}</Button>
           <Button icon={FileDown} loading={busy === 'pdf'} disabled={busy !== null} onClick={() => send('pdf', () => saveReceiptPdf(sale.id))}>{t('sale.savePdf')}</Button>
-          {canRefund && open && <Button data-autofocus variant="primary" icon={Undo2} onClick={() => setRefunding(true)}>{t('sale.refund')}</Button>}
+          {canRefund && open && <Button ref={refundButton} data-autofocus variant="primary" icon={Undo2} onClick={() => setRefunding(true)}>{t('sale.refund')}</Button>}
         </>
       }
     >

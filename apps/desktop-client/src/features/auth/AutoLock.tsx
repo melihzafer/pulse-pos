@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { AuthService, LoginLockedError, useAuthStore, usePerson, useSettingsStore } from '@pulse/core-logic';
 import { Button, Field, Modal } from '../../components/ui';
 import { SecretInput } from './SecretInput';
+import { useLockout } from './useLockout';
 
 const INPUT_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const;
 const CHECK_MS = 5_000;
@@ -90,9 +91,10 @@ const LockDialog: React.FC<{ onUnlock: () => void }> = ({ onUnlock }) => {
   const [secret, setSecret] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [secondsLeft, lockUntil] = useLockout();
 
   const unlock = async () => {
-    if (!person || !secret) return;
+    if (!person || !secret || secondsLeft) return;
     setBusy(true);
     try {
       if (await AuthService.verifyAccount(person.id, secret)) {
@@ -101,8 +103,10 @@ const LockDialog: React.FC<{ onUnlock: () => void }> = ({ onUnlock }) => {
       }
       setError(t('lock.wrong'));
     } catch (caught) {
-      if (caught instanceof LoginLockedError) setError(t('login.locked', { count: caught.secondsLeft }));
-      else {
+      if (caught instanceof LoginLockedError) {
+        setError('');
+        lockUntil(caught.retryAt);
+      } else {
         console.error(caught);
         setError(t('error.failed'));
       }
@@ -126,11 +130,11 @@ const LockDialog: React.FC<{ onUnlock: () => void }> = ({ onUnlock }) => {
         footer={
           <>
             <Button onClick={() => useAuthStore.getState().logout()}>{t('lock.signOut')}</Button>
-            <Button type="submit" variant="primary" loading={busy} disabled={!secret}>{t('lock.unlock')}</Button>
+            <Button type="submit" variant="primary" loading={busy} disabled={!secret || secondsLeft > 0}>{t('lock.unlock')}</Button>
           </>
         }
       >
-        <Field label={t('lock.secret')} error={error || undefined}>
+        <Field label={t('lock.secret')} error={(secondsLeft ? t('login.locked', { count: secondsLeft }) : error) || undefined}>
           <SecretInput value={secret} onChange={(v) => { setSecret(v); setError(''); }} autoComplete="off" autoFocus />
         </Field>
       </Modal>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { Check, Banknote, Printer } from 'lucide-react';
@@ -37,6 +37,11 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
   const [cancelling, setCancelling] = useState(false);
   const [completing, setCompleting] = useState(false);
   const details = useLiveQuery(() => LayawayService.getLayawayOrderById(layawayId), [layawayId]);
+
+  // The dialog opens on a loading skeleton, so the main button is focused once it exists
+  const payButton = useRef<HTMLButtonElement>(null);
+  const loadedId = details?.order.id;
+  useEffect(() => { payButton.current?.focus(); }, [loadedId]);
 
   if (!details) {
     return (
@@ -93,7 +98,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
           <>
             {active && canCancel && <Button variant="danger-ghost" className="mr-auto" onClick={() => setCancelling(true)}>{t('layaway.cancel')}</Button>}
             <Button icon={Printer} onClick={() => void printLayawaySlip({ order, items, refunds, customer, shop, t })}>{t('slip.print')}</Button>
-            {active && order.balance_due > 0 && <Button data-autofocus variant="primary" icon={Banknote} onClick={onRecordPayment}>{t('layaway.takePayment')}</Button>}
+            {active && order.balance_due > 0 && <Button ref={payButton} data-autofocus variant="primary" icon={Banknote} onClick={onRecordPayment}>{t('layaway.takePayment')}</Button>}
             {active && order.balance_due <= 0 && <Button variant="primary" icon={Check} loading={completing} onClick={complete}>{t('layaway.complete')}</Button>}
           </>
         }

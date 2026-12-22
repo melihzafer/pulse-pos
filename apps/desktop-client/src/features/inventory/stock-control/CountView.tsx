@@ -12,7 +12,7 @@ import { lineKey, useCountCatalog, type CodeMatch } from './countCatalog';
 import { ReviewDialog } from './CountDialogs';
 
 type Filter = 'todo' | 'different' | 'all';
-type Notice = { kind: 'unknown'; code: string } | { kind: 'outside'; match: CodeMatch; name: string };
+type Notice = { kind: 'unknown'; code: string } | { kind: 'variants' } | { kind: 'outside'; match: CodeMatch; name: string };
 
 interface Props {
   count: StockCount;
@@ -74,8 +74,10 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
     const matches = catalog?.codes.get(code.toLowerCase()) ?? [];
     setNotice(undefined);
     if (matches.length === 1) return matches[0];
-    if (matches.length > 1) setQuery(code);
-    else setNotice({ kind: 'unknown', code });
+    if (matches.length > 1) {
+      setQuery(code);
+      setNotice({ kind: 'variants' });
+    } else setNotice({ kind: 'unknown', code });
     return undefined;
   };
 
@@ -122,7 +124,7 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
     if (line) {
       setQuery('');
       select(line);
-    } else if (shown.length === 0) {
+    } else if (shown.length === 0 || (match?.length ?? 0) > 1) {
       resolve(query.trim());
     }
   };
@@ -130,7 +132,7 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
   const discard = async () => {
     const ok = await confirm({
       title: t('count.discardTitle'),
-      message: t('count.discardMessage', { count: counted }),
+      message: counted === 0 ? t('count.discardEmptyMessage') : t('count.discardMessage', { count: counted }),
       confirmLabel: t('count.discard'),
       danger: true,
     });
@@ -254,7 +256,7 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
 
           {notice && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-soft px-4 py-2 text-sm text-warn">
-              {notice.kind === 'unknown' ? t('count.unknownCode', { code: notice.code }) : t('count.outside', { name: notice.name })}
+              {notice.kind === 'unknown' ? t('count.unknownCode', { code: notice.code }) : notice.kind === 'variants' ? t('count.pickVariant') : t('count.outside', { name: notice.name })}
               {notice.kind === 'outside' && <Button size="sm" onClick={() => addOutside(notice.match)}>{t('count.addAndCount')}</Button>}
             </div>
           )}

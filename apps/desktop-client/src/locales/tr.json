@@ -1,4 +1,10 @@
 {
+  "notifications": {
+    "importFailed": "Eski veriler aktarılmadı",
+    "importFailedMessage": "Eski ürünlerin olduğu gibi duruyor. Tekrar denemek için uygulamayı yeniden başlat.",
+    "syncFailed": "Eşitleme başarısız",
+    "syncFailedMessage": "Satışlar bu bilgisayarda kayıtlı. Bağlantını kontrol et."
+  },
   "common": {
     "loading": "Yükleniyor...",
     "save": "Kaydet",

@@ -70,7 +70,7 @@ export const LayawayScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate, para
 
   const newButton = canSell ? <Button variant="primary" icon={Plus} onClick={() => setCreating({})}>{t('layaway.new')}</Button> : undefined;
   const empty = all.length > 0
-    ? <EmptyState icon={SearchX} title={t('layaway.noMatch')} action={<Button onClick={() => { setQuery(''); setFilter('all'); }}>{t('layaway.showAll')}</Button>} />
+    ? <EmptyState icon={SearchX} title={t('layaway.noMatch')} action={<Button onClick={() => { if (!needle || filter === 'all') setQuery(''); setFilter('all'); }}>{t('layaway.showAll')}</Button>} />
     : <EmptyState icon={Clock} title={t('layaway.empty')} hint={t('layaway.emptyHint')} action={newButton} />;
 
   return (
