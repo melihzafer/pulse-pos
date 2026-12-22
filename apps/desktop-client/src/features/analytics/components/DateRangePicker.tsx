@@ -22,7 +22,7 @@ const DateInput: React.FC<{ label: string; value: string; onPick: (day: string) 
       value={text}
       min={FLOOR}
       max={toDateInput()}
-      onChange={(e) => { setText(e.target.value); if (e.target.value >= FLOOR) onPick(e.target.value); }}
+      onChange={(e) => { setText(e.target.value); if (e.target.value >= FLOOR && e.target.value <= toDateInput()) onPick(e.target.value); }}
       // An emptied or half typed date goes back to the day on screen
       onBlur={() => setText(value)}
     />

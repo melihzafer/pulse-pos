@@ -12,7 +12,8 @@ export const sendNotification = (options: NotificationOptions) => {
   const { title, message, type, category = 'general' } = options;
 
   const settings = useSettingsStore.getState().notifications;
-  const shouldNotifyDesktop = category === 'general' || settings[category];
+  // A switched off alert stays silent everywhere, not only on the desktop
+  if (category !== 'general' && !settings[category]) return;
 
   // 1. In-App Toast
   switch (type) {
@@ -34,7 +35,7 @@ export const sendNotification = (options: NotificationOptions) => {
   if (settings.soundEnabled && (type === 'error' || type === 'warning')) beep();
 
   // 3. Desktop Notification
-  if (shouldNotifyDesktop && window.electronAPI?.showNotification) {
+  if (window.electronAPI?.showNotification) {
     window.electronAPI.showNotification({ title, body: message });
   }
 };
