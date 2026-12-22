@@ -54,7 +54,8 @@
     "addProduct": "Ürün ekle"
   },
   "variant": {
-    "hint": "Eklemek için bir seçenek seç."
+    "hint": "Eklemek için bir seçenek seç.",
+    "titlePack": "{{name}} ({{n}} adet)"
   },
   "add": {
     "done": "{{name}} eklendi",

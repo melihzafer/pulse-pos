@@ -54,7 +54,8 @@
     "addProduct": "Add product"
   },
   "variant": {
-    "hint": "Choose an option to add."
+    "hint": "Choose an option to add.",
+    "titlePack": "{{name}} ({{n}} items)"
   },
   "add": {
     "done": "{{name}} added",

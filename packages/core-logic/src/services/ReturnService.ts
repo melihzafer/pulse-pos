@@ -4,6 +4,7 @@ import { roundMoney, sumMoney } from '../utils/money';
 import { DrawerService, salePayments } from './DrawerService';
 import { LoyaltyService } from './LoyaltyService';
 import { nextNumber } from './SalesService';
+import type { StockMovementRecord } from './StockService';
 import { TaxService } from './TaxService';
 
 export type RefundMethod = 'cash' | 'card' | 'store_credit' | 'gift_card' | 'on_account';
@@ -383,18 +384,20 @@ async function putBack(item: SaleItem, quantity: number, record: LocalReturn, no
   const variant = item.variant_id ? await db.product_variants.get(item.variant_id) : undefined;
   const product = await db.products.get(item.product_id);
   if (!product && !variant) return;
-  await db.stock_movements.add({
+  const movement: StockMovementRecord = {
     id: crypto.randomUUID(),
     workspace_id: record.workspace_id,
     location_id: record.location_id,
     product_id: item.product_id,
+    variant_id: item.variant_id,
     quantity_change: quantity,
     reason: 'return',
     reference_id: record.id,
     created_at: now,
     synced_at: '',
     _synced: false,
-  });
+  };
+  await db.stock_movements.add(movement);
   const change = (stock: number | undefined) => ({ stock_quantity: (stock ?? 0) + quantity, updated_at: now, _synced: false, _dirty: true });
   if (variant) await db.product_variants.update(variant.id, change(variant.stock_quantity));
   else if (product) await db.products.update(product.id, change(product.stock_quantity));

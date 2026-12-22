@@ -1,10 +1,11 @@
-import { db, LocalSale, LocalStockMovement, PayItForwardItem } from '../database/dexieDb';
+import { db, LocalSale, PayItForwardItem } from '../database/dexieDb';
 import type { CartItem, PaymentMethod, SaleItem, SalePayment } from '../types';
 import { includedTax, roundMoney, sumMoney } from '../utils/money';
 import { BatchService } from './BatchService';
 import { CommissionService } from './CommissionService';
 import { LocationService } from './LocationService';
 import { LoyaltyService } from './LoyaltyService';
+import type { StockMovementRecord } from './StockService';
 import { TaxService } from './TaxService';
 
 export interface CompleteSaleInput {
@@ -166,11 +167,12 @@ async function moveStock(items: SaleItem[], sale: LocalSale, now: string): Promi
     const product = await db.products.get(item.product_id);
     if (!product) continue;
 
-    const movement: LocalStockMovement = {
+    const movement: StockMovementRecord = {
       id: crypto.randomUUID(),
       workspace_id: sale.workspace_id,
       location_id: sale.location_id,
       product_id: product.id,
+      variant_id: item.variant_id,
       quantity_change: -item.quantity,
       reason: 'sale',
       reference_id: sale.id,
