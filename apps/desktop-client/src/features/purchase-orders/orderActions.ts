@@ -1,14 +1,18 @@
 import type { TFunction } from 'i18next';
 import { toast } from 'sonner';
-import { PurchaseOrderService, logActivity, type LocalPurchaseOrder } from '@pulse/core-logic';
+import { PurchaseOrderService, logActivity, useAuthStore, type LocalPurchaseOrder } from '@pulse/core-logic';
 import { confirm } from '../../components/ui';
 import { formatNumber } from '../../lib/format';
 
 /** Orders with a step under way, so a double click does not run it twice */
 const running = new Set<string>();
 
+/** Every order action needs suppliers.orders; without it no order is changed */
+const canOrder = () => useAuthStore.getState().hasPermission('suppliers.orders');
+
 /** Runs one step of an order's life, asks first where something is lost, and says what happened */
 async function step(po: LocalPurchaseOrder, t: TFunction, action: 'update' | 'delete', done: string, run: () => Promise<void>): Promise<boolean> {
+  if (!canOrder()) return false;
   if (running.has(po.id)) return false;
   running.add(po.id);
   try {

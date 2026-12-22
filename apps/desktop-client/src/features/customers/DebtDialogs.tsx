@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { DebtService, logActivity, signedInPerson, useSettingsStore, type CustomerDebtAccount, type LocalCustomer } from '@pulse/core-logic';
 import { Button, Field, Input, Modal } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
 import { amountText, money, parseAmount } from '../../lib/format';
 import { CustomerPicker } from './CustomerPicker';
 
@@ -26,13 +27,14 @@ interface OpenProps {
 export const OpenAccountDialog: React.FC<OpenProps> = ({ initial, onClose, onOpened }) => {
   const { t } = useTranslation('customers');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const canManage = usePermission('customers.credit');
   const [customer, setCustomer] = useState<LocalCustomer | null>(initial ?? null);
   const [limitText, setLimitText] = useState('');
   const [saving, setSaving] = useState(false);
   const limit = readLimit(limitText);
 
   const open = async () => {
-    if (!customer || Number.isNaN(limit)) return;
+    if (!canManage || !customer || Number.isNaN(limit)) return;
     setSaving(true);
     try {
       const account = await DebtService.createAccount({ workspaceId, customerId: customer.id, creditLimit: limit });
@@ -47,10 +49,13 @@ export const OpenAccountDialog: React.FC<OpenProps> = ({ initial, onClose, onOpe
   };
 
   const choose = async (picked: LocalCustomer) => {
+    if (!canManage) return;
     const existing = await DebtService.getAccountByCustomer(picked.id, workspaceId);
     if (existing) onOpened(existing.id);
     else setCustomer(picked);
   };
+
+  if (!canManage) return null;
 
   if (!customer) {
     return (
@@ -92,6 +97,7 @@ interface AccountProps {
 
 export const ChargeDialog: React.FC<AccountProps> = ({ account, name, onClose }) => {
   const { t } = useTranslation('customers');
+  const canManage = usePermission('customers.credit');
   const [amountText, setAmountText] = useState('');
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
@@ -101,6 +107,7 @@ export const ChargeDialog: React.FC<AccountProps> = ({ account, name, onClose })
   const over = amount > room + 0.001;
 
   const save = async () => {
+    if (!canManage) return;
     setTried(true);
     const userId = signedInPerson()?.id;
     if (!userId || !(amount >= 0.01) || over || !note.trim()) return;
@@ -116,6 +123,8 @@ export const ChargeDialog: React.FC<AccountProps> = ({ account, name, onClose })
       setSaving(false);
     }
   };
+
+  if (!canManage) return null;
 
   return (
     <Modal
@@ -152,12 +161,13 @@ export const ChargeDialog: React.FC<AccountProps> = ({ account, name, onClose })
 
 export const LimitDialog: React.FC<AccountProps> = ({ account, name, onClose }) => {
   const { t } = useTranslation('customers');
+  const canManage = usePermission('customers.credit');
   const [text, setText] = useState(account.credit_limit > 0 ? amountText(account.credit_limit) : '');
   const [saving, setSaving] = useState(false);
   const limit = readLimit(text);
 
   const save = async () => {
-    if (Number.isNaN(limit)) return;
+    if (!canManage || Number.isNaN(limit)) return;
     setSaving(true);
     try {
       await DebtService.updateCreditLimit(account.id, limit);
@@ -170,6 +180,8 @@ export const LimitDialog: React.FC<AccountProps> = ({ account, name, onClose }) 
       setSaving(false);
     }
   };
+
+  if (!canManage) return null;
 
   return (
     <Modal

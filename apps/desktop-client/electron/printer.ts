@@ -47,7 +47,8 @@ export function parseJob(input: unknown): PrintJob {
   const { html, title, mode } = job;
   if (typeof html !== 'string' || html.length === 0 || html.length > MAX_HTML) throw new PrintError('INVALID', 'html');
   if (typeof title !== 'string' || (mode !== 'dialog' && mode !== 'silent' && mode !== 'network')) throw new PrintError('INVALID', 'job');
-  const parsed: PrintJob = { html, title: title.slice(0, 120), mode, paper: parsePaper(job.paper) };
+  const cleanTitle = title.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120);
+  const parsed: PrintJob = { html, title: cleanTitle, mode, paper: parsePaper(job.paper) };
   if (mode === 'network') {
     const ip = typeof job.ip === 'string' ? job.ip.trim() : '';
     if (!ip) throw new PrintError('NO_IP');
@@ -79,8 +80,9 @@ async function withPage<T>(job: PrintJob, owner: BrowserWindow | null, use: (pag
   });
   try {
     page.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    await withTimeout(page.loadFile(file), 15_000);
     page.webContents.on('will-navigate', (event) => event.preventDefault());
+    page.webContents.on('will-redirect', (event) => event.preventDefault());
+    await withTimeout(page.loadFile(file), 15_000);
     const height: number = await withTimeout(page.webContents.executeJavaScript('Math.ceil(document.body.getBoundingClientRect().height)'), 5_000);
     return await use(page, Math.max(1, height));
   } finally {

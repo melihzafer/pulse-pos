@@ -7,6 +7,7 @@ import { StockTransferService, logActivity, signedInPerson, type Location, type 
 import { Button, Field, IconButton, Input, Modal, SearchInput, Select } from '../../components/ui';
 import { formatNumber } from '../../lib/format';
 import { mayLeave, useUnsavedChanges } from '../../lib/unsaved';
+import { usePermission } from '../../hooks/usePermission';
 import { parseQuantity } from './quantity';
 import { transferMessage } from './transferMessage';
 
@@ -21,6 +22,7 @@ const SHOWN = 6;
 
 export const NewTransferDialog: React.FC<Props> = ({ locations, tillId, workspaceId, onClose }) => {
   const { t } = useTranslation('settings');
+  const canTransfer = usePermission('locations.transfer');
   const [from, setFrom] = useState(tillId);
   const [to, setTo] = useState(() => locations.find((l) => l.id !== tillId)?.id ?? '');
   const [search, setSearch] = useState('');
@@ -79,6 +81,7 @@ export const NewTransferDialog: React.FC<Props> = ({ locations, tillId, workspac
   const nameOf = (id: string) => locations.find((l) => l.id === id)?.name ?? '';
 
   const save = async (send: boolean) => {
+    if (!canTransfer) return;
     const person = signedInPerson();
     if (busy.current || !person) return;
     if (!to) return setProblem(t('transfers.chooseTo'));
@@ -121,8 +124,8 @@ export const NewTransferDialog: React.FC<Props> = ({ locations, tillId, workspac
         <>
           {problem && <p role="alert" className="mr-auto text-sm text-bad">{problem}</p>}
           <Button onClick={() => void close()} disabled={Boolean(saving)}>{t('cancel')}</Button>
-          <Button type="submit" loading={saving === 'save'} disabled={Boolean(saving)}>{t('transfers.create')}</Button>
-          <Button variant="primary" loading={saving === 'send'} disabled={Boolean(saving)} onClick={() => void save(true)}>{t('transfers.createAndSend')}</Button>
+          <Button type="submit" loading={saving === 'save'} disabled={!canTransfer || Boolean(saving)}>{t('transfers.create')}</Button>
+          <Button variant="primary" loading={saving === 'send'} disabled={!canTransfer || Boolean(saving)} onClick={() => void save(true)}>{t('transfers.createAndSend')}</Button>
         </>
       }
     >

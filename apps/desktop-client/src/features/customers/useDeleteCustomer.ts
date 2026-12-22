@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { logActivity } from '@pulse/core-logic';
+import { logActivity, useAuthStore } from '@pulse/core-logic';
 import { confirm } from '../../components/ui';
 import { money } from '../../lib/format';
 import { deleteCustomer } from './data';
@@ -9,6 +9,7 @@ import { deleteCustomer } from './data';
 export function useDeleteCustomer() {
   const { t } = useTranslation('customers');
   return async (id: string, name: string, credit: number): Promise<boolean> => {
+    if (!useAuthStore.getState().hasPermission('customers.delete')) return false;
     const ok = await confirm({
       title: t('delete.title', { name }),
       message: credit > 0 ? t('delete.withCredit', { amount: money(credit) }) : t('delete.message'),

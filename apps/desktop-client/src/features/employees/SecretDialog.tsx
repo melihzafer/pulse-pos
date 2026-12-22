@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AuthService, MIN_STAFF_PASSWORD_LENGTH, isValidPin, isWeakPin, logActivity, type LocalUser } from '@pulse/core-logic';
 import { Button, Field, Modal } from '../../components/ui';
+import { useAnyPermission } from '../../hooks/usePermission';
 import { SecretInput } from '../auth/SecretInput';
 import { actorId, staffErrorText } from './shared';
 
 /** Sets a new PIN or password for someone who forgot theirs */
 export const SecretDialog: React.FC<{ kind: 'pin' | 'password'; user: LocalUser; onClose: () => void }> = ({ kind, user, onClose }) => {
   const { t } = useTranslation('staff');
+  const canManage = useAnyPermission(['settings.users', 'employees.manage']);
   const pin = kind === 'pin';
   const [secret, setSecret] = useState('');
   const [repeat, setRepeat] = useState('');
@@ -17,6 +19,7 @@ export const SecretDialog: React.FC<{ kind: 'pin' | 'password'; user: LocalUser;
   const name = user.full_name || user.username;
 
   const save = async () => {
+    if (!canManage) return;
     const found: typeof errors = {};
     if (pin && !isValidPin(secret)) found.secret = t('error.PIN_FORMAT');
     else if (pin && isWeakPin(secret)) found.secret = t('error.PIN_WEAK');
@@ -50,7 +53,7 @@ export const SecretDialog: React.FC<{ kind: 'pin' | 'password'; user: LocalUser;
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{t(pin ? 'users.savePin' : 'users.savePassword')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{t(pin ? 'users.savePin' : 'users.savePassword')}</Button>
         </>
       }
     >

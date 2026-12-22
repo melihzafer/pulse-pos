@@ -48,7 +48,7 @@ export function PurchaseOrderDetailModal({ orderId, onClose, onEdit, onReceive, 
   const awaiting = isAwaiting(state);
 
   const run = async (action: () => Promise<boolean>, closeAfter = false) => {
-    if (busy) return;
+    if (busy || !canOrder) return;
     setBusy(true);
     if ((await action()) && closeAfter) onClose();
     setBusy(false);

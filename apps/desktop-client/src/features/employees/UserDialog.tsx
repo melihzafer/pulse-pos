@@ -7,6 +7,7 @@ import {
 } from '@pulse/core-logic';
 import { Button, Field, Input, Modal, Select } from '../../components/ui';
 import { parseAmount } from '../../lib/format';
+import { useAnyPermission } from '../../hooks/usePermission';
 import { SecretInput } from '../auth/SecretInput';
 import { actorId, roleName, staffErrorText } from './shared';
 
@@ -26,6 +27,7 @@ const suggestUsername = (name: string) =>
 
 export const UserDialog: React.FC<Props> = ({ user, roles, iAmAdmin, isSelf, onClose }) => {
   const { t } = useTranslation('staff');
+  const canManage = useAnyPermission(['settings.users', 'employees.manage']);
   const workspaceId = useSettingsStore((s) => s.workspaceId);
   const defaultRole = roles.find((r) => r.is_system && r.name === 'Cashier')?.id ?? '';
   const [form, setForm] = useState({
@@ -74,6 +76,7 @@ export const UserDialog: React.FC<Props> = ({ user, roles, iAmAdmin, isSelf, onC
   };
 
   const save = async () => {
+    if (!canManage) return;
     const found = validate();
     setErrors(found);
     if (Object.values(found).some(Boolean)) return;
@@ -137,7 +140,7 @@ export const UserDialog: React.FC<Props> = ({ user, roles, iAmAdmin, isSelf, onC
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{user ? t('save') : t('users.add')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{user ? t('save') : t('users.add')}</Button>
         </>
       }
     >

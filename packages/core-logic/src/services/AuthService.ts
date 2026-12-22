@@ -274,11 +274,12 @@ export const AuthService = {
   },
 
   /**
-   * Get user's role
+   * Get user's role. A role that was deleted grants nothing, so it reads as missing.
    */
   async getUserRole(roleId: string): Promise<Role | null> {
     const role = await db.roles.get(roleId);
-    return role || null;
+    if (!role || role._deleted) return null;
+    return role;
   },
 
   /**
@@ -286,10 +287,10 @@ export const AuthService = {
    */
   async hasPermission(userId: string, permissionKey: string): Promise<boolean> {
     const user = await db.users.get(userId);
-    if (!user || !user.is_active) return false;
+    if (!user || !user.is_active || user._deleted) return false;
 
     const role = await db.roles.get(user.role_id);
-    if (!role) return false;
+    if (!role || role._deleted) return false;
 
     return role.permissions.includes(permissionKey);
   },
@@ -299,19 +300,26 @@ export const AuthService = {
    */
   async getUserPermissions(userId: string): Promise<string[]> {
     const user = await db.users.get(userId);
-    if (!user || !user.is_active) return [];
+    if (!user || !user.is_active || user._deleted) return [];
 
     const role = await db.roles.get(user.role_id);
-    if (!role) return [];
+    if (!role || role._deleted) return [];
 
     return role.permissions;
   },
 
-  /** True when this account holds the built-in Admin role (or is an older admin account) */
+  /** True when this account still signs in and holds the built-in Admin role (or is an older admin account) */
   async isAdminAccount(accountId: string): Promise<boolean> {
     const user = await db.users.get(accountId);
-    if (user) return isAdminRole(await db.roles.get(user.role_id));
-    return (await db.cashiers.get(accountId))?.role === 'admin';
+    if (user) {
+      if (user.is_active !== true || user._deleted) return false;
+      const role = await db.roles.get(user.role_id);
+      if (!role || role._deleted) return false;
+      return isAdminRole(role);
+    }
+    const cashier = await db.cashiers.get(accountId);
+    if (!cashier) return false;
+    return cashier.is_active === true && !cashier._deleted && cashier.role === 'admin';
   },
 
   /** How many people can still sign in as administrator */
@@ -664,7 +672,7 @@ export const AuthService = {
     const roles = await db.roles.where('workspace_id').equals(workspaceId).toArray();
     const managerRoles = new Set(
       roles
-        .filter(r => r.permissions.includes('pos.refund') || r.permissions.includes('pos.void'))
+        .filter(r => !r._deleted && (r.permissions.includes('pos.refund') || r.permissions.includes('pos.void')))
         .map(r => r.id),
     );
     const managers = await db.users

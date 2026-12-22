@@ -6,6 +6,7 @@ import {
   AuthService, DEFAULT_PERMISSIONS, PERMISSION_KEYS, StaffError, logActivity, repairPermissions, useSettingsStore, type LocalRole,
 } from '@pulse/core-logic';
 import { Button, Field, Input, Modal } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
 import { staffErrorText } from './shared';
 
 export interface RoleDraft {
@@ -21,6 +22,7 @@ const textKey = (permission: string) => permission.replace('.', '_');
 
 export const RoleDialog: React.FC<{ draft: RoleDraft; onClose: () => void; onDuplicate: () => void }> = ({ draft, onClose, onDuplicate }) => {
   const { t } = useTranslation('staff');
+  const canManage = usePermission('settings.roles');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
   const { role } = draft;
   const readOnly = Boolean(role?.is_system);
@@ -39,6 +41,7 @@ export const RoleDialog: React.FC<{ draft: RoleDraft; onClose: () => void; onDup
     });
 
   const save = async () => {
+    if (!canManage) return;
     if (readOnly) return;
     if (!name.trim()) {
       setNameError(t('error.NAME_REQUIRED'));
@@ -83,7 +86,7 @@ export const RoleDialog: React.FC<{ draft: RoleDraft; onClose: () => void; onDup
           <>
             <span className="mr-auto text-sm text-ink-muted">{t('roles.ofTotal', { count: allowed.size, total: PERMISSION_KEYS.length })}</span>
             <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-            <Button type="submit" variant="primary" loading={saving}>{t('roles.save')}</Button>
+            <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{t('roles.save')}</Button>
           </>
         )
       }

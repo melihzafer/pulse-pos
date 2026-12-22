@@ -67,6 +67,7 @@ export const DebtAccountView: React.FC<Props> = ({ accountId, onBack, onNavigate
   const kind = (m: Movement) => t(`debt.type.${m.type}`);
 
   const toggle = async () => {
+    if (!canManage) return;
     setBusy(true);
     try {
       await (suspended ? DebtService.reactivateAccount(account.id) : DebtService.suspendAccount(account.id));
@@ -81,6 +82,7 @@ export const DebtAccountView: React.FC<Props> = ({ accountId, onBack, onNavigate
   };
 
   const close = async () => {
+    if (!canManage) return;
     const ok = await confirm({ title: t('debt.closeTitle', { name }), message: t('debt.closeMessage'), confirmLabel: t('debt.close'), danger: true });
     if (!ok) return;
     try {
@@ -120,6 +122,7 @@ export const DebtAccountView: React.FC<Props> = ({ accountId, onBack, onNavigate
   });
 
   const pay = async (amount: number, method: Tender, note: string) => {
+    if (!canManage) return;
     const userId = signedInPerson()?.id;
     if (!userId) throw new Error('NOT_SIGNED_IN');
     const paid = await DebtService.takePayment({ accountId: account.id, amount, method, notes: note || undefined, userId, reason: name });
@@ -193,9 +196,9 @@ export const DebtAccountView: React.FC<Props> = ({ accountId, onBack, onNavigate
         />
       </Panel>
 
-      {dialog === 'pay' && <PaymentDialog title={t('debt.takePayment')} description={name} due={balance} onClose={() => setDialog(null)} onPay={pay} errorText={(e) => debtError(e, t)} />}
-      {dialog === 'charge' && <ChargeDialog account={account} name={name} onClose={() => setDialog(null)} />}
-      {dialog === 'limit' && <LimitDialog account={account} name={name} onClose={() => setDialog(null)} />}
+      {canManage && dialog === 'pay' && <PaymentDialog title={t('debt.takePayment')} description={name} due={balance} onClose={() => setDialog(null)} onPay={pay} errorText={(e) => debtError(e, t)} />}
+      {canManage && dialog === 'charge' && <ChargeDialog account={account} name={name} onClose={() => setDialog(null)} />}
+      {canManage && dialog === 'limit' && <LimitDialog account={account} name={name} onClose={() => setDialog(null)} />}
     </Page>
   );
 };

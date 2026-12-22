@@ -30,6 +30,7 @@ export const TransferDialog: React.FC<Props> = ({ transfer, nameOf, canTransfer,
   const arrived = status === 'received';
 
   const run = async (step: (userId: string) => Promise<void>, log: string, done: string) => {
+    if (!canTransfer) return;
     const person = signedInPerson();
     if (running.current || !person) return;
     running.current = true;
@@ -71,6 +72,7 @@ export const TransferDialog: React.FC<Props> = ({ transfer, nameOf, canTransfer,
   };
 
   const cancel = async () => {
+    if (!canTransfer) return;
     const ok = await confirm({
       title: t('transfers.cancelTitle', { number }),
       message: t(status === 'shipped' ? 'transfers.cancelShipped' : 'transfers.cancelWaiting', { name: nameOf(transfer.from_location_id) }),

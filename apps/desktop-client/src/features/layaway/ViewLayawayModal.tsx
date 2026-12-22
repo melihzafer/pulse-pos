@@ -33,6 +33,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
   const { t } = useTranslation('customers');
   const shop = useBusiness();
   const canCancel = usePermission('pos.refund');
+  const canSell = usePermission('pos.sell');
   const canViewCustomer = usePermission('customers.view');
   const [cancelling, setCancelling] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -60,6 +61,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
   ];
 
   const complete = async () => {
+    if (!canSell) return;
     setCompleting(true);
     try {
       await LayawayService.completeLayaway(order.id);
@@ -98,8 +100,8 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
           <>
             {active && canCancel && <Button variant="danger-ghost" className="mr-auto" onClick={() => setCancelling(true)}>{t('layaway.cancel')}</Button>}
             <Button icon={Printer} onClick={() => void printLayawaySlip({ order, items, refunds, customer, shop, t })}>{t('slip.print')}</Button>
-            {active && order.balance_due > 0 && <Button ref={payButton} data-autofocus variant="primary" icon={Banknote} onClick={onRecordPayment}>{t('layaway.takePayment')}</Button>}
-            {active && order.balance_due <= 0 && <Button variant="primary" icon={Check} loading={completing} onClick={complete}>{t('layaway.complete')}</Button>}
+            {active && canSell && order.balance_due > 0 && <Button ref={payButton} data-autofocus variant="primary" icon={Banknote} onClick={onRecordPayment}>{t('layaway.takePayment')}</Button>}
+            {active && canSell && order.balance_due <= 0 && <Button variant="primary" icon={Check} loading={completing} onClick={complete}>{t('layaway.complete')}</Button>}
           </>
         }
       >
@@ -151,19 +153,21 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
           )}
         </div>
       </Modal>
-      {cancelling && <CancelDialog order={order} shop={shop} onClose={() => setCancelling(false)} />}
+      {cancelling && canCancel && <CancelDialog order={order} shop={shop} onClose={() => setCancelling(false)} />}
     </>
   );
 };
 
 const CancelDialog: React.FC<{ order: LayawayOrder; shop: ReturnType<typeof useBusiness>; onClose: () => void }> = ({ order, shop, onClose }) => {
   const { t } = useTranslation('customers');
+  const canCancel = usePermission('pos.refund');
   const [keepFee, setKeepFee] = useState(order.restocking_fee_percent > 0);
   const [method, setMethod] = useState<Tender>('cash');
   const [saving, setSaving] = useState(false);
   const { paid, fee, refund } = LayawayService.cancellation(order, keepFee);
 
   const cancel = async () => {
+    if (!canCancel) return;
     setSaving(true);
     try {
       const result = await LayawayService.cancelLayaway(order.id, { applyRestockingFee: keepFee, refundMethod: method, userId: signedInPerson()?.id });

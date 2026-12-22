@@ -6,6 +6,7 @@ import {
 } from '@pulse/core-logic';
 import { Button, Field, Input, Modal } from '../../components/ui';
 import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
+import { usePermission } from '../../hooks/usePermission';
 import { costText, findByCode, parseCost, parseQuantity, unitMoney, useCatalog, type CatalogProduct } from '../purchase-orders/catalog';
 import { ProductPicker } from '../purchase-orders/ProductPicker';
 
@@ -19,6 +20,7 @@ interface SupplierProductModalProps {
 export function SupplierProductModal({ supplier, existing, onClose }: SupplierProductModalProps) {
   const { t } = useTranslation('purchasing');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const canManage = usePermission('suppliers.manage');
   const catalog = useCatalog(workspaceId, supplier.id);
   const [product, setProduct] = useState<{ id: string; name: string } | null>(
     existing ? { id: existing.link.product_id, name: existing.name } : null
@@ -51,7 +53,7 @@ export function SupplierProductModal({ supplier, existing, onClose }: SupplierPr
   const busy = useRef(false);
 
   const save = async () => {
-    if (busy.current) return;
+    if (busy.current || !canManage) return;
     setSubmitted(true);
     if (!product || !(amount >= 0) || !(moq > 0)) return;
     busy.current = true;
@@ -84,7 +86,7 @@ export function SupplierProductModal({ supplier, existing, onClose }: SupplierPr
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving}>{t('form.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{existing ? t('supplierForm.save') : t('link.add')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{existing ? t('supplierForm.save') : t('link.add')}</Button>
         </>
       }
     >

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { db, LAYAWAY, LayawayService, logActivity, roundMoney, sumMoney, usePerson, useSettingsStore, type LocalCustomer } from '@pulse/core-logic';
 import { Button, confirm, EmptyState, Field, IconButton, Input, Modal, SearchInput, Textarea } from '../../components/ui';
 import { useBusiness } from '../../hooks/useBusiness';
+import { usePermission } from '../../hooks/usePermission';
 import { amountText, formatNumber, locale, money, parseAmount } from '../../lib/format';
 import { searchProducts, useRegisterProducts, type RegisterProduct } from '../pos/catalog';
 import { useScanClaim } from '../pos/scanClaim';
@@ -50,6 +51,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customer
   const workspaceId = useSettingsStore((s) => s.workspaceId);
   const person = usePerson();
   const shop = useBusiness();
+  const canSell = usePermission('pos.sell');
   const { products, variants } = useRegisterProducts(workspaceId);
   const [step, setStep] = useState<Step>(customerId ? 2 : 1);
   const [customer, setCustomer] = useState<LocalCustomer | null>(null);
@@ -119,7 +121,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customer
   };
 
   const create = async () => {
-    if (!customer || !person || !itemsReady || depositProblem || feeProblem || saving || justOpened()) return;
+    if (!canSell || !customer || !person || !itemsReady || depositProblem || feeProblem || saving || justOpened()) return;
     setSaving(true);
     try {
       const { order, items, payment } = await LayawayService.createLayawayOrder(workspaceId, {
