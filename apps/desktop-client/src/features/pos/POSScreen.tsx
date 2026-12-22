@@ -63,7 +63,7 @@ export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
 
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [choosing, setChoosing] = useState<Product | null>(null);
+  const [choosing, setChoosing] = useState<{ product: Product; request: AddRequest } | null>(null);
   const [saleId, setSaleId] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const ageCheck = useRef<Promise<boolean> | null>(null);
@@ -102,10 +102,11 @@ export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
     return ok;
   };
 
-  const add = async (product: Product, { quantity = 1, variant, priceOverride, announce }: AddRequest = {}) => {
+  const add = async (product: Product, request: AddRequest = {}) => {
     if (!canSell) return;
+    const { quantity = 1, variant, priceOverride, announce } = request;
     if (!variant && variants.has(product.id)) {
-      setChoosing(product);
+      setChoosing({ product, request });
       return;
     }
     const name = variant ? `${product.name} (${variant.name})` : product.name;
@@ -371,13 +372,14 @@ export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
       </aside>
 
       <VariantPicker
-        product={choosing}
-        variants={choosing ? variants.get(choosing.id) ?? [] : []}
+        product={choosing?.product ?? null}
+        variants={choosing ? variants.get(choosing.product.id) ?? [] : []}
+        packSize={choosing && (choosing.request.quantity ?? 1) > 1 ? choosing.request.quantity : undefined}
         onClose={() => setChoosing(null)}
         onPick={(variant) => {
-          const product = choosing;
+          const choice = choosing;
           setChoosing(null);
-          if (product) void add(product, { variant });
+          if (choice) void add(choice.product, { ...choice.request, variant });
         }}
       />
       <PaymentModal

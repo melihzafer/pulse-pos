@@ -8,17 +8,22 @@ interface VariantPickerProps {
   /** The product to choose a variant of; null keeps the dialog closed */
   product: Product | null;
   variants: ProductVariant[];
+  /** Pack size shown in the title when more than one unit is being added */
+  packSize?: number;
   onPick: (variant: ProductVariant) => void;
   onClose: () => void;
 }
 
-export const VariantPicker: React.FC<VariantPickerProps> = ({ product, variants, onPick, onClose }) => {
+export const VariantPicker: React.FC<VariantPickerProps> = ({ product, variants, packSize, onPick, onClose }) => {
   const { t } = useTranslation('pos');
   const allowOversell = useSettingsStore((s) => s.allowOversell);
   const firstAvailable = variants.find((v) => allowOversell || v.stock_quantity > 0);
+  const title = !product ? '' : packSize && packSize > 1
+    ? t('variant.titlePack', { name: product.name, n: formatNumber(packSize, 3) })
+    : product.name;
 
   return (
-    <Modal open={product !== null} onClose={onClose} title={product?.name ?? ''} description={t('variant.hint')} size="sm">
+    <Modal open={product !== null} onClose={onClose} title={title} description={t('variant.hint')} size="sm">
       <ul className="space-y-2">
         {variants.map((v) => (
           <li key={v.id}>
