@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     send: (job: unknown) => ipcRenderer.invoke('print:send', job),
     savePdf: (job: unknown) => ipcRenderer.invoke('print:pdf', job),
   },
+  setLanguage: (language: string) => ipcRenderer.invoke('set-language', language),
   showNotification: (data: { title: string; body: string }) => ipcRenderer.invoke('show-notification', data),
 })

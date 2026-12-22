@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ShieldX } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { useAuthStore, useSettingsStore, LegacyImportService, SetupService, DEFAULT_WORKSPACE_ID } from '@pulse/core-logic';
+import { useAuthStore, useSettingsStore, BatchService, LegacyImportService, SetupService, DEFAULT_WORKSPACE_ID } from '@pulse/core-logic';
 import { Sidebar } from './layouts/Sidebar';
 import { ScreenSwitcher } from './layouts/ScreenSwitcher';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -31,6 +31,7 @@ import { UserManagementScreen } from './features/employees/UserManagementScreen'
 import { RoleManagementScreen } from './features/employees/RoleManagementScreen';
 import { TimeClockScreen } from './features/employees/TimeClockScreen';
 import { ActivityLogViewer } from './features/employees/ActivityLogViewer';
+import { AutoLock } from './features/auth/AutoLock';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ReceiptDesignerScreen, ZReportScreen, LabelPrintingScreen } from './features/receipts';
 import { CustomersScreen } from './features/customers/CustomersScreen';
@@ -66,14 +67,14 @@ const SCREENS: Partial<Record<string, (props: ScreenProps) => React.ReactNode>> 
   users: UserManagementScreen,
   roles: RoleManagementScreen,
   'activity-log': ActivityLogViewer,
-  settings: () => <SettingsScreen />,
+  settings: SettingsScreen,
   'receipt-designer': ReceiptDesignerScreen,
 };
 
 function App() {
   const { t, i18n } = useTranslation();
   const { isAuthenticated, logout, hasPermission } = useAuthStore();
-  const { theme, language, updateSettings } = useSettingsStore();
+  const { theme, language, workspaceId, updateSettings } = useSettingsStore();
   const [{ tab: activeTab, params, visit }, setPlace] = useState<{ tab: string; params?: ScreenParams; visit: number }>({ tab: 'home', visit: 0 });
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
@@ -132,6 +133,20 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isAuthenticated]);
 
+  // Signing out can also come from the lock or a deactivated account
+  useEffect(() => {
+    if (!isAuthenticated) setPlace({ tab: 'home', visit: 0 });
+  }, [isAuthenticated]);
+
+  // Batches past their date must stop being sold, also on a till that never restarts
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const mark = () => BatchService.markExpiredBatches(workspaceId).catch((e) => console.error('Expired batches were not marked:', e));
+    void mark();
+    const timer = setInterval(mark, 60 * 60_000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, workspaceId]);
+
   const toggleTheme = () => updateSettings({ theme: theme === 'light' ? 'dark' : 'light' });
 
   /** Opens a screen. Unsaved work on the current one is only left behind after a yes. */
@@ -151,8 +166,9 @@ function App() {
 
   const overlays = (
     <>
-      <Toaster position="top-center" richColors theme={theme} />
+      <Toaster position="bottom-left" richColors theme={theme} />
       <ConfirmHost />
+      <AutoLock />
     </>
   );
 

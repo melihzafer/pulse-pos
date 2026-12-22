@@ -31,7 +31,10 @@ i18n
     },
   });
 
-const setLang = (language: string) => { document.documentElement.lang = language.slice(0, 2); };
+const setLang = (language: string) => {
+  document.documentElement.lang = language.slice(0, 2);
+  void window.electronAPI?.setLanguage(language.slice(0, 2));
+};
 setLang(i18n.language ?? 'en');
 i18n.on('languageChanged', setLang);
 

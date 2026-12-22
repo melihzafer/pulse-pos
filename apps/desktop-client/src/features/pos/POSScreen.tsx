@@ -204,7 +204,8 @@ export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
   const restore = async (parked: ParkedSale) => {
     const hadLines = useCartStore.getState().items.length > 0;
     try {
-      await useCartStore.getState().restoreOrder(parked);
+      const short = await useCartStore.getState().restoreOrder(parked);
+      if (short.length) feedback.show('error', t('parked.short', { names: short.join(', ') }));
     } catch (error) {
       console.error('Parked sale was not restored:', error);
       feedback.show('error', t('parked.restoreFailed'));

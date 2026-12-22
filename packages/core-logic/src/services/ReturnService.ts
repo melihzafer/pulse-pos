@@ -26,7 +26,9 @@ export interface RefundInput {
 }
 
 /** Codes thrown by refundSale as error messages: SALE_NOT_FOUND, NOTHING_TO_REFUND, TOO_MANY,
- *  CUSTOMER_REQUIRED, NO_GIFT_CARD, NO_DEBT_ACCOUNT, DEBT_TOO_LOW, GIFT_CARD_USED */
+ *  CUSTOMER_REQUIRED, NO_GIFT_CARD, MORE_THAN_CARD_PAID, NO_DEBT_ACCOUNT, DEBT_TOO_LOW, GIFT_CARD_USED */
+/** Weighed goods are sold in kilograms with three decimals */
+const roundGrams = (quantity: number) => Math.round(quantity * 1000) / 1000;
 const lineNet = (item: SaleItem) => roundMoney(item.price_snapshot * item.quantity - (item.discount ?? 0));
 
 export const ReturnService = {
@@ -39,7 +41,7 @@ export const ReturnService = {
       const mine = returned.filter(r => r.original_sale_item_id === item.id);
       return {
         item,
-        quantityLeft: roundMoney(item.quantity - mine.reduce((sum, r) => sum + r.quantity_returned, 0)),
+        quantityLeft: roundGrams(item.quantity - mine.reduce((sum, r) => sum + r.quantity_returned, 0)),
         amountLeft: roundMoney(lineNet(item) - sumMoney(mine.map(r => r.subtotal))),
       };
     });
@@ -137,7 +139,7 @@ export const ReturnService = {
       await payBack(sale, record, input, now);
 
       const refunded = roundMoney((sale.refunded_amount ?? 0) + total);
-      const left = refundable.reduce((sum, r) => sum + r.quantityLeft, 0) - chosen.reduce((sum, c) => sum + c.quantity, 0);
+      const left = roundGrams(refundable.reduce((sum, r) => sum + r.quantityLeft, 0) - chosen.reduce((sum, c) => sum + c.quantity, 0));
       await db.sales.update(sale.id, {
         refunded_amount: refunded,
         status: left <= 0 ? 'refunded' : sale.status,
@@ -415,6 +417,10 @@ async function payBack(sale: LocalSale, record: LocalReturn, input: RefundInput,
     const number = salePayments(sale).find(p => p.method === 'gift_card')?.reference;
     const card = number ? await db.gift_cards.where('card_number').equals(number).first() : undefined;
     if (!card) throw new Error('NO_GIFT_CARD');
+    const paid = sumMoney(salePayments(sale).filter(p => p.method === 'gift_card' && p.reference === number).map(p => p.amount));
+    const earlier = await db.returns.where('original_sale_id').equals(sale.id)
+      .filter(r => r.status === 'completed' && r.refund_method === 'gift_card' && r.id !== record.id).toArray();
+    if (amount > roundMoney(paid - sumMoney(earlier.map(r => r.total_refund)))) throw new Error('MORE_THAN_CARD_PAID');
     await db.gift_cards.update(card.id, { balance: roundMoney(card.balance + amount), is_active: true, _synced: false, _dirty: true });
   } else if (input.method === 'on_account') {
     const account = customer && await db.customer_debt_accounts.where('customer_id').equals(customer.id).filter(a => a.status !== 'closed').first();

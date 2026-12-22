@@ -1,12 +1,17 @@
 import { db, LocalSale, LocalShift } from '../database/dexieDb';
 import type { CashTransaction, CashTransactionType, SalePayment, Tender } from '../types';
-import { roundMoney, sumMoney } from '../utils/money';
+import { includedTax, roundMoney, sumMoney } from '../utils/money';
 
 /** What a sale was paid with. Sales stored before payments were itemised fall back to their method. */
 export function salePayments(sale: Pick<LocalSale, 'payments' | 'payment_method' | 'total_amount'>): SalePayment[] {
   if (sale.payments?.length) return sale.payments;
   const method: Tender = sale.payment_method === 'split' ? 'cash' : sale.payment_method;
   return [{ method, amount: sale.total_amount }];
+}
+
+/** VAT inside a sale. Sales stored before it was recorded are estimated with `rate`. */
+export function saleTax(sale: Pick<LocalSale, 'tax_amount' | 'total_amount'>, rate: number): number {
+  return sale.tax_amount ?? includedTax(sale.total_amount, rate);
 }
 
 export interface PeriodSummary {
@@ -59,7 +64,7 @@ export interface MovementInput {
 export const DrawerService = {
   /** Add these to an outer transaction that calls recordMovement */
   get tables() {
-    return [db.shifts, db.cash_transactions, db.sales, db.returns];
+    return [db.shifts, db.cash_transactions, db.sales, db.returns, db.workspace_settings];
   },
 
   getOpenShift(workspaceId: string): Promise<LocalShift | undefined> {
@@ -125,6 +130,8 @@ export const DrawerService = {
     const moves = await db.cash_transactions.where('created_at').between(data.from, to, true, true).filter(inPeriod).toArray();
     const returns = await db.returns.where('created_at').between(data.from, to, true, true)
       .filter((r) => inPeriod(r) && r.status === 'completed').toArray();
+    const settings = await db.workspace_settings.where('workspace_id').equals(data.workspaceId).first();
+    const rate = settings?.default_tax_rate ?? 20;
     const items = sales.flatMap((s) => s.items ?? []);
     const payments = sales.flatMap(salePayments);
 
@@ -157,7 +164,7 @@ export const DrawerService = {
       giftCardsSold,
       refunds,
       net: roundMoney(charged - giftCardsSold - refunds),
-      tax: roundMoney(sumMoney(sales.map((s) => s.tax_amount ?? 0)) - sumMoney(returns.map((r) => r.tax_amount))),
+      tax: roundMoney(sumMoney(sales.map((s) => saleTax(s, rate))) - sumMoney(returns.map((r) => r.tax_amount))),
       averageSale: sales.length ? roundMoney(charged / sales.length) : 0,
       byMethod,
       layawayPayments: total('pay_in', 'layaway', false),

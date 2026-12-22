@@ -34,7 +34,7 @@ export class MarketService {
     }
 
     // 2. Multi-unit barcode
-    const multiUnit = await db.product_barcodes.where('barcode').equals(barcode).first();
+    const multiUnit = await db.product_barcodes.where('barcode').equals(barcode).filter(b => !b._deleted).first();
     if (multiUnit) {
       const parentProduct = await db.products.get(multiUnit.product_id);
       if (parentProduct && !parentProduct._deleted) {

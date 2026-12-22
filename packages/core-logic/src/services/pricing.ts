@@ -24,11 +24,15 @@ export const lineGross = (item: CartItem) => roundMoney(unitPrice(item) * item.q
 /** Gift cards are money and redeemed gifts are already paid: neither gets a discount. */
 const canDiscount = (item: CartItem) => !item.giftCard && !item.redeemedFromPifId && lineGross(item) > 0;
 
+/** Older promotions store a date without a time, which means the whole local day. */
+const startOf = (date: string) => new Date(date.length === 10 ? `${date}T00:00:00` : date);
+const endOf = (date: string) => new Date(date.length === 10 ? `${date}T23:59:59.999` : date);
+
 /** Date range, weekday, hours and usage limit. A range such as 22:00 to 02:00 runs past midnight. */
 export function isPromotionRunning(promo: Promotion, now = new Date()): boolean {
   if (!promo.is_active) return false;
-  if (promo.start_date && new Date(promo.start_date) > now) return false;
-  if (promo.end_date && new Date(promo.end_date) < now) return false;
+  if (promo.start_date && startOf(promo.start_date) > now) return false;
+  if (promo.end_date && endOf(promo.end_date) < now) return false;
   if (promo.max_uses && (promo.times_used ?? 0) >= promo.max_uses) return false;
 
   const days = promo.conditions?.days_of_week;

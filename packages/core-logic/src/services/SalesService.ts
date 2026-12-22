@@ -33,7 +33,7 @@ export interface CompletedSale {
 export type SaleErrorCode =
   | 'EMPTY_CART' | 'NEGATIVE_TOTAL' | 'PAYMENT_MISMATCH' | 'CUSTOMER_REQUIRED' | 'STORE_CREDIT_TOO_LOW'
   | 'GIFT_CARD_NOT_FOUND' | 'GIFT_CARD_INACTIVE' | 'GIFT_CARD_TOO_LOW' | 'GIFT_CARD_EXISTS' | 'GIFT_CARD_FOR_GIFT_CARD'
-  | 'NO_DEBT_ACCOUNT' | 'CREDIT_LIMIT_EXCEEDED';
+  | 'NO_DEBT_ACCOUNT' | 'CREDIT_LIMIT_EXCEEDED' | 'GIFT_ALREADY_GIVEN';
 export class SaleError extends Error {
   constructor(readonly code: SaleErrorCode) {
     super(code);
@@ -124,7 +124,9 @@ export const SalesService = {
       };
       await db.sales.add(sale);
       await db.sale_items.bulkAdd(saleItems.map(item => ({ ...item, _synced: false })));
-      const stock = await moveStock(saleItems, sale, now);
+      // A gift left the stock when it was paid for, so handing it out moves nothing
+      const leaving = saleItems.filter((_, i) => !items[i].redeemedFromPifId);
+      const stock = await moveStock(leaving, sale, now);
       await updatePayItForward(items, customerId, now);
       await spend(payments, sale, now);
       await issueGiftCards(items, sale, now);
@@ -207,6 +209,8 @@ async function updatePayItForward(items: CartItem[], customerId: string | undefi
 
   for (const { redeemedFromPifId } of items) {
     if (!redeemedFromPifId) continue;
+    // Another till or window may have handed it out in the meantime
+    if ((await db.pay_it_forward.get(redeemedFromPifId))?.status !== 'available') throw new SaleError('GIFT_ALREADY_GIVEN');
     await db.pay_it_forward.update(redeemedFromPifId, { status: 'redeemed', redeemed_at: now, _dirty: true });
   }
 }

@@ -39,8 +39,11 @@ interface CartStore {
   setCustomer: (customer: Customer | null) => void;
   /** Sets the cart aside with its customer. Resolves to false when it is empty. */
   parkOrder: (note?: string, userId?: string) => Promise<boolean>;
-  /** Brings a parked cart back. A cart in progress is parked first, never lost. */
-  restoreOrder: (parkedSale: ParkedSale) => Promise<void>;
+  /**
+   * Brings a parked cart back. A cart in progress is parked first, never lost. Resolves with
+   * the names of products that were cut down because the stock was sold in the meantime.
+   */
+  restoreOrder: (parkedSale: ParkedSale) => Promise<string[]>;
 
   getTotal: () => number;
   /** Units in the cart. Weighed goods count as one. */
@@ -160,15 +163,34 @@ export const useCartStore = create<CartStore>((set, get) => {
     restoreOrder: (parkedSale) => inOrder(async () => {
       const current = get();
       const stored = await db.parked_sales.get(parkedSale.id);
-      if (!stored) return; // another window took it
+      if (!stored) return []; // another window took it
       if (current.items.length > 0) {
         await db.parked_sales.add({
           id: generateId(), items: current.items, parked_at: new Date().toISOString(), customer_id: current.customer?.id,
         });
       }
-      set({ customer: (stored.customer_id && (await db.customers.get(stored.customer_id))) || null });
-      await reprice(stored.items);
+      const customer = stored.customer_id ? await db.customers.get(stored.customer_id) : undefined;
+      set({ items: [], customer: customer && !customer._deleted ? customer : null });
+
+      const lines: CartItem[] = [];
+      const short = new Set<string>();
+      const used = new Map<string, number>();
+      for (const line of stored.items) {
+        let quantity = line.quantity;
+        if (!line.giftCard && !line.redeemedFromPifId) {
+          const key = variantKey(line);
+          const room = roomFor(line, await stockOf(line.product, line.variant?.id)) - (used.get(key) ?? 0);
+          if (quantity > room) {
+            quantity = Math.max(0, roundQuantity(room));
+            short.add(line.product.name);
+          }
+          used.set(key, (used.get(key) ?? 0) + quantity);
+        }
+        if (quantity > 0) lines.push({ ...line, quantity });
+      }
+      await reprice(lines);
       await db.parked_sales.delete(stored.id);
+      return [...short];
     }),
 
     getTotal: () => cartTotal(get().items),

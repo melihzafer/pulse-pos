@@ -32,7 +32,7 @@ function loadSettings(): LabelSettings {
   }
 }
 
-export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate }) => {
+export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate, params }) => {
   const { t } = useTranslation('receipts');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
   const dualCurrency = useSettingsStore((s) => s.enableDualCurrencyDisplay);
@@ -43,7 +43,7 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
 
   const [search, setSearch] = useState('');
   /** Labels per product, as typed. A product with an entry is selected. */
-  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(() => new Map(params?.id ? [[params.id, '1']] : []));
   const [settings, setSettings] = useState(loadSettings);
   const [typed, setTyped] = useState(() => ({ width: String(settings.width), height: String(settings.height), copies: String(settings.copies) }));
   const [printing, setPrinting] = useState(false);

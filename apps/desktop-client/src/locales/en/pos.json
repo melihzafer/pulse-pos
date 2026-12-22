@@ -128,7 +128,8 @@
     "deleted": "Parked sale deleted",
     "restored": "Parked sale restored",
     "swapped": "Parked sale restored. The one you had is now parked.",
-    "restoreFailed": "The sale was not restored. Try again."
+    "restoreFailed": "The sale was not restored. Try again.",
+    "short": "Less in stock than parked, quantity reduced: {{names}}"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

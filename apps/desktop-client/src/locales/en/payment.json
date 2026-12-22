@@ -52,7 +52,8 @@
     "tooMuch": "That amount is far above the total. Check it and type it again.",
     "scanned": "A barcode was scanned during payment. Nothing was changed.",
     "cardAdded": "This gift card is already in the payments.",
-    "giftGone": "A gift in the cart is no longer waiting on the shelf. Close this window and remove that line."
+    "giftGone": "A gift in the cart is no longer waiting on the shelf. Close this window and remove that line.",
+    "GIFT_ALREADY_GIVEN": "Another customer already got this gift. Remove it from the cart."
   },
   "gift": {
     "redeemTitle": "Pay with a gift card",

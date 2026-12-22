@@ -19,10 +19,19 @@ export const formatDate = (value: DateInput) => format(value, { day: 'numeric', 
 export const formatDateTime = (value: DateInput) => format(value, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 /** 14:05 */
 export const formatTime = (value: DateInput) => format(value, { hour: '2-digit', minute: '2-digit', hour12: false });
-export const formatNumber = (value: number, digits = 0) => new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(value);
-export const formatPercent = (value: number, digits = 1) => new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: digits }).format(value / 100);
+/** Money always shows as 1.226,85 €, so plain numbers must not use 1,226 in English */
+const numberLocale = () => (locale() === 'en-GB' ? 'de-DE' : locale());
+
+export const formatNumber = (value: number, digits = 0) => new Intl.NumberFormat(numberLocale(), { maximumFractionDigits: digits }).format(value);
+export const formatPercent = (value: number, digits = 1) => {
+  const number = formatNumber(value, digits);
+  return locale() === 'tr-TR' ? `%${number}` : `${number}%`;
+};
 /** Amounts are stored in the main currency (EUR) */
 export const money = (value: number | null | undefined) => formatMoney(value ?? 0);
+
+/** An amount as it goes into an input field: 2,50 */
+export const amountText = (value: number) => value.toFixed(2).replace('.', ',');
 
 /** Reads a typed amount and accepts both 2.50 and 2,50. Returns NaN for anything else. */
 export const parseAmount = (text: string): number => {

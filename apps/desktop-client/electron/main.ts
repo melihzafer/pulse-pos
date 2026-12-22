@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, Notification } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import fs from 'node:fs'
 import path from 'node:path'
 import { setupPrinterIPC } from './printer'
 
@@ -22,6 +23,16 @@ export const MAIN_DIST = path.join(process.env.APP_ROOT, 'dist-electron')
 export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
+
+const CHROMIUM_LANGUAGES: Record<string, string> = { en: 'en-GB', tr: 'tr', bg: 'bg' }
+const languageFile = () => path.join(app.getPath('userData'), 'language')
+function savedLanguage(): string {
+  try {
+    return CHROMIUM_LANGUAGES[fs.readFileSync(languageFile(), 'utf8').trim()] ?? 'en-GB'
+  } catch {
+    return 'en-GB' // first start
+  }
+}
 
 let win: BrowserWindow | null
 
@@ -134,11 +145,19 @@ if (!app.requestSingleInstanceLock()) {
     win?.focus()
   })
 
+  // Date fields are drawn by Chromium, which only reads its language at start
+  app.commandLine.appendSwitch('lang', savedLanguage())
+
   app.whenReady().then(() => {
     // The default menu brings reload and DevTools shortcuts that a cashier must not have
     if (!VITE_DEV_SERVER_URL && process.platform !== 'darwin') Menu.setApplicationMenu(null)
     createWindow()
     setupPrinterIPC()
+
+    ipcMain.handle('set-language', (_event, language: unknown) => {
+      if (typeof language !== 'string' || !(language in CHROMIUM_LANGUAGES)) return
+      fs.writeFileSync(languageFile(), language)
+    })
 
     ipcMain.handle('show-notification', (_event, input: unknown) => {
       const { title, body } = (input ?? {}) as Record<string, unknown>

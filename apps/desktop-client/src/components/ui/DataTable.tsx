@@ -85,7 +85,9 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, actions, loadi
               key={rowKey(row)}
               tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick && (() => onRowClick(row))}
-              onKeyDown={onRowClick && ((e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onRowClick(row); })}
+              onKeyDown={onRowClick && ((e) => { if (e.key !== 'Enter' || e.target !== e.currentTarget) return;
+                e.preventDefault(); // or the same key press also hits what the opened dialog focuses
+                onRowClick(row); })}
               className={clsx(onRowClick && 'cursor-pointer hover:bg-surface-sunken/60 focus-visible:outline-offset-[-2px]')}
             >
               {columns.map((c) => (

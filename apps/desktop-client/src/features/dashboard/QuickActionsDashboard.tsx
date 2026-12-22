@@ -146,7 +146,7 @@ export const QuickActionsDashboard: React.FC<ScreenProps> = ({ onNavigate }) => 
                         >
                           <span className="min-w-0">
                             <span className="block truncate font-medium tabular-nums text-ink">
-                              {sale.receipt_number ? t('home.receipt', { number: sale.receipt_number }) : t('home.noNumber')}
+                              {t('home.receipt', { number: sale.receipt_number ?? sale.id.slice(0, 8) })}
                             </span>
                             <span className="block truncate text-ink-muted">
                               {sameDay ? formatTime(created) : `${formatDate(created)} ${formatTime(created)}`}, {nameOf(sale.user_id)}

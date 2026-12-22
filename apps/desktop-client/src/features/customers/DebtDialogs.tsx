@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { DebtService, logActivity, signedInPerson, useSettingsStore, type CustomerDebtAccount, type LocalCustomer } from '@pulse/core-logic';
 import { Button, Field, Input, Modal } from '../../components/ui';
-import { money, parseAmount } from '../../lib/format';
+import { amountText, money, parseAmount } from '../../lib/format';
 import { CustomerPicker } from './CustomerPicker';
 
 /** What the debt service refused, in words */
@@ -152,7 +152,7 @@ export const ChargeDialog: React.FC<AccountProps> = ({ account, name, onClose })
 
 export const LimitDialog: React.FC<AccountProps> = ({ account, name, onClose }) => {
   const { t } = useTranslation('customers');
-  const [text, setText] = useState(account.credit_limit > 0 ? account.credit_limit.toFixed(2) : '');
+  const [text, setText] = useState(account.credit_limit > 0 ? amountText(account.credit_limit) : '');
   const [saving, setSaving] = useState(false);
   const limit = readLimit(text);
 

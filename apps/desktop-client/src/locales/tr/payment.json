@@ -52,7 +52,8 @@
     "tooMuch": "Bu tutar toplamdan çok fazla. Kontrol edip yeniden yaz.",
     "scanned": "Ödeme sırasında barkod okutuldu. Hiçbir şey değişmedi.",
     "cardAdded": "Bu hediye kartı zaten ödemelerde.",
-    "giftGone": "Sepetteki hediyelerden biri artık rafta beklemiyor. Bu pencereyi kapat ve o satırı sil."
+    "giftGone": "Sepetteki hediyelerden biri artık rafta beklemiyor. Bu pencereyi kapat ve o satırı sil.",
+    "GIFT_ALREADY_GIVEN": "Bu hediye başka bir müşteriye verilmiş. Sepetten çıkar."
   },
   "gift": {
     "redeemTitle": "Hediye kartıyla öde",

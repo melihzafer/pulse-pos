@@ -11,7 +11,7 @@ import { formatNumber, money } from '../../lib/format';
 import { saleNumber } from '../reports/data';
 
 const REASONS: ReturnReason[] = ['changed_mind', 'defective', 'wrong_item', 'not_as_described', 'damaged_in_transit', 'duplicate_order', 'other'];
-const ERRORS = ['SALE_NOT_FOUND', 'NOTHING_TO_REFUND', 'TOO_MANY', 'CUSTOMER_REQUIRED', 'NO_GIFT_CARD', 'NO_DEBT_ACCOUNT', 'DEBT_TOO_LOW', 'GIFT_CARD_USED'];
+const ERRORS = ['SALE_NOT_FOUND', 'NOTHING_TO_REFUND', 'TOO_MANY', 'CUSTOMER_REQUIRED', 'NO_GIFT_CARD', 'MORE_THAN_CARD_PAID', 'NO_DEBT_ACCOUNT', 'DEBT_TOO_LOW', 'GIFT_CARD_USED'];
 
 interface Props {
   sale: LocalSale;

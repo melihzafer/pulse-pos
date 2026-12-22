@@ -56,8 +56,9 @@ const ConfirmDialog: React.FC<{ request: Extract<Request, { kind: 'confirm' }> }
       onClose={() => done(false)}
       footer={
         <>
-          <Button onClick={() => done(false)}>{t('common.cancel', 'Cancel')}</Button>
-          <Button data-autofocus variant={danger ? 'danger' : 'primary'} onClick={() => done(true)}>{confirmLabel}</Button>
+          {/* A second Enter by habit must not delete anything */}
+          <Button data-autofocus={danger || undefined} onClick={() => done(false)}>{t('common.cancel', 'Cancel')}</Button>
+          <Button data-autofocus={!danger || undefined} variant={danger ? 'danger' : 'primary'} onClick={() => done(true)}>{confirmLabel}</Button>
         </>
       }
     >

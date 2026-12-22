@@ -135,7 +135,8 @@
       "NO_DEBT_ACCOUNT": "Bu müşterinin açık veresiye hesabı yok. Başka bir yol seç.",
       "DEBT_TOO_LOW": "Müşterinin borcu bu tutardan az. Başka bir yol seç.",
       "GIFT_CARD_USED": "Kullanılmış hediye kartı iade edilemez.",
-      "UNKNOWN": "İade kaydedilmedi. Hiçbir şey değişmedi. Tekrar dene."
+      "UNKNOWN": "İade kaydedilmedi. Hiçbir şey değişmedi. Tekrar dene.",
+      "MORE_THAN_CARD_PAID": "Bu tutar hediye kartıyla ödenenden fazla. Kalanı başka yolla iade et."
     }
   },
   "analytics": {

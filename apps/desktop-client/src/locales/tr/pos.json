@@ -128,7 +128,8 @@
     "deleted": "Bekleyen satış silindi",
     "restored": "Bekleyen satış geri alındı",
     "swapped": "Satış geri alındı. Önceki sepet bekletildi.",
-    "restoreFailed": "Satış geri alınamadı. Tekrar dene."
+    "restoreFailed": "Satış geri alınamadı. Tekrar dene.",
+    "short": "Stok azaldığı için miktar düşürüldü: {{names}}"
   },
   "shortcuts": {
     "title": "Klavye kısayolları",

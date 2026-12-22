@@ -88,7 +88,8 @@ export const canOpen = (item: NavItem, hasPermission: (key: string) => boolean) 
  * What a screen opens with, for links that name a task. Understood params:
  * sales {id}, customers {id} or {new: '1'}, layaway {id} or {new: '1'}, inventory {filter: 'low'},
  * {id}, {new: '1'} or {adjust: productId}, purchase-orders {id} or {new: '1'}, pos {giftCard: '1'}
- * or {shift: '1'}, customer-debt {id}, settings {section: 'business' | 'printer'}.
+ * or {shift: '1'}, customer-debt {id}, settings {section: 'business' | 'printer'}, variants {id},
+ * label-printing {id}, suppliers {id}. `new` also takes supplier (purchase-orders) or customer (layaway).
  */
 export type ScreenParams = Record<string, string>;
 export interface ScreenProps {

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Banknote, CreditCard } from 'lucide-react';
 import { roundMoney } from '@pulse/core-logic';
 import { Button, Field, Input, Modal, Segmented } from '../../components/ui';
-import { money, parseAmount } from '../../lib/format';
+import { amountText, money, parseAmount } from '../../lib/format';
 
 export type Tender = 'cash' | 'card';
 
@@ -38,7 +38,7 @@ interface Props {
 /** Money towards a debt or a layaway. The whole amount is filled in, so Enter pays the rest. */
 export const PaymentDialog: React.FC<Props> = ({ title, description, due, onClose, onPay, errorText }) => {
   const { t } = useTranslation('customers');
-  const [text, setText] = useState(due.toFixed(2));
+  const [text, setText] = useState(amountText(due));
   const [method, setMethod] = useState<Tender>('cash');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);

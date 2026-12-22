@@ -40,7 +40,7 @@ export const StatStrip: React.FC<{ stats: Stat[]; className?: string }> = ({ sta
         </>
       );
       return onClick ? (
-        <button key={label} type="button" onClick={onClick} className="min-w-0 px-4 py-3 text-left transition-colors hover:bg-surface-sunken focus-visible:outline-offset-[-2px]">{inner}</button>
+        <button key={label} type="button" onClick={onClick} className="flex min-w-0 flex-col items-stretch justify-start px-4 py-3 text-left transition-colors hover:bg-surface-sunken focus-visible:outline-offset-[-2px]">{inner}</button>
       ) : (
         <div key={label} className="min-w-0 px-4 py-3">{inner}</div>
       );

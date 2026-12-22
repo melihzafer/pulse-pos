@@ -87,6 +87,16 @@ describe('cart', () => {
     expect((await db.parked_sales.toArray()).map((p) => p.items[0].product.id)).toEqual(['bread']);
   });
 
+  it('restores a parked sale only as far as the stock still goes', async () => {
+    await cart().addToCart(milk, 5);
+    await cart().addToCart(bread, 2);
+    await cart().parkOrder();
+    await db.products.update('milk', { stock_quantity: 3 });
+    await db.products.update('bread', { stock_quantity: 0 });
+    expect(await cart().restoreOrder((await db.parked_sales.toArray())[0])).toEqual(['milk', 'bread']);
+    expect(cart().items.map((i) => [i.product.id, i.quantity])).toEqual([['milk', 3]]);
+  });
+
   it('sells a variant with its own price and stock', async () => {
     const variant = {
       id: 'v1', workspace_id: WS, product_id: 'milk', name: 'Large', attributes: {}, cost_price: 2, sale_price: 4, stock_quantity: 3, min_stock_level: 1, is_active: true, barcode: '999',
@@ -151,6 +161,13 @@ describe('promotions', () => {
     expect(isPromotionRunning(night, new Date(2026, 11, 25, 12, 0))).toBe(false);
   });
 
+  it('runs an older date-only promotion through its last day', () => {
+    const last = promo({ start_date: '2026-12-01', end_date: '2026-12-25' });
+    expect(isPromotionRunning(last, new Date(2026, 11, 25, 21, 0))).toBe(true);
+    expect(isPromotionRunning(last, new Date(2026, 11, 26, 0, 1))).toBe(false);
+    expect(isPromotionRunning(last, new Date(2026, 10, 30, 23, 59))).toBe(false);
+  });
+
   it('counts uses and stops at the limit', async () => {
     await cart().addToCart(milk);
     await totals(promo({ id: 'p1', rules: { discount_percent: 10 }, max_uses: 1 }));
@@ -196,6 +213,18 @@ describe('checkout', () => {
     const { sale } = await pay([{ method: 'gift_card', amount: 5, reference: 'GC1' }, { method: 'cash', amount: 1.9 }]);
     expect(sale.payment_method).toBe('split');
     expect((await db.gift_cards.toArray())[0].balance).toBe(0);
+  });
+
+  it('takes a gift from the stock once, and hands it out once', async () => {
+    await cart().addToCart(milk, 1, { isPayItForward: true });
+    await pay([{ method: 'cash', amount: 2.3 }]);
+    const [gift] = await db.pay_it_forward.toArray();
+    await cart().setItems([]);
+    await cart().addToCart(milk, 1, { redeemedFromPifId: gift.id, priceOverride: 0 });
+    await pay([]);
+    expect((await db.products.get('milk'))?.stock_quantity).toBe(19);
+    await expect(pay([])).rejects.toThrow('GIFT_ALREADY_GIVEN');
+    expect(await db.sales.count()).toBe(2);
   });
 
   it('puts a sale on the customer account up to the limit', async () => {
@@ -270,6 +299,23 @@ describe('refunds', () => {
     expect((await db.customers.get('c1'))?.credit_balance).toBe(2.2);
     const summary = await DrawerService.summarize({ workspaceId: WS, from });
     expect(summary).toMatchObject({ sales: 6.6, refunds: 6.6, net: 0, tax: 0, cash: { sales: 6.6, refunds: 4.4, expected: 2.2 } });
+  });
+
+  it('refunds weighed goods to the gram and a gift card only up to what it paid', async () => {
+    await cart().addGiftCard('GC1', 2, 'Gift card');
+    await pay([{ method: 'cash', amount: 2 }]);
+    await cart().setItems([]);
+    await cart().addToCart(milk, 1.234); // 2.84
+    const { sale } = await pay([{ method: 'gift_card', amount: 2, reference: 'GC1' }, { method: 'cash', amount: 0.84 }]);
+    const refund = (quantity: number, method: 'gift_card' | 'cash') => ReturnService.refundSale({
+      saleId: sale.id, lines: [{ saleItemId: sale.items[0].id, quantity, restock: true }], method, reason: 'changed_mind', userId: 'u1',
+    });
+    await expect(refund(1.234, 'gift_card')).rejects.toThrow('MORE_THAN_CARD_PAID');
+    await refund(0.5, 'gift_card'); // 1.15
+    await expect(refund(0.5, 'gift_card')).rejects.toThrow('MORE_THAN_CARD_PAID');
+    expect((await ReturnService.getRefundable(sale.id))[0]).toMatchObject({ quantityLeft: 0.734, amountLeft: 1.69 });
+    await refund(0.734, 'cash');
+    expect(await db.sales.get(sale.id)).toMatchObject({ status: 'refunded', refunded_amount: 2.84 });
   });
 
   it('cancels an unused gift card but not a used one', async () => {

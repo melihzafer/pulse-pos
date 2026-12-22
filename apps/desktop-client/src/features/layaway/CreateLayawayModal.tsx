@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { db, LAYAWAY, LayawayService, logActivity, roundMoney, sumMoney, usePerson, useSettingsStore, type LocalCustomer } from '@pulse/core-logic';
 import { Button, confirm, EmptyState, Field, IconButton, Input, Modal, SearchInput, Textarea } from '../../components/ui';
 import { useBusiness } from '../../hooks/useBusiness';
-import { formatNumber, locale, money, parseAmount } from '../../lib/format';
+import { amountText, formatNumber, locale, money, parseAmount } from '../../lib/format';
 import { searchProducts, useRegisterProducts, type RegisterProduct } from '../pos/catalog';
 import { useScanClaim } from '../pos/scanClaim';
 import { CustomerPicker } from '../customers/CustomerPicker';
@@ -273,15 +273,15 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customer
                   autoFocus
                   inputMode="decimal"
                   className="!h-12 text-right !text-xl"
-                  value={depositText ?? minimum.toFixed(2)}
+                  value={depositText ?? amountText(minimum)}
                   onFocus={(e) => e.target.select()}
                   onChange={(e) => setDepositText(e.target.value)}
                 />
               </Field>
               <div className="grid grid-cols-3 gap-2">
                 <Button onClick={() => setDepositText(null)}>{t('layaway.minimum', { percent: LAYAWAY.minDepositPercent })}</Button>
-                <Button onClick={() => setDepositText(roundMoney(total / 2).toFixed(2))}>{t('layaway.half')}</Button>
-                <Button onClick={() => setDepositText(total.toFixed(2))}>{t('layaway.full')}</Button>
+                <Button onClick={() => setDepositText(amountText(roundMoney(total / 2)))}>{t('layaway.half')}</Button>
+                <Button onClick={() => setDepositText(amountText(total))}>{t('layaway.full')}</Button>
               </div>
               <TenderChoice value={method} onChange={setMethod} />
             </div>

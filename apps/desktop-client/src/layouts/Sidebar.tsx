@@ -27,6 +27,9 @@ const loadMenu = (): MenuState => {
   }
 };
 
+/** Keeps the current screen in view in a long menu */
+const showActive = (el: HTMLButtonElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 const rowClass = (active: boolean) =>
   clsx(
     'flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-offset-[-2px]',
@@ -59,6 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, theme,
       key={item.id}
       type="button"
       data-tab={item.id}
+      ref={activeTab === item.id ? showActive : undefined}
       onClick={() => onTabChange(item.id)}
       aria-current={activeTab === item.id ? 'page' : undefined}
       aria-label={t(`screen.${item.label}`)}
