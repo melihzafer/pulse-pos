@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../database/dexieDb', () => ({
   db: {
+    transaction: vi.fn((...args: unknown[]) => (args[args.length - 1] as () => unknown)()),
     commission_rates: {
       where: vi.fn(),
       add: vi.fn(),
@@ -133,8 +134,8 @@ describe('CommissionService', () => {
 
     it('pays out all pending and creates payout record', async () => {
       const pendingItems = [
-        { id: 'e1', amount: 20, status: 'pending', workspace_id: 'ws-1' },
-        { id: 'e2', amount: 15, status: 'pending', workspace_id: 'ws-1' },
+        { id: 'e1', amount: 20, status: 'pending', workspace_id: 'ws-1', created_at: '2024-01-10T12:00:00.000Z' },
+        { id: 'e2', amount: 15, status: 'pending', workspace_id: 'ws-1', created_at: '2024-01-11T12:00:00.000Z' },
       ];
       earned.where.mockReturnValue({
         equals: vi.fn().mockReturnValue(createFilterableResult(pendingItems)),

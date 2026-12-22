@@ -3,6 +3,7 @@ import type { CartItem, PaymentMethod, SaleItem, SalePayment } from '../types';
 import { includedTax, roundMoney, sumMoney } from '../utils/money';
 import { BatchService } from './BatchService';
 import { CommissionService } from './CommissionService';
+import { GiftCardService } from './GiftCardService';
 import { LocationService } from './LocationService';
 import { LoyaltyService } from './LoyaltyService';
 import type { StockMovementRecord } from './StockService';
@@ -86,7 +87,7 @@ export const SalesService = {
       discount: item.discount,
       variant_id: item.variant?.id,
       promotion_id: item.appliedPromotionId,
-      gift_card_number: item.giftCard?.number,
+      gift_card_number: item.giftCard && GiftCardService.normalizeCardNumber(item.giftCard.number),
     }));
 
     const [first] = payments;
@@ -228,7 +229,7 @@ async function spend(payments: SalePayment[], sale: LocalSale, now: string) {
 
 async function spendGiftCard({ amount, reference }: SalePayment, sale: LocalSale, now: string) {
   if (sale.items?.some(item => item.gift_card_number)) throw new SaleError('GIFT_CARD_FOR_GIFT_CARD');
-  const card = await db.gift_cards.where('card_number').equals(reference ?? '').filter(c => !c._deleted).first();
+  const card = await GiftCardService.findByNumber(reference ?? '');
   if (!card) throw new SaleError('GIFT_CARD_NOT_FOUND');
   if (!card.is_active) throw new SaleError('GIFT_CARD_INACTIVE');
   const balance = roundMoney(card.balance - amount);
@@ -239,11 +240,12 @@ async function spendGiftCard({ amount, reference }: SalePayment, sale: LocalSale
 async function issueGiftCards(items: CartItem[], sale: LocalSale, now: string) {
   for (const { giftCard } of items) {
     if (!giftCard) continue;
-    if (await db.gift_cards.where('card_number').equals(giftCard.number).count()) throw new SaleError('GIFT_CARD_EXISTS');
+    const number = GiftCardService.normalizeCardNumber(giftCard.number);
+    if (await GiftCardService.findByNumber(giftCard.number)) throw new SaleError('GIFT_CARD_EXISTS');
     await db.gift_cards.add({
       id: crypto.randomUUID(),
       workspace_id: sale.workspace_id,
-      card_number: giftCard.number,
+      card_number: number,
       balance: roundMoney(giftCard.amount),
       original_amount: roundMoney(giftCard.amount),
       is_active: true,

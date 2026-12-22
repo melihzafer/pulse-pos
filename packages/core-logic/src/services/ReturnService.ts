@@ -2,6 +2,7 @@ import { db, LocalReturn, LocalReturnItem, LocalSale } from '../database/dexieDb
 import type { Return, ReturnItem, ReturnStatus, ReturnReason, SaleItem } from '../types';
 import { roundMoney, sumMoney } from '../utils/money';
 import { DrawerService, salePayments } from './DrawerService';
+import { GiftCardService } from './GiftCardService';
 import { LoyaltyService } from './LoyaltyService';
 import { nextNumber } from './SalesService';
 import type { StockMovementRecord } from './StockService';
@@ -68,10 +69,19 @@ export const ReturnService = {
       const sale = await db.sales.get(input.saleId);
       if (!sale || sale.status === 'void') throw new Error('SALE_NOT_FOUND');
       const refundable = await this.getRefundable(sale.id);
+      // The same item can be listed twice: each entry only gets what the ones before it left
+      const taken = new Map<string, { quantity: number; amount: number }>();
       const chosen = input.lines.filter(l => l.quantity > 0).map(({ saleItemId, quantity, restock }) => {
         const line = refundable.find(r => r.item.id === saleItemId);
-        if (!line || quantity > line.quantityLeft) throw new Error('TOO_MANY');
-        return { line, quantity, restock, amount: this.refundAmount(line, quantity) };
+        const used = taken.get(saleItemId) ?? { quantity: 0, amount: 0 };
+        if (!line || quantity > roundGrams(line.quantityLeft - used.quantity)) throw new Error('TOO_MANY');
+        const amount = this.refundAmount({
+          ...line,
+          quantityLeft: roundGrams(line.quantityLeft - used.quantity),
+          amountLeft: roundMoney(line.amountLeft - used.amount),
+        }, quantity);
+        taken.set(saleItemId, { quantity: used.quantity + quantity, amount: roundMoney(used.amount + amount) });
+        return { line, quantity, restock, amount };
       });
       const total = sumMoney(chosen.map(c => c.amount));
       if (chosen.length === 0) throw new Error('NOTHING_TO_REFUND');
@@ -130,7 +140,7 @@ export const ReturnService = {
           _dirty: true,
         });
         if (item.gift_card_number) {
-          const card = await db.gift_cards.where('card_number').equals(item.gift_card_number).first();
+          const card = await GiftCardService.findByNumber(item.gift_card_number);
           if (!card || card.balance !== card.original_amount) throw new Error('GIFT_CARD_USED');
           await db.gift_cards.update(card.id, { balance: 0, is_active: false, _synced: false, _dirty: true });
         }
@@ -418,7 +428,7 @@ async function payBack(sale: LocalSale, record: LocalReturn, input: RefundInput,
     await db.customers.update(customer.id, { credit_balance: balance, _synced: false, _dirty: true });
   } else if (input.method === 'gift_card') {
     const number = salePayments(sale).find(p => p.method === 'gift_card')?.reference;
-    const card = number ? await db.gift_cards.where('card_number').equals(number).first() : undefined;
+    const card = number ? await GiftCardService.findByNumber(number) : undefined;
     if (!card) throw new Error('NO_GIFT_CARD');
     const paid = sumMoney(salePayments(sale).filter(p => p.method === 'gift_card' && p.reference === number).map(p => p.amount));
     const earlier = await db.returns.where('original_sale_id').equals(sale.id)
