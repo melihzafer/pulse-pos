@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../database/dexieDb';
 import { BatchService, daysToExpiry } from '../BatchService';
+import { StockService } from '../StockService';
 import { StockReconciliationService as Counts } from '../StockReconciliationService';
 
 const W = 'ws-1';
@@ -72,6 +73,31 @@ describe('stock count', () => {
     expect(await lineFor(count.id, 'a')).toMatchObject({ system_quantity: 5, variance: 0 });
   });
 
+  it('counts the shelf again when a counted line is typed after sales', async () => {
+    const count = await start();
+    const line = await lineFor(count.id, 'a');
+    await Counts.setCount(line.id, 10, 'u1');
+    await db.products.update('a', { stock_quantity: 8 }); // sold after the shelf was counted
+    await Counts.setCount(line.id, 8, 'u1'); // the shelf is counted again
+
+    expect(await lineFor(count.id, 'a')).toMatchObject({ system_quantity: 8, counted_quantity: 8, variance: 0, variance_value: 0 });
+    await Counts.completeReconciliation(count.id, 'u1');
+    expect(await stockOf('a')).toBe(8);
+    expect(await db.stock_movements.count()).toBe(0);
+  });
+
+  it('takes a counted shortage out of the batches', async () => {
+    const batch = await BatchService.receive({ workspaceId: W, productId: 'a', quantity: 8, cost: 0.4, expiryDate: '2030-01-01', addToStock: false });
+    const count = await start();
+    await Counts.setCount((await lineFor(count.id, 'a')).id, 6, 'u1');
+    await Counts.completeReconciliation(count.id, 'u1');
+
+    expect(await stockOf('a')).toBe(6);
+    expect(await db.product_batches.get(batch.id)).toMatchObject({ quantity: 6, is_depleted: false });
+    const trimmed = (await BatchService.getHistory(batch.id)).find((e) => e.type === 'adjust');
+    expect(trimmed).toMatchObject({ quantity: -2, balance_after: 6, reason: 'counting_error', user_id: 'u1' });
+  });
+
   it('applies the difference, keeping sales made during the count', async () => {
     const count = await start();
     await db.products.update('a', { stock_quantity: 9 }); // sold before the shelf was counted
@@ -122,6 +148,59 @@ describe('batches', () => {
     await BatchService.writeOff({ batchId: batch.id, quantity: 5, reason: 'expired' });
     expect(await stockOf('a')).toBe(0);
     expect((await db.product_batches.get(batch.id))?.quantity).toBe(0);
+  });
+
+  it('keeps real stock when a batch holds more than the stock says', async () => {
+    const phantom = await BatchService.addBatch({ workspaceId: W, productId: 'a', quantity: 6, cost: 0.4, expiryDate: '2030-01-01' });
+    await db.products.update('a', { stock_quantity: 2 }); // sales passed over the batch
+    await BatchService.writeOff({ batchId: phantom.id, quantity: 4, reason: 'expired', userId: 'u1' });
+    expect((await db.product_batches.get(phantom.id))?.quantity).toBe(2);
+    expect(await stockOf('a')).toBe(2);
+    expect(await db.stock_movements.count()).toBe(0);
+  });
+
+  it('takes only what the batches still hold beyond the stock', async () => {
+    const phantom = await BatchService.addBatch({ workspaceId: W, productId: 'a', quantity: 6, cost: 0.4 });
+    await db.products.update('a', { stock_quantity: 2 });
+    await BatchService.writeOff({ batchId: phantom.id, quantity: 5, reason: 'expired' });
+    expect((await db.product_batches.get(phantom.id))?.quantity).toBe(1);
+    expect(await stockOf('a')).toBe(1);
+    expect((await db.stock_movements.toArray())[0]).toMatchObject({ quantity_change: -1, reason: 'waste' });
+  });
+
+  it('takes lowered stock out of the batches, soonest expiry first', async () => {
+    const soon = await BatchService.receive({ workspaceId: W, productId: 'a', quantity: 3, cost: 0.4, expiryDate: '2030-01-01', addToStock: false });
+    const later = await BatchService.receive({ workspaceId: W, productId: 'a', quantity: 4, cost: 0.4, expiryDate: '2031-01-01', addToStock: false });
+    const undated = await BatchService.receive({ workspaceId: W, productId: 'a', quantity: 2, cost: 0.4, addToStock: false });
+
+    expect(await StockService.adjustStock({ productId: 'a', setTo: 5, reason: 'counting_error', userId: 'u1' })).toBe(5);
+
+    expect(await stockOf('a')).toBe(5);
+    expect(await db.product_batches.get(soon.id)).toMatchObject({ quantity: 0, is_depleted: true });
+    expect(await db.product_batches.get(later.id)).toMatchObject({ quantity: 3, is_depleted: false });
+    expect(await db.product_batches.get(undated.id)).toMatchObject({ quantity: 2, is_depleted: false });
+
+    const trims = (await db.batch_transactions.toArray()).filter((t) => t.type === 'adjust');
+    expect(trims).toHaveLength(2);
+    expect((await BatchService.getHistory(soon.id)).find((e) => e.type === 'adjust'))
+      .toMatchObject({ quantity: -3, balance_after: 0, reason: 'counting_error', user_id: 'u1', _synced: false, _dirty: true });
+    expect((await BatchService.getHistory(later.id)).find((e) => e.type === 'adjust')).toMatchObject({ quantity: -1, balance_after: 3 });
+    expect((await BatchService.getHistory(undated.id)).find((e) => e.type === 'adjust')).toBeUndefined();
+  });
+
+  it('leaves the batches alone when stock goes up or belongs to a variant', async () => {
+    const batch = await BatchService.receive({ workspaceId: W, productId: 'a', quantity: 5, cost: 0.4, addToStock: false });
+    await StockService.adjustStock({ productId: 'a', quantityChange: 3, movement: 'restock' });
+    expect(await stockOf('a')).toBe(13);
+    expect((await db.product_batches.get(batch.id))?.quantity).toBe(5);
+
+    await db.product_variants.add({
+      id: 'v1', workspace_id: W, product_id: 'a', name: 'Large', attributes: {}, stock_quantity: 4, cost_price: 0.4, sale_price: 1,
+      min_stock_level: 1, is_active: true,
+    });
+    await StockService.adjustStock({ productId: 'a', variantId: 'v1', setTo: 1, reason: 'counting_error' });
+    expect((await db.product_variants.get('v1'))?.stock_quantity).toBe(1);
+    expect((await db.product_batches.get(batch.id))?.quantity).toBe(5);
   });
 
   it('does not sell from a batch past its date, even before it is flagged', async () => {

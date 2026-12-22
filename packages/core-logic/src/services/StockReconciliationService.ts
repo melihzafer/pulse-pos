@@ -2,6 +2,7 @@ import { db, LocalStockReconciliation, LocalReconciliationCount, LocalStockAdjus
 import type { ReconciliationCount, StockAdjustment } from '../types';
 import { roundMoney, sumMoney } from '../utils/money';
 import type { StockMovementRecord } from './StockService';
+import { trimBatchesToStock } from './StockService';
 
 export type CountScope = 'all' | 'favourites' | 'low';
 
@@ -173,22 +174,23 @@ export const StockReconciliationService = {
     return db.transaction('rw', lineTables(), async () => {
       const line = await db.reconciliation_counts.get(countId);
       if (!line) throw new Error('COUNT_NOT_FOUND');
-      return this.updateCount(countId, roundQuantity((line.counted_at ? line.counted_quantity : 0) + units), userId);
+      return this.updateCount(countId, roundQuantity((line.counted_at ? line.counted_quantity : 0) + units), userId, true);
     });
   },
 
   /** The writing part of `setCount`. */
-  async updateCount(countId: string, countedQuantity: number | null, userId: string): Promise<ReconciliationCount> {
+  async updateCount(countId: string, countedQuantity: number | null, userId: string, keepBaseline = false): Promise<ReconciliationCount> {
     const count: CountLine | undefined = await db.reconciliation_counts.get(countId);
     if (!count) throw new Error('COUNT_NOT_FOUND');
     if (countedQuantity !== null && !(countedQuantity >= 0)) throw new Error('INVALID_QUANTITY');
 
     // Compared with the stock at the moment of counting, not at the start of the count,
     // so units sold before the shelf was counted do not show up as missing. A line that is
-    // already counted keeps that baseline: reading today's stock on a later +1 or correction
-    // would turn every unit sold since into a surplus. Clearing the line resets it.
+    // already counted keeps that baseline while it is only scanned up: reading today's stock
+    // on a later +1 would turn every unit sold since into a surplus. Typing a number counts
+    // the shelf again and takes today's stock as the new baseline. Clearing the line resets it.
     let expected = count.system_quantity;
-    if (!count.counted_at) {
+    if (!count.counted_at || (countedQuantity !== null && !keepBaseline)) {
       const stored = count.variant_id
         ? await db.product_variants.get(count.variant_id)
         : await db.products.get(count.product_id);
@@ -226,7 +228,7 @@ export const StockReconciliationService = {
    * overwriting it with the counted number, so sales made during the count stay sold.
    */
   async completeReconciliation(id: string, userId: string, applyAdjustments: boolean = true): Promise<StockAdjustment[]> {
-    const tables = [...lineTables(), db.stock_movements, db.stock_adjustments];
+    const tables = [...lineTables(), db.stock_movements, db.stock_adjustments, db.product_batches, db.batch_transactions];
     return db.transaction('rw', tables, async () => {
       const reconciliation = await db.stock_reconciliations.get(id);
       if (!reconciliation) throw new Error('RECONCILIATION_NOT_FOUND');
@@ -268,7 +270,13 @@ export const StockReconciliationService = {
             _dirty: true,
           };
           if (variant) await db.product_variants.update(variant.id, level);
-          else await db.products.update(product.id, level);
+          else {
+            await db.products.update(product.id, level);
+            // A product without variants keeps its units in batches: a shortage takes them out of the batches
+            if (line.variance < 0) {
+              await trimBatchesToStock(line.product_id, level.stock_quantity, { userId, reason: 'counting_error' });
+            }
+          }
 
           adjustments.push({
             id: crypto.randomUUID(),

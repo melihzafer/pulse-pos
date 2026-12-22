@@ -1,5 +1,7 @@
+import Dexie from 'dexie';
 import { db, LocalStockMovement } from '../database/dexieDb';
 import type { StockAdjustmentReason } from '../types';
+import type { BatchHistoryEntry } from './BatchService';
 
 /** A movement as this service writes it: with who did it and, for a variant, which one. */
 export interface StockMovementRecord extends LocalStockMovement {
@@ -28,6 +30,58 @@ export type StockChange = {
 /** Weighed goods are counted in grams */
 const roundQuantity = (quantity: number) => Math.round(quantity * 1000) / 1000;
 
+/** Why and by whom batches were trimmed, when the caller knows. */
+export interface BatchTrimDetails {
+  userId?: string;
+  reason?: StockAdjustmentReason;
+  notes?: string;
+}
+
+/**
+ * Cuts the batches of a product down to what its stock says, soonest expiry first, and logs
+ * every unit it takes as an `adjust` line. It runs in the transaction of the caller, so stock
+ * and batches change together or not at all.
+ */
+export async function trimBatchesToStock(productId: string, stock: number, details: BatchTrimDetails = {}): Promise<void> {
+  const batches = await db.product_batches.where('product_id').equals(productId).filter((b) => !b._deleted).toArray();
+  // Stock that sales took below zero holds no units that a batch could still account for
+  let excess = roundQuantity(batches.reduce((sum, b) => sum + b.quantity, 0) - Math.max(stock, 0));
+  if (!(excess > 0)) return;
+
+  const now = new Date().toISOString();
+  const oldest = [...batches].sort((a, b) =>
+    (a.expiry_date || '9999').localeCompare(b.expiry_date || '9999') || a.received_at.localeCompare(b.received_at));
+
+  for (const batch of oldest) {
+    if (excess <= 0) break;
+    const take = roundQuantity(Math.min(batch.quantity, excess));
+    if (!(take > 0)) continue;
+    const left = roundQuantity(batch.quantity - take);
+    const entry: BatchHistoryEntry = {
+      id: crypto.randomUUID(),
+      batch_id: batch.id,
+      type: 'adjust',
+      quantity: -take,
+      balance_after: left,
+      created_at: now,
+      ...(details.reason && { reason: details.reason }),
+      ...(details.notes && { notes: details.notes }),
+      ...(details.userId && { user_id: details.userId }),
+      _synced: false,
+      _dirty: true,
+    };
+    await db.batch_transactions.add(entry);
+    await db.product_batches.update(batch.id, { quantity: left, is_depleted: left === 0, _dirty: true });
+    excess = roundQuantity(excess - take);
+  }
+}
+
+/** The tables of a transaction that is already running, or null when there is none. */
+const runningScope = (): string[] | null => {
+  const parent = Dexie.currentTransaction;
+  return parent && parent.db === db ? parent.storeNames : null;
+};
+
 export const StockService = {
   /**
    * Corrects the stock of one product or variant. The movement and the new stock level are
@@ -35,7 +89,13 @@ export const StockService = {
    */
   async adjustStock(data: StockChange): Promise<number> {
     const now = new Date().toISOString();
-    const tables = data.variantId ? [db.products, db.stock_movements, db.product_variants] : [db.products, db.stock_movements];
+    // A caller that already runs a transaction decides what is written together; asking it for
+    // a table it cannot see would end that transaction
+    const scope = runningScope();
+    const sees = (name: string) => !scope || scope.includes(name);
+    const tables = [db.products, db.stock_movements, db.product_variants, db.product_batches, db.batch_transactions]
+      .filter((table) => sees(table.name));
+    const trims = sees('product_batches') && sees('batch_transactions');
     return db.transaction('rw', tables, async () => {
       const product = await db.products.get(data.productId);
       if (!product) throw new Error('Product not found');
@@ -69,6 +129,14 @@ export const StockService = {
       const level = { stock_quantity: quantity, updated_at: now, _synced: false, _dirty: true };
       if (variant) await db.product_variants.update(variant.id, level);
       else await db.products.update(product.id, level);
+
+      // A product without variants keeps its units in batches: stock that goes down takes them out of the batches
+      if (trims && change < 0 && !data.variantId) {
+        const variants = await db.product_variants.where('product_id').equals(product.id).filter((v) => !v._deleted && v.is_active).count();
+        if (variants === 0) {
+          await trimBatchesToStock(product.id, quantity, { userId: data.userId, reason: data.reason, notes: data.notes });
+        }
+      }
       return quantity;
     });
   },

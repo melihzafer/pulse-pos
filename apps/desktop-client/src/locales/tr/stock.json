@@ -25,6 +25,7 @@
     "runningNamed": "{{name}}. Stok ancak sen uygulayınca değişir.",
     "scanPrompt": "Barkod okut ya da listeden ürün seç.",
     "inSystem": "Sistemde: {{value}}",
+    "soldSince": "Sayıldığından beri {{value}} satıldı",
     "matches": "Tutuyor",
     "differenceIs": "Fark: {{value}}",
     "countedFor": "{{name}} için sayılan miktar",
