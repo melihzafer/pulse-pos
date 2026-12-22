@@ -23,6 +23,7 @@
     "sonner": "^2.0.7"
   },
   "overrides": {
+    "@types/react": "18.3.27",
     "dexie": "4.0.10"
   }
 }
