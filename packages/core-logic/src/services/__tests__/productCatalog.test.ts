@@ -38,6 +38,21 @@ describe('variants', () => {
     expect((await db.product_variants.get(medium.id))?.stock_quantity).toBe(0);
     expect(await db.stock_movements.count()).toBe(1);
   });
+
+  it('refuses to change variants of another product', async () => {
+    await db.products.add({ ...shirt, id: 'hat', name: 'Hat', barcode: '222' });
+    await db.product_variants.add({
+      id: 'vB', workspace_id: 'ws', product_id: 'hat', name: 'One size', attributes: {},
+      cost_price: 2, sale_price: 5, stock_quantity: 0, min_stock_level: 1, is_active: true,
+    } as never);
+
+    await expect(VariantService.saveVariants('shirt', [{ id: 'vB', sale_price: 99 }])).rejects.toThrow('VARIANT_NOT_FOUND');
+    expect((await db.product_variants.get('vB'))?.sale_price).toBe(5);
+
+    await expect(VariantService.saveAttributes(shirt, [{ name: 'Size', values: ['S'] }], { switchOff: ['vB'] })).rejects.toThrow('VARIANT_NOT_FOUND');
+    expect((await db.product_variants.get('vB'))?.is_active).toBe(true);
+    expect(await db.variant_attributes.where('product_id').equals('shirt').count()).toBe(0);
+  });
 });
 
 describe('stock', () => {

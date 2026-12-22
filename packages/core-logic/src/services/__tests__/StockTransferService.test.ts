@@ -135,6 +135,30 @@ describe('StockTransferService', () => {
     expect(await shelf('shirt')).toBe(0);
   });
 
+  it('does not book goods into a product deleted while on the way', async () => {
+    const transfer = await create(4, { send: true });
+    await db.products.update('milk', { _deleted: true });
+    await StockTransferService.receiveTransfer(transfer.id, 'u1');
+
+    expect(await db.location_stock.where('location_id').equals(kiosk).count()).toBe(0);
+    expect((await db.stock_movements.toArray()).map((m) => m.quantity_change)).toEqual([-4]);
+    expect((await db.stock_transfers.get(transfer.id))?.status).toBe('received');
+    expect((await db.stock_transfer_items.get(transfer.items[0].id))?.quantity_received).toBe(4);
+  });
+
+  it('does not book goods into a variant deleted while on the way', async () => {
+    const transfer = await StockTransferService.createTransfer({
+      workspaceId: WS, fromLocationId: main, toLocationId: kiosk, userId: 'u1',
+      items: [{ productId: 'shirt', variantId: 'xl', quantity: 2 }], send: true,
+    });
+    await db.product_variants.update('xl', { _deleted: true });
+    await StockTransferService.receiveTransfer(transfer.id, 'u1');
+
+    expect(await db.location_stock.where('location_id').equals(kiosk).count()).toBe(0);
+    expect((await db.stock_movements.toArray()).map((m) => m.quantity_change)).toEqual([-2]);
+    expect((await db.product_variants.get('xl'))?.stock_quantity).toBe(2);
+  });
+
   it('swaps the shelf when the computer moves to another shop', async () => {
     const transfer = await create(4, { send: true });
     await StockTransferService.receiveTransfer(transfer.id, 'u1');

@@ -63,6 +63,31 @@ describe('purchase orders', () => {
     expect((await db.products.get('milk'))?.stock_quantity).toBe(14);
   });
 
+  it('refuses to mark an order received without receiving any goods', async () => {
+    const { po } = await order((await newSupplier()).id);
+    await expect(PurchaseOrderService.updatePOStatus(po.id, 'received')).rejects.toThrow('BAD_TRANSITION');
+    expect((await db.purchase_orders.get(po.id))?.status).toBe('sent');
+  });
+
+  it('refuses to cancel through updatePOStatus after goods arrived', async () => {
+    const { po, items } = await order((await newSupplier()).id);
+    await PurchaseOrderService.receiveItems(po.id, [{ itemId: items[0].id, quantityReceived: 2 }]);
+    await expect(PurchaseOrderService.updatePOStatus(po.id, 'cancelled')).rejects.toThrow('BAD_TRANSITION');
+    expect((await db.purchase_orders.get(po.id))?.status).toBe('confirmed');
+  });
+
+  it('does not book stock into a product deleted after ordering', async () => {
+    const { po, items } = await order((await newSupplier()).id);
+    await db.products.update('milk', { _deleted: true });
+    await PurchaseOrderService.receiveItems(po.id, [{ itemId: items[0].id, quantityReceived: 5, batchNumber: 'B-1' }], { updateCost: true });
+
+    expect((await db.products.get('milk'))?.stock_quantity).toBe(4);
+    expect((await db.products.get('milk'))?.cost_price).toBe(1);
+    expect(await db.stock_movements.count()).toBe(0);
+    expect(await db.product_batches.count()).toBe(0);
+    expect((await db.purchase_order_items.get(items[0].id))?.quantity_received).toBe(5);
+  });
+
   it('writes nothing when one line is wrong', async () => {
     const { po, items } = await order((await newSupplier()).id);
     await expect(PurchaseOrderService.receiveItems(po.id, [

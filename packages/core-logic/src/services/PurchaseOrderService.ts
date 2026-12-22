@@ -214,13 +214,18 @@ export class PurchaseOrderService {
   }
 
   /**
-   * Move an order one step on. Throws BAD_TRANSITION for a step that makes no sense.
+   * Move an order one step on. Throws BAD_TRANSITION for a step that makes no sense, and
+   * for one the goods contradict: nothing received yet cannot be called received, and
+   * goods that arrived cannot be cancelled.
    */
   static async updatePOStatus(poId: string, status: PurchaseOrderStatus, actualDeliveryDate?: string): Promise<void> {
-    await db.transaction('rw', db.purchase_orders, async () => {
+    await db.transaction('rw', [db.purchase_orders, db.purchase_order_items], async () => {
       const po = await getOrder(poId);
       const from = purchaseOrderState(po.status);
       if (!NEXT[from].includes(status)) throw new Error('BAD_TRANSITION');
+      const received = roundQuantity((await activeItems(poId)).reduce((sum, item) => sum + item.quantity_received, 0));
+      if (status === 'received' && !(received > 0)) throw new Error('BAD_TRANSITION');
+      if (status === 'cancelled' && received > 0) throw new Error('BAD_TRANSITION');
       const now = new Date().toISOString();
       await db.purchase_orders.update(poId, {
         status,
@@ -272,7 +277,8 @@ export class PurchaseOrderService {
         });
 
         const product = await db.products.get(item.product_id);
-        if (!product) continue;
+        // Deleted since it was ordered: the goods are recorded on the order, nothing is booked
+        if (!product || product._deleted) continue;
         const variants = await activeVariants(product.id);
         const variant = variants.find((v) => v.id === line.variantId);
         if (variants.length > 0 && !variant) throw new Error('VARIANT_REQUIRED');
