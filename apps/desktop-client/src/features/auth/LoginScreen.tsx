@@ -95,13 +95,6 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
-  const toggleLoginMode = () => {
-    setLoginMode(prev => prev === 'pin' ? 'password' : 'pin');
-    setPin('');
-    setPassword('');
-    setError('');
-  };
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-zinc-900 p-4">
       <div className="w-full max-w-md">

@@ -215,7 +215,7 @@ export const MultiLocationDashboard: React.FC = () => {
                 <Tooltip
                   contentStyle={{ backgroundColor: colors.background, border: `1px solid ${colors.border}`, borderRadius: '8px', color: colors.text }}
                   itemStyle={{ color: colors.text }}
-                  formatter={(value: number) => [`${value.toFixed(2)} ${MAIN_CURRENCY}`, 'Sales']}
+                  formatter={(value: number | undefined) => [value === undefined ? '-' : `${value.toFixed(2)} ${MAIN_CURRENCY}`, 'Sales']}
                 />
                 <Bar dataKey="sales" fill={colors.primary} radius={[4, 4, 0, 0]} barSize={40} />
               </BarChart>
@@ -245,7 +245,7 @@ export const MultiLocationDashboard: React.FC = () => {
                 <Tooltip
                   contentStyle={{ backgroundColor: colors.background, border: `1px solid ${colors.border}`, borderRadius: '8px', color: colors.text }}
                   itemStyle={{ color: colors.text }}
-                  formatter={(value: number) => [`${value.toFixed(2)} ${MAIN_CURRENCY}`, 'Value']}
+                  formatter={(value: number | undefined) => [value === undefined ? '-' : `${value.toFixed(2)} ${MAIN_CURRENCY}`, 'Value']}
                 />
                 <Legend verticalAlign="bottom" height={36} iconType="circle" />
               </PieChart>

@@ -1,7 +1,6 @@
 import { render, screen, act } from '@testing-library/react';
 import { ConnectionStatus } from './ConnectionStatus';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import * as React from 'react';
 
 // Mock react-i18next
 vi.mock('react-i18next', () => ({

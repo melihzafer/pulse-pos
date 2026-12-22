@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Keyboard, Command } from 'lucide-react';
+import { X, Keyboard } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface ShortcutsModalProps {

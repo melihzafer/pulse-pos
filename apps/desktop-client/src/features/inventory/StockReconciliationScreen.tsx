@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { ClipboardCheck, Play, CheckCircle, XCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Play, CheckCircle, XCircle } from 'lucide-react';
 import { StockReconciliationService } from '@pulse/core-logic';
 import type { StockReconciliation, ReconciliationCount } from '@pulse/core-logic';
 import clsx from 'clsx';

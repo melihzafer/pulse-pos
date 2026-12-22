@@ -2,6 +2,8 @@ import { db } from '../database';
 import type { LayawayOrder, LayawayOrderItem, LayawayPayment, LayawayOrderStatus } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 
+const roundToCents = (amount: number) => Math.round(amount * 100) / 100;
+
 export class LayawayService {
   /**
    * Generate next layaway order number (LAY-001, LAY-002, etc.)
@@ -55,8 +57,9 @@ export class LayawayService {
     const total = subtotal + tax;
 
     // Validate deposit
-    const minDeposit = total * (data.depositPercentage / 100);
-    if (data.depositAmount < minDeposit) {
+    const depositAmount = roundToCents(data.depositAmount);
+    const minDeposit = roundToCents(total * (data.depositPercentage / 100));
+    if (depositAmount < minDeposit) {
       throw new Error(
         `Deposit must be at least ${data.depositPercentage}% (${minDeposit.toFixed(2)} BGN)`
       );
@@ -72,72 +75,87 @@ export class LayawayService {
       subtotal,
       tax,
       total,
-      deposit_amount: data.depositAmount,
-      balance_due: total - data.depositAmount,
+      deposit_amount: depositAmount,
+      balance_due: roundToCents(total), // recordPayment below subtracts the deposit
       deposit_percentage: data.depositPercentage,
       restocking_fee_percent: data.restockingFeePercent || 10,
       notes: data.notes,
       created_at: now,
     };
 
-    await db.layaway_orders.add({
-      ...order,
-      _synced: false,
-      _dirty: true,
+    const items: LayawayOrderItem[] = [];
+    const tables = [db.layaway_orders, db.layaway_order_items, db.layaway_payments, db.products, db.stock_movements];
+
+    // All or nothing: a failure must not leave reserved stock or an unpaid order behind
+    const saved = await db.transaction('rw', tables, async () => {
+      await db.layaway_orders.add({
+        ...order,
+        _synced: false,
+        _dirty: true,
+      });
+
+      // Create layaway items and reserve stock
+      for (const itemData of data.items) {
+        // Get product for snapshot
+        const product = await db.products.get(itemData.productId);
+        if (!product) {
+          throw new Error(`Product ${itemData.productId} not found`);
+        }
+
+        const item: LayawayOrderItem = {
+          id: uuidv4(),
+          layaway_id: order.id,
+          product_id: itemData.productId,
+          product_name: product.name,
+          quantity: itemData.quantity,
+          unit_price: itemData.unitPrice,
+          subtotal: itemData.quantity * itemData.unitPrice,
+        };
+
+        await db.layaway_order_items.add({
+          ...item,
+          _synced: false,
+        });
+
+        items.push(item);
+
+        // Reserve stock (reduce available quantity)
+        await db.products.update(itemData.productId, {
+          stock_quantity: product.stock_quantity - itemData.quantity,
+          _dirty: true,
+          _synced: false,
+        });
+
+        // Create stock movement for reservation
+        await db.stock_movements.add({
+          id: uuidv4(),
+          workspace_id: workspaceId,
+          product_id: itemData.productId,
+          quantity_change: -itemData.quantity,
+          reason: 'correction', // Use 'correction' for layaway reservations
+          reference_id: order.id,
+          created_at: now,
+          adjustment_reason: 'other',
+          adjustment_notes: `Layaway reservation: ${orderNumber}`,
+          _synced: false,
+        });
+      }
+
+      // Record the deposit payment
+      await this.recordPayment(order.id, depositAmount, 'Deposit payment');
+
+      return db.layaway_orders.get(order.id);
     });
 
-    // Create layaway items and reserve stock
-    const items: LayawayOrderItem[] = [];
-    for (const itemData of data.items) {
-      // Get product for snapshot
-      const product = await db.products.get(itemData.productId);
-      if (!product) {
-        throw new Error(`Product ${itemData.productId} not found`);
-      }
-      
-      const item: LayawayOrderItem = {
-        id: uuidv4(),
-        layaway_id: order.id,
-        product_id: itemData.productId,
-        product_name: product.name,
-        quantity: itemData.quantity,
-        unit_price: itemData.unitPrice,
-        subtotal: itemData.quantity * itemData.unitPrice,
-      };
-
-      await db.layaway_order_items.add({
-        ...item,
-        _synced: false,
-      });
-
-      items.push(item);
-
-      // Reserve stock (reduce available quantity)
-      await db.products.update(itemData.productId, {
-        stock_quantity: product.stock_quantity - itemData.quantity,
-        _dirty: true,
-        _synced: false,
-      });
-
-      // Create stock movement for reservation
-      await db.stock_movements.add({
-        id: uuidv4(),
-        workspace_id: workspaceId,
-        product_id: itemData.productId,
-        quantity_change: -itemData.quantity,
-        reason: 'correction', // Use 'correction' for layaway reservations
-        reference_id: order.id,
-        created_at: now,
-        adjustment_reason: 'other',
-        adjustment_notes: `Layaway reservation: ${orderNumber}`,
-        _synced: false,
-      });
-    }
-
-    // Record the deposit payment
-    await this.recordPayment(order.id, data.depositAmount, 'Deposit payment');
-
-    return { order, items };
+    return {
+      order: {
+        ...order,
+        balance_due: saved?.balance_due ?? order.balance_due,
+        status: saved?.status ?? order.status,
+        completed_at: saved?.completed_at,
+      },
+      items,
+    };
   }
 
   /**
@@ -171,7 +189,7 @@ export class LayawayService {
     });
 
     // Update order balance
-    const newBalance = order.balance_due - amount;
+    const newBalance = roundToCents(order.balance_due - amount);
 
     await db.layaway_orders.update(layawayId, {
       balance_due: newBalance,

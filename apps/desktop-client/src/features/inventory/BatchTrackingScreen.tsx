@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { AlertTriangle, Trash2, Package } from 'lucide-react';
 import { BatchService } from '@pulse/core-logic';
 import type { ProductBatch } from '@pulse/core-logic';

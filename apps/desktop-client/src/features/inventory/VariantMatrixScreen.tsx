@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Grid3X3, Save } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Plus, Trash2, Grid3X3 } from 'lucide-react';
 import { VariantService, db } from '@pulse/core-logic';
-import type { Product, ProductVariant, VariantAttribute } from '@pulse/core-logic';
+import type { Product, ProductVariant } from '@pulse/core-logic';
 import clsx from 'clsx';
 import { toast } from 'sonner';
 

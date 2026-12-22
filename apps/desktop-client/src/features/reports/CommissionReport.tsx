@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { DollarSign, TrendingUp, Clock, CheckCircle } from 'lucide-react';
 import { CommissionService, db } from '@pulse/core-logic';
 import type { CommissionEarned, User } from '@pulse/core-logic';

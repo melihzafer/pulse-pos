@@ -3,7 +3,7 @@ import { X, Package, AlertTriangle, History, Plus, Minus, FileText } from 'lucid
 import { useTranslation } from 'react-i18next';
 import { db, Product, StockMovement, StockService } from '@pulse/core-logic';
 import clsx from 'clsx';
-import { format, isWithinInterval, subDays } from 'date-fns';
+import { format, subDays } from 'date-fns';
 
 interface StockAdjustmentModalProps {
   isOpen: boolean;

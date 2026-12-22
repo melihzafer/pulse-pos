@@ -93,8 +93,6 @@ export type RxCashier = {
   is_active: boolean;
   role: 'admin' | 'manager' | 'cashier';
   updated_at?: string; // RxDB likes updated_at
-  role_id?: string;
-  workspace_id?: string;
 };
 export type CashierDoc = RxDocument<RxCashier>;
 export type CashierCollection = RxCollection<RxCashier>;

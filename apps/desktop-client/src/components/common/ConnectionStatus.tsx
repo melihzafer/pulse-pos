@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Wifi, WifiOff, RefreshCw, CheckCircle, AlertCircle } from 'lucide-react';
+import { WifiOff, RefreshCw, CheckCircle, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { syncService } from '@pulse/core-logic';
-import { cn } from '../../utils/cn';
 
 export const ConnectionStatus: React.FC = () => {
   const { t } = useTranslation();

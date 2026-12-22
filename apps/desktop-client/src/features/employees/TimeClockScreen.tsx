@@ -14,19 +14,8 @@ import {
   ChevronRight,
   User,
 } from 'lucide-react';
-import { TimeClockService, useAuthStore } from '@pulse/core-logic';
+import { TimeClockService, useAuthStore, TimeClockEntry } from '@pulse/core-logic';
 import { useSettingsStore } from '../settings/store';
-
-interface TimeClockEntry {
-  id: string;
-  user_id: string;
-  clock_in: string;
-  clock_out?: string;
-  break_minutes: number;
-  notes?: string;
-  total_hours?: number;
-  created_at: string;
-}
 
 interface ClockStatus {
   isClockedIn: boolean;
@@ -65,7 +54,7 @@ export const TimeClockScreen: React.FC = () => {
       setStatus({
         isClockedIn: clockStatus.isClockedIn,
         isOnBreak: false, // Simplified - no break tracking
-        currentEntry: clockStatus.entry as TimeClockEntry | undefined,
+        currentEntry: clockStatus.entry,
       });
       
       // Get entries for the week
@@ -76,7 +65,7 @@ export const TimeClockScreen: React.FC = () => {
         weekStart.toISOString(), 
         weekEnd.toISOString()
       );
-      setEntries(entriesData as TimeClockEntry[]);
+      setEntries(entriesData);
 
       // Calculate week summary
       const periodHours = await TimeClockService.calculatePeriodHours(
@@ -401,9 +390,9 @@ export const TimeClockScreen: React.FC = () => {
                             : formatDuration(new Date(entry.clock_in), new Date())
                           }
                         </p>
-                        {entry.total_break_minutes > 0 && (
+                        {entry.break_minutes > 0 && (
                           <p className="text-xs text-amber-600 dark:text-amber-400">
-                            {entry.total_break_minutes}m break
+                            {entry.break_minutes}m break
                           </p>
                         )}
                       </div>

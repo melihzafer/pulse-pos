@@ -20,26 +20,8 @@ import {
   ShoppingCart,
   RefreshCw,
 } from 'lucide-react';
-import { AuthService } from '@pulse/core-logic';
+import { AuthService, LocalActivityLog, LocalUser } from '@pulse/core-logic';
 import { RequirePermission } from '../../components/RequirePermission';
-
-interface ActivityLog {
-  id: string;
-  user_id: string;
-  action: string;
-  entity_type: string;
-  entity_id?: string;
-  details?: Record<string, unknown>;
-  ip_address?: string;
-  created_at: string;
-}
-
-interface User {
-  id: string;
-  email: string;
-  first_name: string;
-  last_name: string;
-}
 
 const ACTION_ICONS: Record<string, React.ReactNode> = {
   login: <LogIn className="w-4 h-4" />,
@@ -91,8 +73,8 @@ const ACTIONS = [
 const ITEMS_PER_PAGE = 50;
 
 export const ActivityLogViewer: React.FC = () => {
-  const [logs, setLogs] = useState<ActivityLog[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [logs, setLogs] = useState<LocalActivityLog[]>([]);
+  const [users, setUsers] = useState<LocalUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterUserId, setFilterUserId] = useState('');
@@ -117,8 +99,8 @@ export const ActivityLogViewer: React.FC = () => {
         }),
         AuthService.getAllUsers(),
       ]);
-      setLogs(logsData as ActivityLog[]);
-      setUsers(usersData as User[]);
+      setLogs(logsData);
+      setUsers(usersData);
       setCurrentPage(1);
     } catch (error) {
       console.error('Failed to load activity logs:', error);
@@ -133,7 +115,7 @@ export const ActivityLogViewer: React.FC = () => {
 
   const getUserName = (userId: string) => {
     const user = users.find(u => u.id === userId);
-    return user ? `${user.first_name} ${user.last_name}` : 'Unknown User';
+    return user ? user.full_name : 'Unknown User';
   };
 
   // Filter logs by search term
@@ -227,7 +209,7 @@ export const ActivityLogViewer: React.FC = () => {
                     <option value="">All Users</option>
                     {users.map(user => (
                       <option key={user.id} value={user.id}>
-                        {user.first_name} {user.last_name}
+                        {user.full_name}
                       </option>
                     ))}
                   </select>
@@ -378,7 +360,7 @@ export const ActivityLogViewer: React.FC = () => {
 };
 
 interface ActivityLogItemProps {
-  log: ActivityLog;
+  log: LocalActivityLog;
   userName: string;
 }
 
@@ -429,11 +411,11 @@ const ActivityLogItem: React.FC<ActivityLogItemProps> = ({ log, userName }) => {
       </div>
 
       {/* Expanded Details */}
-      {expanded && log.details && Object.keys(log.details).length > 0 && (
+      {expanded && log.details && (
         <div className="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-700">
           <p className="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-2">Details</p>
           <pre className="text-xs bg-gray-50 dark:bg-zinc-700/50 rounded-lg p-3 overflow-x-auto text-gray-700 dark:text-zinc-300">
-            {JSON.stringify(log.details, null, 2)}
+            {log.details}
           </pre>
         </div>
       )}

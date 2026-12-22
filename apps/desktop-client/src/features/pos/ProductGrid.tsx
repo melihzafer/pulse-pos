@@ -146,7 +146,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
       return `${rules.discount_percent}% OFF`;
     } else if (promo.type === 'discount_percent' || promo.type === 'happy_hour') {
       return `${rules.discount_percent}% OFF`;
-    } else if (promo.type === 'fixed_amount') {
+    } else if (promo.type === 'fixed_amount' && rules.fixed_amount !== undefined) {
       return `${formatMoney(rules.fixed_amount)} OFF`;
     }
     

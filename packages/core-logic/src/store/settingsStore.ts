@@ -2,8 +2,6 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_WORKSPACE_ID, PLACEHOLDER_WORKSPACE_ID } from '../database/workspace';
 import {
-  FIXED_RATE_EUR_TO_BGN,
-  FIXED_RATE,
   MAIN_CURRENCY,
   type CurrencyCode
 } from '../utils/currencyConfig';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, CreditCard, AlertTriangle, DollarSign, PauseCircle, PlayCircle } from 'lucide-react';
 import { DebtService, db } from '@pulse/core-logic';
 import type { CustomerDebtAccount, DebtTransaction, Customer } from '@pulse/core-logic';

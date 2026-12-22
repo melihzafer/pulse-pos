@@ -211,7 +211,7 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
                   border: `1px solid ${colors.border}`,
                   borderRadius: '8px',
                 }}
-                formatter={(value: number) => [getValueFormatter(value), '']}
+                formatter={(value: number | undefined) => [value === undefined ? '-' : getValueFormatter(value), '']}
               />
               <Bar
                 dataKey="value"

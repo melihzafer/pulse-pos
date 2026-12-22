@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Search, Plus, Trash2, User } from 'lucide-react';
-import { LayawayService, formatMoney } from '@pulse/core-logic';
+import { LayawayService, formatMoney, useAuthStore } from '@pulse/core-logic';
 import { db } from '@pulse/core-logic';
 import type { Product, Customer } from '@pulse/core-logic';
 import { toast } from 'sonner';
@@ -27,6 +27,8 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
   onSuccess,
 }) => {
   const { workspaceId } = useSettingsStore();
+  const { currentUser, currentCashier } = useAuthStore();
+  const userId = currentUser?.id || currentCashier?.id;
   const [step, setStep] = useState<'customer' | 'products' | 'payment'>('customer');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -69,7 +71,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
   const loadProducts = async () => {
     try {
       const allProducts = await db.products.where('workspace_id').equals(workspaceId).toArray();
-      const activeProducts = allProducts.filter((p) => !p._deleted && p.is_active && (p.stock_quantity || 0) > 0);
+      const activeProducts = allProducts.filter((p) => !p._deleted && (p.stock_quantity || 0) > 0);
       console.log('📦 Loaded products for layaway:', activeProducts.length);
       setProducts(activeProducts);
     } catch (error) {
@@ -152,6 +154,11 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
       return;
     }
 
+    if (!userId) {
+      toast.error('Please sign in again');
+      return;
+    }
+
     if (layawayItems.length === 0) {
       toast.error('Please add at least one product');
       return;
@@ -166,7 +173,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
     try {
       await LayawayService.createLayawayOrder(workspaceId, {
         customerId: selectedCustomer.id,
-        userId: '00000000-0000-0000-0000-000000000000', // TODO: Get from auth
+        userId,
         items: layawayItems.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,

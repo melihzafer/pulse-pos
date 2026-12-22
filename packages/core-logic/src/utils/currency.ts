@@ -1,7 +1,7 @@
 // Re-export configuration and types
 export * from './currencyConfig';
 
-import { formatMoney, MAIN_CURRENCY, CurrencyCode } from './currencyConfig';
+import { formatMoney, MAIN_CURRENCY } from './currencyConfig';
 
 /**
  * Format a number as currency (Alias for formatMoney for backward compatibility)

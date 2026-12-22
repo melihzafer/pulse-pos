@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, type PieLabelRenderProps } from 'recharts';
 import { TrendingDown, AlertCircle } from 'lucide-react';
 import { db, formatCurrency } from '@pulse/core-logic';
 import { isWithinInterval } from 'date-fns';
@@ -180,14 +180,14 @@ export const ProfitMarginAnalysis: React.FC<ProfitMarginAnalysisProps> = ({ date
                   cx="50%"
                   cy="50%"
                   outerRadius={100}
-                  label={(entry: MarginData) => `${entry.margin.toFixed(1)}%`}
+                  label={({ payload }: PieLabelRenderProps) => `${(payload as MarginData).margin.toFixed(1)}%`}
                 >
                   {data.map((_entry, index) => (
                     <Cell key={`cell-${index}`} fill={colors.series[index % colors.series.length]} />
                   ))}
                 </Pie>
                 <Tooltip
-                  formatter={(value: number) => formatCurrency(value)}
+                  formatter={(value: number | undefined) => value === undefined ? '-' : formatCurrency(value)}
                 />
                 <Legend />
               </PieChart>

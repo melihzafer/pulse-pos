@@ -79,6 +79,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({ isOpen, onClose, o
         total_spent: 0,
         visit_count: 0,
         tags: [],
+        credit_balance: 0,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };

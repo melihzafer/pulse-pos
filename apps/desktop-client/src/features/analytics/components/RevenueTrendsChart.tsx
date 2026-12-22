@@ -182,7 +182,7 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
                   border: `1px solid ${colors.border}`,
                   borderRadius: '8px',
                 }}
-                formatter={(value: number) => [formatCurrency(value), 'Revenue']}
+                formatter={(value: number | undefined) => [value === undefined ? '-' : formatCurrency(value), 'Revenue']}
               />
               <Legend />
               <Line
@@ -214,7 +214,7 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
                   border: `1px solid ${colors.border}`,
                   borderRadius: '8px',
                 }}
-                formatter={(value: number) => [formatCurrency(value), 'Revenue']}
+                formatter={(value: number | undefined) => [value === undefined ? '-' : formatCurrency(value), 'Revenue']}
               />
               <Legend />
               <Bar dataKey="revenue" fill={colors.primary} name="Revenue (EUR)" radius={[8, 8, 0, 0]} />

@@ -1,6 +1,3 @@
-import React from 'react';
-import clsx from 'clsx';
-
 interface PaymentNumpadProps {
   onDigit: (digit: string) => void;
   onClear: () => void;
