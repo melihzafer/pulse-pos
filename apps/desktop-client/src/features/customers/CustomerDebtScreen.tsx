@@ -37,11 +37,11 @@ export const CustomerDebtScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate,
         ?? (await db.customer_debt_accounts.where('customer_id').equals(wanted).filter((a) => a.status !== 'closed').first());
       if (account) return setOpenId(account.id);
       const customer = await db.customers.get(wanted);
-      if (customer && !customer._deleted) setAdding({ customer });
+      if (customer && !customer._deleted && canManage) setAdding({ customer });
     })();
-  }, [wanted]);
+  }, [wanted, canManage]);
 
-  const dialog = adding && (
+  const dialog = canManage && adding && (
     <OpenAccountDialog initial={adding.customer} onClose={() => setAdding(null)} onOpened={(id) => { setAdding(null); setOpenId(id); }} />
   );
   // An account reached through a link goes back to that customer's profile, not to the list

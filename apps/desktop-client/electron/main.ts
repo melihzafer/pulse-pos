@@ -1,3 +1,4 @@
+/// <reference lib="es2022.object" />
 import { app, BrowserWindow, ipcMain, Menu, Notification } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
@@ -28,7 +29,8 @@ const CHROMIUM_LANGUAGES: Record<string, string> = { en: 'en-GB', tr: 'tr', bg: 
 const languageFile = () => path.join(app.getPath('userData'), 'language')
 function savedLanguage(): string {
   try {
-    return CHROMIUM_LANGUAGES[fs.readFileSync(languageFile(), 'utf8').trim()] ?? 'en-GB'
+    const key = fs.readFileSync(languageFile(), 'utf8').trim()
+    return Object.hasOwn(CHROMIUM_LANGUAGES, key) ? CHROMIUM_LANGUAGES[key] : 'en-GB'
   } catch {
     return 'en-GB' // first start
   }
@@ -155,13 +157,14 @@ if (!app.requestSingleInstanceLock()) {
     setupPrinterIPC()
 
     ipcMain.handle('set-language', (_event, language: unknown) => {
-      if (typeof language !== 'string' || !(language in CHROMIUM_LANGUAGES)) return
+      if (typeof language !== 'string' || !Object.hasOwn(CHROMIUM_LANGUAGES, language)) return
       fs.writeFileSync(languageFile(), language)
     })
 
     ipcMain.handle('show-notification', (_event, input: unknown) => {
       const { title, body } = (input ?? {}) as Record<string, unknown>
       if (typeof title !== 'string' || typeof body !== 'string') return
+      if (!title.trim() || !body.trim() || title.length > 200 || body.length > 2000) return
       new Notification({ title, body }).show()
     })
   })

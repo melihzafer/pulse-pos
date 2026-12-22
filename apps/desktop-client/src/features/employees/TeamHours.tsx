@@ -60,6 +60,7 @@ export const TeamHours: React.FC<{ weekStart: Date; now: Date }> = ({ weekStart,
   });
 
   const approve = async (entries: Entry[]) => {
+    if (!canApprove) return;
     const approver = actorId();
     if (!approver) return;
     setBusy(true);
@@ -81,6 +82,7 @@ export const TeamHours: React.FC<{ weekStart: Date; now: Date }> = ({ weekStart,
   };
 
   const approveAll = async () => {
+    if (!canApprove) return;
     if (await confirm({ title: t('clock.approveAllTitle', { count: pending.length }), message: t('clock.approveAllMessage'), confirmLabel: t('clock.approve') })) {
       await approve(pending);
     }

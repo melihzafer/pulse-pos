@@ -3,7 +3,7 @@ import { PauseCircle, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
-import { db, cartTotal, logActivity, type ParkedSale } from '@pulse/core-logic';
+import { db, cartTotal, logActivity, useAuthStore, type ParkedSale } from '@pulse/core-logic';
 import { Button, confirm, EmptyState, IconButton, Modal, SkeletonRows } from '../../components/ui';
 import { formatDate, formatNumber, formatTime, money, toDateInput } from '../../lib/format';
 
@@ -15,6 +15,7 @@ interface ParkedSalesModalProps {
 
 export const ParkedSalesModal: React.FC<ParkedSalesModalProps> = ({ isOpen, onClose, onRestore }) => {
   const { t } = useTranslation('pos');
+  const canPark = useAuthStore((s) => s.hasPermission('pos.park_sale'));
   const [busy, setBusy] = useState<string | null>(null);
   const sales = useLiveQuery(async () => {
     const parked = await db.parked_sales.orderBy('parked_at').reverse().toArray();
@@ -23,6 +24,7 @@ export const ParkedSalesModal: React.FC<ParkedSalesModalProps> = ({ isOpen, onCl
   }, []);
 
   const restore = async (sale: ParkedSale) => {
+    if (!canPark) return;
     setBusy(sale.id);
     try {
       await onRestore(sale);
@@ -32,6 +34,7 @@ export const ParkedSalesModal: React.FC<ParkedSalesModalProps> = ({ isOpen, onCl
   };
 
   const remove = async (sale: ParkedSale) => {
+    if (!canPark) return;
     const total = money(cartTotal(sale.items));
     const sure = await confirm({
       title: t('parked.deleteTitle'),
@@ -71,10 +74,10 @@ export const ParkedSalesModal: React.FC<ParkedSalesModalProps> = ({ isOpen, onCl
                   {sale.items.map((i) => `${formatNumber(i.quantity, 3)} × ${i.product.name}${i.variant ? ` (${i.variant.name})` : ''}`).join(', ')}
                 </p>
               </div>
-              <Button size="lg" data-autofocus={sale.id === sales[0].sale.id || undefined} loading={busy === sale.id} disabled={busy !== null} onClick={() => void restore(sale)}>
+              <Button size="lg" data-autofocus={sale.id === sales[0].sale.id || undefined} loading={busy === sale.id} disabled={busy !== null || !canPark} onClick={() => void restore(sale)}>
                 {t('parked.restore')}
               </Button>
-              <IconButton icon={Trash2} tone="danger" size="lg" label={t('parked.delete')} disabled={busy !== null} onClick={() => void remove(sale)} />
+              <IconButton icon={Trash2} tone="danger" size="lg" label={t('parked.delete')} disabled={busy !== null || !canPark} onClick={() => void remove(sale)} />
             </li>
           ))}
         </ul>

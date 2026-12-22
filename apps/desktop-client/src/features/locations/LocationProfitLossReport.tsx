@@ -55,6 +55,7 @@ export const LocationProfitLossReport: React.FC<ScreenProps> = ({ onNavigate }) 
   ];
 
   const exportExcel = async () => {
+    if (!canExport) return;
     setExporting(true);
     try {
       const XLSX = await import('xlsx');

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { SupplierService, logActivity, useSettingsStore, type LocalSupplier } from '@pulse/core-logic';
 import { Button, confirm, Field, Input, Modal, Select, Textarea } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
 import { PAYMENT_TERMS, readTerms, type Terms } from './supplierText';
 
 interface SupplierFormModalProps {
@@ -14,6 +15,7 @@ interface SupplierFormModalProps {
 export function SupplierFormModal({ supplier, onClose, onSaved }: SupplierFormModalProps) {
   const { t } = useTranslation('purchasing');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const canManage = usePermission('suppliers.manage');
   const [initial] = useState(() => ({
     name: supplier?.name ?? '',
     contact: supplier?.contact_person ?? '',
@@ -49,7 +51,7 @@ export function SupplierFormModal({ supplier, onClose, onSaved }: SupplierFormMo
   const busy = useRef(false);
 
   const save = async () => {
-    if (busy.current) return;
+    if (busy.current || !canManage) return;
     setSubmitted(true);
     if (nameError || emailError || leadError) return;
     busy.current = true;
@@ -103,7 +105,7 @@ export function SupplierFormModal({ supplier, onClose, onSaved }: SupplierFormMo
       footer={
         <>
           <Button variant="ghost" onClick={() => void close()} disabled={saving}>{t('form.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{supplier ? t('supplierForm.save') : t('suppliers.add')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{supplier ? t('supplierForm.save') : t('suppliers.add')}</Button>
         </>
       }
     >

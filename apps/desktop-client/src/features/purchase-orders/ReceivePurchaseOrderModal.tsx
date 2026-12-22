@@ -8,6 +8,7 @@ import {
 } from '@pulse/core-logic';
 import { Button, confirm, Input, Modal, SkeletonRows, Textarea } from '../../components/ui';
 import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
+import { usePermission } from '../../hooks/usePermission';
 import { formatDate, formatNumber, toDateInput } from '../../lib/format';
 import { parseQuantity } from './catalog';
 
@@ -38,6 +39,7 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 export function ReceivePurchaseOrderModal({ purchaseOrder, onClose, onSuccess }: ReceivePurchaseOrderModalProps) {
   const { t } = useTranslation('purchasing');
   const person = usePerson();
+  const canOrder = usePermission('suppliers.orders');
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   /** The first scan turns the prefilled amounts into a count from zero */
   const [counting, setCounting] = useState(false);
@@ -124,7 +126,7 @@ export function ReceivePurchaseOrderModal({ purchaseOrder, onClose, onSuccess }:
   const busy = useRef(false);
 
   const receive = async () => {
-    if (busy.current || invalid || units <= 0) return;
+    if (busy.current || !canOrder || invalid || units <= 0) return;
     busy.current = true;
     setSaving(true);
     const stamped = note.trim() && `${formatDate(new Date())}${person ? `, ${person.name}` : ''}: ${note.trim()}`;
@@ -166,7 +168,7 @@ export function ReceivePurchaseOrderModal({ purchaseOrder, onClose, onSuccess }:
       footer={
         <>
           <Button variant="ghost" onClick={() => void close()} disabled={saving}>{t('form.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={invalid || units <= 0}>{t('receive.submit', { count: units, amount: formatNumber(units, 3) })}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={invalid || units <= 0 || !canOrder}>{t('receive.submit', { count: units, amount: formatNumber(units, 3) })}</Button>
         </>
       }
     >

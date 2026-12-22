@@ -7,6 +7,7 @@ import {
   type Customer, type LocalSale, type RefundableLine, type RefundMethod, type Return, type ReturnReason,
 } from '@pulse/core-logic';
 import { Button, Field, IconButton, Input, Modal, Segmented, Select } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
 import { formatNumber, money } from '../../lib/format';
 import { saleNumber } from '../reports/data';
 
@@ -25,6 +26,7 @@ interface Props {
 export const RefundDialog: React.FC<Props> = ({ sale, customer, refundable, returns, onClose }) => {
   const { t } = useTranslation('reports');
   const person = usePerson();
+  const canRefund = usePermission('pos.refund');
   const paid = salePayments(sale);
   const methods: RefundMethod[] = ['cash', 'card'];
   // Refunds are loaded onto the first card of the sale, so it may get back only what it paid itself
@@ -47,6 +49,8 @@ export const RefundDialog: React.FC<Props> = ({ sale, customer, refundable, retu
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  if (!canRefund) return null;
+
   const lines = refundable.filter((l) => l.quantityLeft > 0);
   const quantityOf = (line: RefundableLine) => Math.min(Number((typed[line.item.id] ?? '').replace(',', '.')) || 0, line.quantityLeft);
   const chosen = lines.filter((l) => quantityOf(l) > 0);
@@ -59,7 +63,7 @@ export const RefundDialog: React.FC<Props> = ({ sale, customer, refundable, retu
   const tooMuchForCard = method === 'gift_card' && total > cardLeft;
 
   const submit = async () => {
-    if (saving || chosen.length === 0 || tooMuchForCard || !person) return;
+    if (!canRefund || saving || chosen.length === 0 || tooMuchForCard || !person) return;
     if (!reason) {
       setReasonMissing(true);
       return;

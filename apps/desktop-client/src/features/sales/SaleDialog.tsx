@@ -73,7 +73,7 @@ export const SaleDialog: React.FC<{ saleId: string; onClose: () => void }> = ({ 
   }
 
   const { sale, returns, returnItems, customer, refundable } = data;
-  if (refunding) {
+  if (refunding && canRefund) {
     return <RefundDialog sale={sale} customer={customer} refundable={refundable} returns={returns} onClose={() => setRefunding(false)} />;
   }
 

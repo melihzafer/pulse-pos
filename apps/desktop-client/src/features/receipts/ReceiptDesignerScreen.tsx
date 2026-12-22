@@ -80,6 +80,7 @@ export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNaviga
     void logActivity(action, 'receipt_template', `${what}: ${template.name}`, template.id);
 
   const save = () => {
+    if (!canEdit) return;
     if (!draft.name.trim()) return;
     const next = { ...draft, updatedAt: new Date().toISOString() };
     const known = templates.some((x) => x.id === next.id);
@@ -101,17 +102,20 @@ export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNaviga
   };
 
   const add = (template: ReceiptTemplate, message: string) => {
+    if (!canEdit) return;
     store([...templates, template], template);
     setOpenPart(null);
     log('create', template, 'Receipt design created');
     toast.success(t(message, { name: template.name }));
   };
   const duplicate = async () => {
+    if (!canEdit) return;
     if (dirty && !(await confirm({ title: t('designer.duplicate'), message: t('designer.copyKeepsChanges', { name: saved.name }), confirmLabel: t('designer.duplicate') }))) return;
     const now = new Date().toISOString();
     add({ ...draft, id: newId(), name: t('designer.copyName', { name: draft.name }), isDefault: false, components: copyParts(draft.components), createdAt: now, updatedAt: now }, 'designer.duplicated');
   };
   const create = async () => {
+    if (!canEdit) return;
     if (!(await mayDiscard())) return;
     const name = await askText({ title: t('designer.new.title'), message: t('designer.new.message'), label: t('designer.name'), confirmLabel: t('designer.new.confirm'), required: true });
     if (!name) return;
@@ -121,6 +125,7 @@ export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNaviga
   };
 
   const rename = async () => {
+    if (!canEdit) return;
     const name = await askText({ title: t('designer.rename.title'), label: t('designer.name'), confirmLabel: t('designer.rename.confirm'), initialValue: draft.name, required: true });
     if (!name || name === draft.name) return;
     const renamed = { ...saved, name };
@@ -131,6 +136,7 @@ export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNaviga
   };
 
   const setDefault = () => {
+    if (!canEdit) return;
     const next = templates.map((x) => ({ ...x, isDefault: x.id === draft.id }));
     store(next, { ...draft, isDefault: true });
     log('update', draft, 'Default receipt design set');
@@ -138,6 +144,7 @@ export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNaviga
   };
 
   const remove = async () => {
+    if (!canEdit) return;
     if (!(await confirm({ title: t('designer.delete.title', { name: saved.name }), message: t('designer.delete.message'), confirmLabel: t('designer.delete.confirm'), danger: true }))) return;
     let rest = templates.filter((x) => x.id !== draft.id);
     if (!rest.some((x) => x.isDefault)) rest = rest.map((x, i) => ({ ...x, isDefault: i === 0 }));
@@ -155,11 +162,17 @@ export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNaviga
     else if (!result.cancelled) toast.error(result.message);
   };
 
-  const setParts = (components: ReceiptComponent[]) => setDraft((d) => ({ ...d, components }));
-  const updatePart = (id: string, updates: Partial<ReceiptComponent>) =>
+  const setParts = (components: ReceiptComponent[]) => {
+    if (!canEdit) return;
+    setDraft((d) => ({ ...d, components }));
+  };
+  const updatePart = (id: string, updates: Partial<ReceiptComponent>) => {
+    if (!canEdit) return;
     setDraft((d) => ({ ...d, components: d.components.map((p) => (p.id === id ? { ...p, ...updates } : p)) }));
+  };
 
   const addPart = (type: ReceiptComponent['type']) => {
+    if (!canEdit) return;
     const added: ReceiptComponent = {
       id: newId(), type, alignment: ALIGNABLE.includes(type) ? 'center' : 'left', fontSize: 'normal',
       ...(type === 'text' && { content: t('designer.newText') }),
@@ -175,6 +188,7 @@ export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNaviga
   };
 
   const move = (index: number, by: -1 | 1) => {
+    if (!canEdit) return;
     const parts = [...draft.components];
     const to = index + by;
     if (to < 0 || to >= parts.length) return;

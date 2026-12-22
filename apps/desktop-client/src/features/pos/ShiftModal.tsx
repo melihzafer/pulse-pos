@@ -121,6 +121,7 @@ const ShiftDialog: React.FC<Omit<ShiftModalProps, 'isOpen'>> = ({ onClose, start
   };
 
   const openShift = () => run(async () => {
+    if (!canWorkShift) return;
     const value = readAmount(true);
     if (value === null) return;
     const location = locationId || (await db.locations.filter((l) => !l._deleted).first())?.id;
@@ -149,6 +150,7 @@ const ShiftDialog: React.FC<Omit<ShiftModalProps, 'isOpen'>> = ({ onClose, start
   const counted = mode === 'pieces' ? countedTotal(counts) : parseAmount(countText);
 
   const finish = () => run(async () => {
+    if (!canWorkShift) return;
     if (!shift || Number.isNaN(counted)) return;
     // With blind close the difference is unknown until the count is stored, so the note comes afterwards
     if (!blindClose && summary && Math.abs(differenceOf(counted, summary.cash.expected)) > NOTE_LIMIT && !note.trim()) {
@@ -161,6 +163,7 @@ const ShiftDialog: React.FC<Omit<ShiftModalProps, 'isOpen'>> = ({ onClose, start
   });
 
   const submitCount = async () => {
+    if (!canWorkShift) return;
     const empty = mode === 'pieces' ? !Object.values(counts).some(Boolean) : countText.trim() === '';
     if (empty) return setErrors({ amount: t(mode === 'pieces' ? 'close.countSomething' : 'amountRequired') });
     if (mode === 'total' && readAmount(true, countText) === null) return;
@@ -218,6 +221,7 @@ const ShiftDialog: React.FC<Omit<ShiftModalProps, 'isOpen'>> = ({ onClose, start
     const difference = differenceOf(actual, expected);
     const needsNote = Math.abs(difference) > NOTE_LIMIT && !closed.shift.notes;
     const storeNote = () => run(async () => {
+      if (!canWorkShift) return;
       if (!note.trim()) {
         setErrors({ note: t('close.noteRequired') });
         return;

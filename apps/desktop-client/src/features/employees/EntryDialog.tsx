@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { TimeClockService, logActivity, type LocalTimeClockEntry } from '@pulse/core-logic';
 import { Button, Field, Input, Modal } from '../../components/ui';
 import { formatTime, toDateInput } from '../../lib/format';
+import { usePermission } from '../../hooks/usePermission';
 import { weekdayDate } from './shared';
 
 /** Value of a datetime-local input, in this computer's time */
@@ -16,6 +17,7 @@ const toLocalInput = (iso?: string) => {
 /** Fixes a wrong or forgotten time. A note says why, and approval starts over. */
 export const EntryDialog: React.FC<{ entry: LocalTimeClockEntry; name: string; onClose: () => void }> = ({ entry, name, onClose }) => {
   const { t } = useTranslation('staff');
+  const canManage = usePermission('employees.manage');
   const [clockIn, setClockIn] = useState(() => toLocalInput(entry.clock_in));
   const [clockOut, setClockOut] = useState(() => toLocalInput(entry.clock_out));
   /** null until typed, so a running break keeps being counted up to the end time */
@@ -31,6 +33,7 @@ export const EntryDialog: React.FC<{ entry: LocalTimeClockEntry; name: string; o
   const breakText = typedBreak ?? String(entry.break_minutes + runningMinutes);
 
   const save = async () => {
+    if (!canManage) return;
     const found: typeof errors = {};
     const start = new Date(clockIn);
     const end = clockOut ? new Date(clockOut) : null;
@@ -76,7 +79,7 @@ export const EntryDialog: React.FC<{ entry: LocalTimeClockEntry; name: string; o
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{t('entry.save')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{t('entry.save')}</Button>
         </>
       }
     >

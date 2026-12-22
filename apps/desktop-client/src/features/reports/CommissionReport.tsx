@@ -5,6 +5,7 @@ import { Percent, Users } from 'lucide-react';
 import { db, logActivity, roundMoney, sumMoney, useAuthStore, useSettingsStore, type LocalUser } from '@pulse/core-logic';
 import { Button, confirm, DataTable, EmptyState, Field, IconButton, Input, Modal, Page, StatStrip, type Column } from '../../components/ui';
 import { formatDate, formatDateTime, formatNumber, formatPercent, money } from '../../lib/format';
+import { usePermission } from '../../hooks/usePermission';
 import { DateRangePicker } from '../analytics/components/DateRangePicker';
 import { earnedLines, payCommission, setCommissionRate, type EarnedLine } from './commissions';
 import { saleNumber, salesBetween } from './data';
@@ -69,6 +70,7 @@ export function CommissionReport() {
   const nobodyHasRate = data !== undefined && !rows.some((r) => r.customRules || (r.user?.commission_rate ?? 0) > 0);
 
   const pay = async (row: SellerCommission) => {
+    if (!canManage) return;
     const ok = await confirm({
       title: t('commission.payTitle', { name: row.name }),
       message: t('commission.payMessage', { amount: money(row.open), period: rangeLabel(range) }),
@@ -164,12 +166,14 @@ export function CommissionReport() {
 
 const RateDialog: React.FC<{ user: LocalUser; onClose: () => void }> = ({ user, onClose }) => {
   const { t } = useTranslation('reports');
+  const canManage = usePermission('employees.manage');
   const [text, setText] = useState(user.commission_rate ? String(user.commission_rate) : '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const name = user.full_name || user.username;
 
   const save = async () => {
+    if (!canManage) return;
     const rate = Number(text.trim().replace(',', '.'));
     if (text.trim() === '' || !(rate >= 0 && rate <= 100)) {
       setError(t('commission.rateError'));
@@ -199,7 +203,7 @@ const RateDialog: React.FC<{ user: LocalUser; onClose: () => void }> = ({ user, 
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>{t('commission.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{t('commission.saveRate')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{t('commission.saveRate')}</Button>
         </>
       }
     >

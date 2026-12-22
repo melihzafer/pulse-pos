@@ -71,6 +71,64 @@ describe('the shop always keeps an administrator', () => {
   });
 });
 
+describe('a person who lost their rights', () => {
+  it('stops a deleted or deactivated admin from acting as one', async () => {
+    const id = await ownerId();
+    const second = await addUser('second', 'Admin', id);
+    const third = await addUser('third', 'Admin', id);
+    await AuthService.updateUser(second.id, { isActive: false }, id);
+    await AuthService.deleteUser(third.id, id);
+
+    expect(await AuthService.isAdminAccount(id)).toBe(true);
+    expect(await AuthService.isAdminAccount(second.id)).toBe(false);
+    expect(await AuthService.isAdminAccount(third.id)).toBe(false);
+
+    for (const actorId of [second.id, third.id]) {
+      await expect(AuthService.resetPin(id, '8265', actorId)).rejects.toMatchObject({ code: 'ADMIN_ONLY' });
+      await expect(AuthService.updateUser(id, { fullName: 'Renamed' }, actorId)).rejects.toMatchObject({ code: 'ADMIN_ONLY' });
+    }
+  });
+
+  it('gives a deactivated or deleted person no permissions', async () => {
+    const off = await addUser('off', 'Cashier');
+    const gone = await addUser('gone', 'Cashier');
+    expect(await AuthService.hasPermission(off.id, 'pos.sell')).toBe(true);
+    expect(await AuthService.getUserPermissions(off.id)).toContain('pos.sell');
+
+    await AuthService.updateUser(off.id, { isActive: false });
+    await db.users.update(gone.id, { _deleted: true });
+
+    expect(await AuthService.hasPermission(off.id, 'pos.sell')).toBe(false);
+    expect(await AuthService.getUserPermissions(off.id)).toEqual([]);
+    expect(await AuthService.hasPermission(gone.id, 'pos.sell')).toBe(false);
+    expect(await AuthService.getUserPermissions(gone.id)).toEqual([]);
+  });
+
+  it('takes every permission away when the role is deleted', async () => {
+    const role = await AuthService.createRole({ workspaceId: WS, name: 'Seller', permissions: ['pos.sell'] });
+    const seller = await AuthService.createUser({ workspaceId: WS, username: 'seller', fullName: 'Seller', pin: '7310', roleId: role.id });
+    expect(await AuthService.getUserRole(role.id)).toMatchObject({ name: 'Seller' });
+    expect(await AuthService.hasPermission(seller.id, 'pos.sell')).toBe(true);
+
+    await db.roles.update(role.id, { _deleted: true });
+
+    expect(await AuthService.getUserRole(role.id)).toBeNull();
+    expect(await AuthService.getUserRole('no-such-role')).toBeNull();
+    expect(await AuthService.hasPermission(seller.id, 'pos.sell')).toBe(false);
+    expect(await AuthService.getUserPermissions(seller.id)).toEqual([]);
+  });
+
+  it('does not accept a manager PIN from someone whose role was deleted', async () => {
+    const role = await AuthService.createRole({ workspaceId: WS, name: 'Refunder', permissions: ['pos.refund'] });
+    await AuthService.createUser({ workspaceId: WS, username: 'refunder', fullName: 'R', pin: '7310', roleId: role.id });
+    expect(await AuthService.verifyManagerPin('7310', WS)).toBe(true);
+
+    await db.roles.update(role.id, { _deleted: true });
+
+    expect(await AuthService.verifyManagerPin('7310', WS)).toBe(false);
+  });
+});
+
 describe('accounts', () => {
   it('keeps usernames unique and PINs strong, and allows a PIN-only account', async () => {
     await expect(addUser('OWNER', 'Cashier')).rejects.toMatchObject({ code: 'USERNAME_TAKEN' });

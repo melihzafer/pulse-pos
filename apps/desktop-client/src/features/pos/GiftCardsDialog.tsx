@@ -57,6 +57,7 @@ const CardsDialog: React.FC<GiftCardsDialogProps> = ({ onClose }) => {
   const outstanding = sumMoney((cards ?? []).filter((c) => stateOf(c) === 'active').map((c) => c.balance));
 
   const editNote = async (card: Row) => {
+    if (!canManage) return;
     const note = await askText({
       title: t('cards.noteTitle'),
       message: card.card_number,
@@ -77,6 +78,7 @@ const CardsDialog: React.FC<GiftCardsDialogProps> = ({ onClose }) => {
   };
 
   const deactivate = async (card: Row) => {
+    if (!canManage) return;
     const values = { number: card.card_number, amount: money(card.balance) };
     const ok = await confirm({
       title: t('cards.deactivateTitle'),

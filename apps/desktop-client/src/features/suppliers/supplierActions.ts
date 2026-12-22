@@ -1,7 +1,10 @@
 import type { TFunction } from 'i18next';
 import { toast } from 'sonner';
-import { SupplierService, logActivity, type LocalProductSupplier, type LocalSupplier } from '@pulse/core-logic';
+import { SupplierService, logActivity, useAuthStore, type LocalProductSupplier, type LocalSupplier } from '@pulse/core-logic';
 import { confirm } from '../../components/ui';
+
+/** Changing a supplier or its links needs suppliers.manage; without it nothing is asked or sent */
+const canManage = () => useAuthStore.getState().hasPermission('suppliers.manage');
 
 async function step(t: TFunction, supplier: LocalSupplier, action: 'update' | 'delete', message: string, run: () => Promise<void>) {
   try {
@@ -18,6 +21,7 @@ async function step(t: TFunction, supplier: LocalSupplier, action: 'update' | 'd
 
 /** Turning a supplier off only hides it from new orders, so it asks but is easy to undo */
 export async function setSupplierActive(supplier: LocalSupplier, active: boolean, t: TFunction) {
+  if (!canManage()) return false;
   if (!active) {
     const yes = await confirm({
       title: t('suppliers.deactivateTitle', { name: supplier.name }),
@@ -31,6 +35,7 @@ export async function setSupplierActive(supplier: LocalSupplier, active: boolean
 }
 
 export async function removeSupplier(supplier: LocalSupplier, t: TFunction) {
+  if (!canManage()) return false;
   const yes = await confirm({
     title: t('suppliers.deleteTitle', { name: supplier.name }),
     message: t('suppliers.deleteMessage'),
@@ -40,5 +45,7 @@ export async function removeSupplier(supplier: LocalSupplier, t: TFunction) {
   return yes && step(t, supplier, 'delete', t('toast.supplierDeleted', { name: supplier.name }), () => SupplierService.deleteSupplier(supplier.id));
 }
 
-export const unlinkProduct = (link: LocalProductSupplier, product: string, supplier: LocalSupplier, t: TFunction) =>
-  step(t, supplier, 'update', t('toast.linkRemoved', { product, supplier: supplier.name }), () => SupplierService.unlinkProductFromSupplier(link.id));
+export const unlinkProduct = (link: LocalProductSupplier, product: string, supplier: LocalSupplier, t: TFunction) => {
+  if (!canManage()) return false;
+  return step(t, supplier, 'update', t('toast.linkRemoved', { product, supplier: supplier.name }), () => SupplierService.unlinkProductFromSupplier(link.id));
+};

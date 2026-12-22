@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { logActivity, useSettingsStore, type Customer } from '@pulse/core-logic';
 import { Button, Field, Input, Modal } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
 import { createCustomer, liveCustomers, samePhone, updateCustomer } from './data';
 
 interface Props {
@@ -18,6 +19,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const CustomerFormDialog: React.FC<Props> = ({ customer, onClose, onSaved }) => {
   const { t } = useTranslation('customers');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const canEdit = usePermission('customers.edit');
   const [name, setName] = useState(customer?.name ?? '');
   const [phone, setPhone] = useState(customer?.phone ?? '');
   const [email, setEmail] = useState(customer?.email ?? '');
@@ -28,6 +30,7 @@ export const CustomerFormDialog: React.FC<Props> = ({ customer, onClose, onSaved
   const badEmail = Boolean(email.trim()) && !EMAIL.test(email.trim());
 
   const save = async () => {
+    if (!canEdit) return;
     setTried(true);
     if (!name.trim() || badEmail) return;
     setSaving(true);
@@ -58,7 +61,7 @@ export const CustomerFormDialog: React.FC<Props> = ({ customer, onClose, onSaved
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{t(customer ? 'form.save' : 'form.add')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canEdit}>{t(customer ? 'form.save' : 'form.add')}</Button>
         </>
       }
     >

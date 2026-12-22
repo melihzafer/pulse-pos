@@ -10,6 +10,7 @@ import {
 import { Button, confirm, Field, IconButton, Input, Modal, Select, Textarea } from '../../components/ui';
 import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
 import { useBusiness } from '../../hooks/useBusiness';
+import { usePermission } from '../../hooks/usePermission';
 import { formatNumber, money, parseAmount, toDateInput } from '../../lib/format';
 import { costText, findByCode, parseCost, parseQuantity, useCatalog, type CatalogProduct } from './catalog';
 import { ProductPicker } from './ProductPicker';
@@ -40,6 +41,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess, draft, supplierId
   const { t } = useTranslation('purchasing');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
   const taxRate = useBusiness().default_tax_rate ?? 20;
+  const canOrder = usePermission('suppliers.orders');
 
   const [supplierId, setSupplierId] = useState(draft?.po.supplier_id ?? presetSupplier ?? '');
   const [expected, setExpected] = useState(draft?.po.expected_delivery_date ? toDateInput(new Date(draft.po.expected_delivery_date)) : '');
@@ -123,7 +125,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess, draft, supplierId
   const busy = useRef(false);
 
   const save = async (status: 'draft' | 'sent') => {
-    if (busy.current) return;
+    if (busy.current || !canOrder) return;
     setSubmitted(true);
     const badLine = parsed.some((p) => !(p.quantity > 0) || !(p.cost >= 0));
     if (!supplierId || lines.length === 0 || badLine || !(taxAmount >= 0) || !(shippingAmount >= 0)) return;
@@ -168,8 +170,8 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess, draft, supplierId
       footer={
         <>
           <Button variant="ghost" onClick={() => void close()} disabled={Boolean(saving)}>{t('form.cancel')}</Button>
-          <Button type="submit" loading={saving === 'draft'} disabled={Boolean(saving)}>{t('form.saveDraft')}</Button>
-          <Button variant="primary" loading={saving === 'sent'} disabled={Boolean(saving)} onClick={() => void save('sent')}>{t('form.place')}</Button>
+          <Button type="submit" loading={saving === 'draft'} disabled={Boolean(saving) || !canOrder}>{t('form.saveDraft')}</Button>
+          <Button variant="primary" loading={saving === 'sent'} disabled={Boolean(saving) || !canOrder} onClick={() => void save('sent')}>{t('form.place')}</Button>
         </>
       }
     >

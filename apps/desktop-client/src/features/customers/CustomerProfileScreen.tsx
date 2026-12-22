@@ -191,6 +191,7 @@ const Notes: React.FC<{ customerId: string; name: string; saved: string; canEdit
   useUnsavedChanges(changed);
 
   const save = async () => {
+    if (!canEdit) return;
     setSaving(true);
     try {
       await saveNotes(customerId, text);
@@ -205,7 +206,7 @@ const Notes: React.FC<{ customerId: string; name: string; saved: string; canEdit
   };
 
   return (
-    <Panel title={t('profile.notes')} actions={changed && <Button size="sm" variant="primary" loading={saving} onClick={save}>{t('profile.saveNotes')}</Button>}>
+    <Panel title={t('profile.notes')} actions={canEdit && changed && <Button size="sm" variant="primary" loading={saving} onClick={save}>{t('profile.saveNotes')}</Button>}>
       <Textarea aria-label={t('profile.notes')} value={text} onChange={(e) => setText(e.target.value)} readOnly={!canEdit} placeholder={t('profile.notesPlaceholder')} />
     </Panel>
   );
@@ -213,6 +214,7 @@ const Notes: React.FC<{ customerId: string; name: string; saved: string; canEdit
 
 const CreditDialog: React.FC<{ customerId: string; name: string; balance: number; onClose: () => void }> = ({ customerId, name, balance, onClose }) => {
   const { t } = useTranslation('customers');
+  const canCredit = usePermission('customers.credit');
   const [amountText, setAmountText] = useState('');
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
@@ -220,6 +222,7 @@ const CreditDialog: React.FC<{ customerId: string; name: string; balance: number
   const amount = parseAmount(amountText);
 
   const save = async () => {
+    if (!canCredit) return;
     setTried(true);
     if (!(amount >= 0.01) || !reason.trim()) return;
     const { currentUser, currentCashier } = useAuthStore.getState();

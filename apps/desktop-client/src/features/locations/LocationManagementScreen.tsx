@@ -4,6 +4,7 @@ import { MapPin, Monitor, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { LocationError, LocationService, logActivity, useAuthStore, type Location } from '@pulse/core-logic';
 import { Badge, Button, confirm, DataTable, EmptyState, Field, IconButton, Input, Modal, Page, Panel, Textarea, type Column } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
 import { useTill } from './till';
 
 export const LocationManagementScreen: React.FC = () => {
@@ -15,6 +16,7 @@ export const LocationManagementScreen: React.FC = () => {
   const rows = [...(all ?? [])].sort((a, b) => Number(b.is_active) - Number(a.is_active));
 
   const deactivate = async (location: Location) => {
+    if (!canManage) return;
     const ok = await confirm({
       title: t('locations.deactivateTitle', { name: location.name }),
       message: t('locations.deactivateMessage'),
@@ -33,6 +35,7 @@ export const LocationManagementScreen: React.FC = () => {
   };
 
   const activate = async (location: Location) => {
+    if (!canManage) return;
     try {
       await LocationService.activateLocation(location.id);
       await logActivity('update', 'location', `Activated location ${location.name}`, location.id);
@@ -111,6 +114,7 @@ export const LocationManagementScreen: React.FC = () => {
 
 const LocationDialog: React.FC<{ location: Location | null; workspaceId: string; onClose: () => void }> = ({ location, workspaceId, onClose }) => {
   const { t } = useTranslation('settings');
+  const canManage = usePermission('locations.manage');
   const [form, setForm] = useState({
     name: location?.name ?? '',
     address: location?.address ?? '',
@@ -124,6 +128,7 @@ const LocationDialog: React.FC<{ location: Location | null; workspaceId: string;
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const save = async () => {
+    if (!canManage) return;
     if (running.current) return;
     const email = form.email.trim();
     const next = {
@@ -160,7 +165,7 @@ const LocationDialog: React.FC<{ location: Location | null; workspaceId: string;
       footer={
         <>
           <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
-          <Button type="submit" variant="primary" loading={saving}>{t(location ? 'save' : 'locations.add')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!canManage}>{t(location ? 'save' : 'locations.add')}</Button>
         </>
       }
     >
