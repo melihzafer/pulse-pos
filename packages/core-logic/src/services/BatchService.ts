@@ -166,8 +166,8 @@ export const BatchService = {
 
   /**
    * Throws units of a batch away: the batch and the product stock go down together.
-   * A batch can hold more than the stock says (sales pass over expired batches), so
-   * stock stops at zero instead of going negative.
+   * A batch can hold more than the stock says (sales pass over expired batches), so those
+   * phantom units leave the batch alone and only real stock is taken. Stock stops at zero.
    */
   async writeOff(data: {
     batchId: string;
@@ -180,10 +180,14 @@ export const BatchService = {
       const batch = await db.product_batches.get(data.batchId);
       if (!batch || batch._deleted) throw new Error('BATCH_NOT_FOUND');
       if (!(data.quantity > 0) || data.quantity > batch.quantity) throw new Error('INVALID_QUANTITY');
+      const batched = await db.product_batches.where('product_id').equals(batch.product_id).filter((b) => !b._deleted).toArray();
+      const totalBatches = roundQuantity(batched.reduce((sum, b) => sum + b.quantity, 0));
       await takeFromBatch(batch, data.quantity, { reason: data.reason, notes: data.notes, user_id: data.userId });
 
       const product = await db.products.get(batch.product_id);
-      const removed = Math.min(data.quantity, Math.max(product?.stock_quantity ?? 0, 0));
+      const stock = Math.max(product?.stock_quantity ?? 0, 0);
+      // What the batches still hold after the write-off can be more than the stock: only the part beyond it is real
+      const removed = roundQuantity(Math.min(data.quantity, Math.max(0, stock - (totalBatches - data.quantity))));
       if (!product || removed === 0) return;
       const now = new Date().toISOString();
       const movement: StockMovementRecord = {

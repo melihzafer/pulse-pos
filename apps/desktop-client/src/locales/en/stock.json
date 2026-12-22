@@ -25,6 +25,7 @@
     "runningNamed": "{{name}}. Stock changes only when you apply.",
     "scanPrompt": "Scan a barcode, or pick a product from the list.",
     "inSystem": "In the system: {{value}}",
+    "soldSince": "{{value}} sold since it was counted",
     "matches": "Matches",
     "differenceIs": "Difference: {{value}}",
     "countedFor": "Counted quantity of {{name}}",

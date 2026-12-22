@@ -66,6 +66,13 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
   const current = lines.find((l) => l.id === currentId);
   /** A counted line keeps the stock it was compared with; the others show today's */
   const expected = (line: CountLine) => (line.counted_at ? line.system_quantity : catalog?.stock.get(lineKey(line)) ?? line.system_quantity);
+  /** Units sold since the line was counted, when live stock has dropped below its baseline */
+  const soldSince = (line: CountLine) => {
+    if (!line.counted_at) return 0;
+    const currentStock = catalog?.stock.get(lineKey(line));
+    if (currentStock === undefined) return 0;
+    return Math.round((line.system_quantity - currentStock) * 1000) / 1000;
+  };
 
   const findLine = (match: CodeMatch) => lines.find((l) => l.product_id === match.productId && l.variant_id === match.variantId);
 
@@ -161,12 +168,16 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
     {
       key: 'name',
       header: t('col.product'),
-      cell: (l) => (
-        <div>
-          <span className={clsx('block', l.id === currentId ? 'font-semibold text-accent-ink' : 'font-medium')}>{l.product_name}</span>
-          {codeOf(l) && <span className="block font-mono text-ink-faint">{codeOf(l)}</span>}
-        </div>
-      ),
+      cell: (l) => {
+        const sold = soldSince(l);
+        return (
+          <div>
+            <span className={clsx('block', l.id === currentId ? 'font-semibold text-accent-ink' : 'font-medium')}>{l.product_name}</span>
+            {codeOf(l) && <span className="block font-mono text-ink-faint">{codeOf(l)}</span>}
+            {sold > 0 && <span className="block text-sm text-ink-muted">{t('count.soldSince', { value: quantityText(sold) })}</span>}
+          </div>
+        );
+      },
     },
     { key: 'system', header: t('col.system'), align: 'right', cell: (l) => quantityText(expected(l)) },
     {
@@ -218,6 +229,9 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
                   <p className="truncate text-xl font-semibold text-ink">{current.product_name}</p>
                   <p className="text-sm text-ink-muted">
                     <span className="tabular-nums">{t('count.inSystem', { value: quantityText(expected(current)) })}</span>
+                    {soldSince(current) > 0 && (
+                      <span className="ml-4 tabular-nums text-ink-muted">{t('count.soldSince', { value: quantityText(soldSince(current)) })}</span>
+                    )}
                     {current.counted_at && (
                       <span className={clsx('ml-4 tabular-nums', differenceClass(current.variance))}>
                         {current.variance === 0 ? t('count.matches') : t('count.differenceIs', { value: signed(current.variance) })}
