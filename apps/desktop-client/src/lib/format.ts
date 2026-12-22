@@ -1,0 +1,34 @@
+import i18n from '../i18n';
+import { formatMoney } from '@pulse/core-logic';
+
+type DateInput = string | number | Date | null | undefined;
+const LOCALES: Record<string, string> = { en: 'en-GB', tr: 'tr-TR', bg: 'bg-BG' };
+
+/** The locale for dates and plain numbers, from the app language (not from Windows) */
+export const locale = () => LOCALES[i18n.language?.slice(0, 2)] ?? 'en-GB';
+
+const format = (value: DateInput, options: Intl.DateTimeFormatOptions) => {
+  if (value === null || value === undefined || value === '') return '–';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '–' : new Intl.DateTimeFormat(locale(), options).format(date);
+};
+
+/** 22 Dec 2026 */
+export const formatDate = (value: DateInput) => format(value, { day: 'numeric', month: 'short', year: 'numeric' });
+/** 22 Dec 2026, 14:05 */
+export const formatDateTime = (value: DateInput) => format(value, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+/** 14:05 */
+export const formatTime = (value: DateInput) => format(value, { hour: '2-digit', minute: '2-digit', hour12: false });
+export const formatNumber = (value: number, digits = 0) => new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(value);
+export const formatPercent = (value: number, digits = 1) => new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: digits }).format(value / 100);
+/** Amounts are stored in the main currency (EUR) */
+export const money = (value: number | null | undefined) => formatMoney(value ?? 0);
+
+/** Reads a typed amount and accepts both 2.50 and 2,50. Returns NaN for anything else. */
+export const parseAmount = (text: string): number => {
+  const clean = text.trim().replace(/\s/g, '').replace(',', '.');
+  return /^\d*\.?\d+$|^\d+\.$/.test(clean) ? Math.round(Number(clean) * 100) / 100 : NaN;
+};
+/** Today or any date as YYYY-MM-DD in local time, for date inputs. toISOString shifts the day near midnight. */
+export const toDateInput = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

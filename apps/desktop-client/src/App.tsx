@@ -1,7 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { ShieldX } from 'lucide-react';
+import { Toaster } from 'sonner';
+import { useTranslation } from 'react-i18next';
+import { useAuthStore, useSettingsStore, LegacyImportService, SetupService, DEFAULT_WORKSPACE_ID } from '@pulse/core-logic';
 import { Sidebar } from './layouts/Sidebar';
+import { ScreenSwitcher } from './layouts/ScreenSwitcher';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ConfirmHost, EmptyState, isModalOpen } from './components/ui';
+import { canOpen, findItem, type ScreenParams, type ScreenProps } from './lib/navigation';
+import { mayLeave } from './lib/unsaved';
+import { sendNotification } from './utils/notifications';
 import { POSScreen } from './features/pos/POSScreen';
+import { SalesHistoryScreen } from './features/sales/SalesHistoryScreen';
 import { InventoryGrid } from './features/inventory/InventoryGrid';
+import { VariantMatrixScreen } from './features/inventory/VariantMatrixScreen';
+import { StockReconciliationScreen } from './features/inventory/StockReconciliationScreen';
+import { BatchTrackingScreen } from './features/inventory/BatchTrackingScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { QuickActionsDashboard } from './features/dashboard/QuickActionsDashboard';
 import { PromotionsScreen } from './features/promotions/PromotionsScreen';
@@ -19,24 +33,49 @@ import { TimeClockScreen } from './features/employees/TimeClockScreen';
 import { ActivityLogViewer } from './features/employees/ActivityLogViewer';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ReceiptDesignerScreen, ZReportScreen, LabelPrintingScreen } from './features/receipts';
-import { VariantMatrixScreen } from './features/inventory/VariantMatrixScreen';
+import { CustomersScreen } from './features/customers/CustomersScreen';
 import { CustomerDebtScreen } from './features/customers/CustomerDebtScreen';
-import { StockReconciliationScreen } from './features/inventory/StockReconciliationScreen';
-import { BatchTrackingScreen } from './features/inventory/BatchTrackingScreen';
 import { CommissionReport } from './features/reports/CommissionReport';
-import { Toaster } from 'sonner';
 import { CustomerDisplayScreen } from './features/customer-display/CustomerDisplayScreen';
-import { useTranslation } from 'react-i18next';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { useAuthStore, LegacyImportService, SetupService, DEFAULT_WORKSPACE_ID } from '@pulse/core-logic';
-import { sendNotification } from './utils/notifications';
 import { SetupWizard } from './features/setup/SetupWizard';
 
+
+const SCREENS: Partial<Record<string, (props: ScreenProps) => React.ReactNode>> = {
+  home: QuickActionsDashboard,
+  pos: POSScreen,
+  sales: SalesHistoryScreen,
+  customers: CustomersScreen,
+  layaway: LayawayScreen,
+  'customer-debt': CustomerDebtScreen,
+  promotions: PromotionsScreen,
+  inventory: InventoryGrid,
+  variants: VariantMatrixScreen,
+  'batch-tracking': BatchTrackingScreen,
+  'stock-reconciliation': StockReconciliationScreen,
+  'label-printing': LabelPrintingScreen,
+  'purchase-orders': PurchaseOrderScreen,
+  suppliers: SupplierManagementScreen,
+  'z-report': ZReportScreen,
+  analytics: AnalyticsScreen,
+  'commission-report': CommissionReport,
+  locations: LocationManagementScreen,
+  transfers: StockTransferScreen,
+  'multi-location-dashboard': MultiLocationDashboard,
+  'location-pl': LocationProfitLossReport,
+  'time-clock': TimeClockScreen,
+  users: UserManagementScreen,
+  roles: RoleManagementScreen,
+  'activity-log': ActivityLogViewer,
+  settings: () => <SettingsScreen />,
+  'receipt-designer': ReceiptDesignerScreen,
+};
+
 function App() {
-  const { t } = useTranslation();
-  const { isAuthenticated, logout } = useAuthStore();
-  const [activeTab, setActiveTab] = useState('home');
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const { t, i18n } = useTranslation();
+  const { isAuthenticated, logout, hasPermission } = useAuthStore();
+  const { theme, language, updateSettings } = useSettingsStore();
+  const [{ tab: activeTab, params, visit }, setPlace] = useState<{ tab: string; params?: ScreenParams; visit: number }>({ tab: 'home', visit: 0 });
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
   const isCustomerDisplay = new URLSearchParams(window.location.search).get('mode') === 'customer-display';
 
@@ -73,133 +112,82 @@ function App() {
     return () => window.removeEventListener('sync-error', handleSyncError);
   }, [t]);
 
-  // Load theme from localStorage on mount
   useEffect(() => {
-    const savedSettings = localStorage.getItem('pulse-settings');
-    if (savedSettings) {
-      try {
-        const settings = JSON.parse(savedSettings);
-        setTheme(settings.theme || 'light');
-      } catch (e) {
-        console.error('Failed to load theme:', e);
-      }
-    }
-  }, []);
+    if (language && language !== i18n.language) void i18n.changeLanguage(language);
+  }, [language, i18n]);
 
-  // Apply theme to document
   useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
-  // Show setup wizard if setup is not complete
-  if (!isCustomerDisplay && setupComplete === false) {
-    return (
-      <div className={theme === 'dark' ? 'dark' : ''}>
-        <Toaster position="top-center" richColors />
-        <SetupWizard
-          workspaceId={DEFAULT_WORKSPACE_ID}
-          onComplete={() => setSetupComplete(true)}
-        />
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !isModalOpen()) {
+        e.preventDefault();
+        setSwitcherOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAuthenticated]);
 
-  // Loading setup state
-  if (!isCustomerDisplay && setupComplete === null) {
-    return (
-      <div className="flex items-center justify-center h-screen bg-gray-50 dark:bg-zinc-900">
-        <div className="text-gray-500 dark:text-gray-400">Checking setup...</div>
-      </div>
-    );
-  }
+  const toggleTheme = () => updateSettings({ theme: theme === 'light' ? 'dark' : 'light' });
 
-  // If not customer display and not authenticated, show login
-  if (!isCustomerDisplay && !isAuthenticated) {
-    return (
-      <div className={theme === 'dark' ? 'dark' : ''}>
-        <Toaster position="top-center" richColors />
-        <LoginScreen />
-      </div>
-    );
-  }
+  /** Opens a screen. Unsaved work on the current one is only left behind after a yes. */
+  const navigate = useCallback(async (tab: string, nextParams?: ScreenParams) => {
+    if (!(await mayLeave())) return;
+    setPlace((place) => ({ tab, params: nextParams, visit: place.visit + 1 }));
+  }, []);
 
-  const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    // Save to localStorage
-    const savedSettings = localStorage.getItem('pulse-settings');
-    const settings = savedSettings ? JSON.parse(savedSettings) : {};
-    localStorage.setItem('pulse-settings', JSON.stringify({ ...settings, theme: newTheme }));
-  };
+  // The next person must not land on the last person's screen
+  const signOut = useCallback(async () => {
+    if (!(await mayLeave())) return;
+    logout();
+    setPlace({ tab: 'home', visit: 0 });
+  }, [logout]);
 
-  if (isCustomerDisplay) {
-    return (
-      <div className={theme === 'dark' ? 'dark' : ''}>
-        <CustomerDisplayScreen />
-      </div>
-    );
+  if (isCustomerDisplay) return <CustomerDisplayScreen />;
+
+  const overlays = (
+    <>
+      <Toaster position="top-center" richColors theme={theme} />
+      <ConfirmHost />
+    </>
+  );
+
+  if (setupComplete === null) {
+    return <div className="flex h-screen items-center justify-center text-sm text-ink-muted" role="status">{t('loading', { ns: 'nav' })}</div>;
   }
+  if (!setupComplete) {
+    return <>{overlays}<SetupWizard workspaceId={DEFAULT_WORKSPACE_ID} onComplete={() => setSetupComplete(true)} /></>;
+  }
+  if (!isAuthenticated) return <>{overlays}<LoginScreen /></>;
+
+  const item = findItem(activeTab);
+  const Screen = SCREENS[activeTab];
 
   return (
-    <div className="flex h-screen bg-gray-50 text-gray-900 dark:bg-zinc-900 dark:text-gray-100 font-sans overflow-hidden">
-      <Toaster position="top-center" richColors />
-      <Sidebar 
-        activeTab={activeTab} 
-        onTabChange={setActiveTab} 
-        theme={theme} 
+    <div className="flex h-screen overflow-hidden bg-canvas text-ink">
+      {overlays}
+      <Sidebar
+        activeTab={activeTab}
+        onTabChange={navigate}
+        theme={theme}
         onThemeToggle={toggleTheme}
-        onLogout={logout}
+        onLogout={signOut}
+        onSearch={() => setSwitcherOpen(true)}
       />
-      
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <div className="flex-1 overflow-auto">
-            {activeTab === 'home' && (
-              <ErrorBoundary>
-                <QuickActionsDashboard onNavigate={setActiveTab} />
-              </ErrorBoundary>
-            )}
-            <ErrorBoundary>
-              {activeTab === 'pos' && <POSScreen onNavigate={setActiveTab} />}
-            </ErrorBoundary>
-            {activeTab === 'inventory' && (
-              <div className="p-4 h-full">
-                <div className="bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl p-4 h-full overflow-hidden">
-                  <InventoryGrid />
-                </div>
-              </div>
-            )}
-            {activeTab === 'analytics' && (
-              <div className="h-full overflow-auto p-4">
-                <AnalyticsScreen />
-              </div>
-            )}
-            {activeTab === 'promotions' && <div className="p-4"><PromotionsScreen /></div>}
-            {activeTab === 'suppliers' && <div className="p-4"><SupplierManagementScreen /></div>}
-            {activeTab === 'purchase-orders' && <div className="p-4"><PurchaseOrderScreen /></div>}
-            {activeTab === 'layaway' && <div className="p-4"><LayawayScreen /></div>}
-            {activeTab === 'locations' && <div className="p-4"><LocationManagementScreen /></div>}
-            {activeTab === 'transfers' && <div className="p-4"><StockTransferScreen /></div>}
-            {activeTab === 'multi-location-dashboard' && <div className="p-4"><MultiLocationDashboard /></div>}
-            {activeTab === 'location-pl' && <div className="p-4"><LocationProfitLossReport /></div>}
-            {activeTab === 'time-clock' && <div className="p-4"><TimeClockScreen /></div>}
-            {activeTab === 'users' && <div className="p-4"><UserManagementScreen /></div>}
-            {activeTab === 'roles' && <div className="p-4"><RoleManagementScreen /></div>}
-            {activeTab === 'activity-log' && <div className="p-4"><ActivityLogViewer /></div>}
-            {activeTab === 'receipt-designer' && <div className="p-4"><ReceiptDesignerScreen /></div>}
-            {activeTab === 'z-report' && <div className="p-4"><ZReportScreen /></div>}
-            {activeTab === 'label-printing' && <div className="p-4"><LabelPrintingScreen /></div>}
-            {activeTab === 'variants' && <div className="p-4"><VariantMatrixScreen /></div>}
-            {activeTab === 'customer-debt' && <div className="p-4"><CustomerDebtScreen /></div>}
-            {activeTab === 'stock-reconciliation' && <div className="p-4"><StockReconciliationScreen /></div>}
-            {activeTab === 'batch-tracking' && <div className="p-4"><BatchTrackingScreen /></div>}
-            {activeTab === 'commission-report' && <div className="p-4"><CommissionReport /></div>}
-            {activeTab === 'settings' && <div className="p-4"><SettingsScreen /></div>}
-        </div>
+      <main className="min-w-0 flex-1 overflow-hidden">
+        <ErrorBoundary key={`${activeTab}-${visit}`}>
+          {Screen && item && canOpen(item, hasPermission) ? (
+            <Screen onNavigate={navigate} params={params} />
+          ) : (
+            <EmptyState className="h-full" icon={ShieldX} title={t('noAccess', { ns: 'nav' })} hint={t('noAccessHint', { ns: 'nav' })} />
+          )}
+        </ErrorBoundary>
       </main>
+      <ScreenSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} onGo={navigate} />
     </div>
   );
 }

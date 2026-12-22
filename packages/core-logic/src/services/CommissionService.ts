@@ -1,5 +1,6 @@
 import { db, LocalCommissionRate, LocalCommissionEarned, LocalCommissionPayout } from '../database/dexieDb';
-import type { CommissionRate, CommissionEarned, CommissionPayout } from '../types';
+import type { CommissionRate, CommissionEarned, CommissionPayout, Sale } from '../types';
+import { roundMoney } from '../utils/money';
 
 export const CommissionService = {
   async setRate(data: {
@@ -49,6 +50,44 @@ export const CommissionService = {
     });
   },
 
+  /**
+   * Books what the seller earns on a stored sale, on the price after discounts. Detailed
+   * rates win; without any, the commission percentage of the user account applies.
+   */
+  async recordForSale(sale: Sale): Promise<CommissionEarned[]> {
+    if (!sale.user_id) return [];
+    const items = (sale.items ?? []).filter(i => !i.gift_card_number).map(i => ({
+      id: i.id,
+      product_id: i.product_id,
+      price: (i.price_snapshot * i.quantity - (i.discount ?? 0)) / i.quantity,
+      quantity: i.quantity,
+    }));
+    if ((await this.getRates(sale.user_id, sale.workspace_id)).length > 0) {
+      return this.calculateForSale({ id: sale.id, cashier_id: sale.user_id, workspace_id: sale.workspace_id, items });
+    }
+    const rate = (await db.users.get(sale.user_id))?.commission_rate ?? 0;
+    if (rate <= 0) return [];
+    const earned: LocalCommissionEarned[] = items
+      .map(item => ({
+        id: crypto.randomUUID(),
+        workspace_id: sale.workspace_id,
+        user_id: sale.user_id!,
+        sale_id: sale.id,
+        sale_item_id: item.id,
+        product_id: item.product_id,
+        amount: roundMoney((item.price * item.quantity * rate) / 100),
+        rate_type: 'percentage' as const,
+        rate_value: rate,
+        status: 'pending' as const,
+        created_at: sale.created_at ?? new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      }))
+      .filter(e => e.amount > 0);
+    await db.commission_earned.bulkAdd(earned);
+    return earned;
+  },
+
   async calculateForSale(sale: {
     id: string;
     cashier_id: string;
@@ -95,7 +134,7 @@ export const CommissionService = {
             sale_id: sale.id,
             sale_item_id: item.id,
             product_id: item.product_id,
-            amount,
+            amount: roundMoney(amount),
             rate_type: rate.type,
             rate_value: rate.rate,
             status: 'pending',

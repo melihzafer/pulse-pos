@@ -27,11 +27,21 @@ let win: BrowserWindow | null
 
 function createWindow() {
   win = new BrowserWindow({
-    icon: path.join(process.env.VITE_PUBLIC, 'electron-vite.svg'),
+    icon: path.join(process.env.VITE_PUBLIC, 'icon.png'),
+    width: 1366,
+    height: 800,
+    minWidth: 1024,
+    minHeight: 700,
+    show: false,
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
-      devTools: true, // Explicitly enable DevTools
     },
+  })
+  // A till runs full window. Showing it when it is ready avoids a white flash.
+  win.once('ready-to-show', () => {
+    win?.maximize()
+    win?.show()
   })
 
   // Open DevTools in development mode
@@ -39,16 +49,8 @@ function createWindow() {
     win.webContents.openDevTools()
   }
 
-  // Enable F12 and other DevTools shortcuts
+  // DevTools stay available to support staff, but not on a key a cashier can hit by accident
   win.webContents.on('before-input-event', (_event, input) => {
-    // F12 - Toggle DevTools
-    if (input.key === 'F12') {
-      if (win?.webContents.isDevToolsOpened()) {
-        win.webContents.closeDevTools()
-      } else {
-        win?.webContents.openDevTools()
-      }
-    }
     // Ctrl+Shift+I - Toggle DevTools
     if (input.control && input.shift && input.key === 'I') {
       if (win?.webContents.isDevToolsOpened()) {

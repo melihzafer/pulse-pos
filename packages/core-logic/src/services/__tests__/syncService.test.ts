@@ -40,7 +40,7 @@ const cola = {
   min_stock_level: 5, is_quick_key: false, age_restricted: false,
 };
 const sell = () => SalesService.completeSale({
-  workspaceId: 'ws', paymentMethod: 'cash', items: [{ id: 'l1', product: cola, quantity: 1, subtotal: 2 }],
+  workspaceId: 'ws', payments: [{ method: 'cash', amount: 2 }], items: [{ id: 'l1', product: cola, quantity: 1, subtotal: 2 }],
 });
 const sizes = () => Object.fromEntries(Object.entries(server.rows).map(([name, rows]) => [name, rows.size]));
 

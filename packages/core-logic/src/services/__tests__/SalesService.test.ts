@@ -16,7 +16,10 @@ const line = (p: Product, quantity: number, over: Partial<CartItem> = {}): CartI
 const cola = product('cola');
 const water = product('water', { sale_price: 0.8 });
 const sell = (items: CartItem[], over = {}) =>
-  SalesService.completeSale({ workspaceId: WS, items, paymentMethod: 'cash', userId: 'u1', ...over });
+  SalesService.completeSale({
+    workspaceId: WS, items, userId: 'u1',
+    payments: [{ method: 'cash', amount: items.reduce((sum, i) => sum + i.subtotal, 0) }], ...over,
+  });
 const counts = async () => ({
   sales: await db.sales.count(), items: await db.sale_items.count(), movements: await db.stock_movements.count(),
 });
@@ -85,7 +88,7 @@ describe('completeSale', () => {
   });
 
   it('sells a gift card without a stock movement', async () => {
-    const { sale, stock } = await sell([line(product('giftcard-1', { sale_price: 50 }), 1)]);
+    const { sale, stock } = await sell([line(product('giftcard-1', { sale_price: 50 }), 1, { giftCard: { number: 'GC1', amount: 50 } })]);
     expect(sale.total_amount).toBe(50);
     expect(await counts()).toEqual({ sales: 1, items: 1, movements: 0 });
     expect(stock).toEqual([]);
@@ -95,10 +98,10 @@ describe('completeSale', () => {
     await db.customers.add({
       id: 'c1', workspace_id: WS, name: 'Ann', points: 0, tier: 'bronze', total_spent: 0, visit_count: 0, tags: [], credit_balance: 2,
     });
-    await sell([line(cola, 1)], { customerId: 'c1', storeCredit: 1.5 });
+    await sell([line(cola, 1)], { customerId: 'c1', payments: [{ method: 'store_credit', amount: 1.5 }, { method: 'cash', amount: 1 }] });
     expect((await db.customers.get('c1'))?.credit_balance).toBe(0.5);
     expect(await db.credit_transactions.count()).toBe(1);
-    await expect(sell([line(cola, 1)], { customerId: 'c1', storeCredit: 1 })).rejects.toThrow('store credit');
+    await expect(sell([line(cola, 1)], { customerId: 'c1', payments: [{ method: 'store_credit', amount: 2.5 }] })).rejects.toThrow('STORE_CREDIT_TOO_LOW');
     expect((await counts()).sales).toBe(1);
     expect((await db.customers.get('c1'))?.credit_balance).toBe(0.5);
   });
@@ -111,7 +114,7 @@ describe('completeSale', () => {
   });
 
   it('refuses an empty cart', async () => {
-    await expect(sell([])).rejects.toThrow('without items');
+    await expect(sell([])).rejects.toThrow('EMPTY_CART');
   });
 });
 

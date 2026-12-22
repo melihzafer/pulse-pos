@@ -56,7 +56,7 @@ export const BatchService = {
     consumed: Array<{ batch_id: string; batch_number?: string; consumed: number; cost: number }>;
     shortage: number;
   }> {
-    // FIFO: oldest batches consumed first
+    // What expires first is sold first; batches without a date come last
     let query = db.product_batches
       .where('product_id')
       .equals(productId)
@@ -69,7 +69,8 @@ export const BatchService = {
         .filter(b => !b.is_expired && !b.is_depleted && b.quantity > 0 && b.location_id === locationId);
     }
 
-    const batches = await query.sortBy('received_at');
+    const batches = (await query.toArray()).sort((a, b) =>
+      (a.expiry_date || '9999').localeCompare(b.expiry_date || '9999') || a.received_at.localeCompare(b.received_at));
     const consumed: Array<{ batch_id: string; batch_number?: string; consumed: number; cost: number }> = [];
     let remaining = quantity;
     const now = new Date().toISOString();

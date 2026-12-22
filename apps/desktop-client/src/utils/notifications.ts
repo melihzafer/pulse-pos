@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { useSettingsStore } from '@pulse/core-logic';
 
 interface NotificationOptions {
   title: string;
@@ -10,26 +11,8 @@ interface NotificationOptions {
 export const sendNotification = (options: NotificationOptions) => {
   const { title, message, type, category = 'general' } = options;
 
-  // Check settings
-  let shouldNotifyDesktop = true;
-  let soundEnabled = true;
-
-  try {
-    const settingsStr = localStorage.getItem('pulse-settings');
-    if (settingsStr) {
-      const settings = JSON.parse(settingsStr);
-      const notifSettings = settings.notifications || {};
-      
-      soundEnabled = notifSettings.soundEnabled ?? true;
-
-      // Check category specific settings
-      if (category === 'lowStock' && !notifSettings.lowStock) shouldNotifyDesktop = false;
-      if (category === 'highValueSale' && !notifSettings.highValueSale) shouldNotifyDesktop = false;
-      if (category === 'failedSync' && !notifSettings.failedSync) shouldNotifyDesktop = false;
-    }
-  } catch (e) {
-    console.error('Error reading settings:', e);
-  }
+  const settings = useSettingsStore.getState().notifications;
+  const shouldNotifyDesktop = category === 'general' || settings[category];
 
   // 1. In-App Toast
   switch (type) {
@@ -47,13 +30,31 @@ export const sendNotification = (options: NotificationOptions) => {
       break;
   }
 
-  // 2. Sound (Mock)
-  if (soundEnabled && (type === 'error' || type === 'warning')) {
-    // playSound(); // TODO: Implement sound
-  }
+  // 2. Sound
+  if (settings.soundEnabled && (type === 'error' || type === 'warning')) beep();
 
   // 3. Desktop Notification
   if (shouldNotifyDesktop && window.electronAPI?.showNotification) {
     window.electronAPI.showNotification({ title, body: message });
   }
 };
+
+/** Two short tones, made on the spot so that no sound file has to ship */
+function beep() {
+  try {
+    const audio = new AudioContext();
+    [0, 0.18].forEach((at) => {
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.frequency.value = 660;
+      volume.gain.setValueAtTime(0.08, audio.currentTime + at);
+      volume.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + at + 0.14);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(audio.currentTime + at);
+      tone.stop(audio.currentTime + at + 0.15);
+    });
+    setTimeout(() => void audio.close(), 600);
+  } catch (error) {
+    console.error('Could not play the alert sound:', error);
+  }
+}

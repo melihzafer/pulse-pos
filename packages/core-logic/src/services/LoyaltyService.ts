@@ -1,47 +1,55 @@
 import { db } from '../database/dexieDb';
-import { Sale } from '../types';
+import type { Customer, Sale } from '../types';
+import { roundMoney, sumMoney } from '../utils/money';
+
+/** One point for every 10 EUR of a sale. Points decide the tier and nothing else. */
+export const LOYALTY = {
+  spendPerPoint: 10,
+  tiers: [
+    { tier: 'platinum', points: 2500 },
+    { tier: 'gold', points: 1000 },
+    { tier: 'silver', points: 500 },
+    { tier: 'bronze', points: 0 },
+  ],
+} as const;
+
+const tierFor = (points: number): Customer['tier'] => LOYALTY.tiers.find(t => points >= t.points)?.tier ?? 'bronze';
+const pointsFor = (amount: number) => Math.floor(roundMoney(amount) / LOYALTY.spendPerPoint);
 
 export class LoyaltyService {
-  // 1 point per 10 BGN spent
-  private static POINTS_PER_CURRENCY_UNIT = 0.1; 
-
   static async processSale(sale: Sale): Promise<{ pointsEarned: number; newTier: string; previousTier: string } | null> {
     if (!sale.customer_id) return null;
+    // Buying a gift card is not spending yet
+    const giftCards = sumMoney((sale.items ?? []).filter(i => i.gift_card_number).map(i => i.price_snapshot * i.quantity));
+    return this.apply(sale.customer_id, sale.total_amount - giftCards, 1);
+  }
 
-    const customer = await db.customers.get(sale.customer_id);
-    if (!customer) return null;
+  /** Takes back what a refunded amount had earned. */
+  static async reverse(customerId: string, amount: number): Promise<void> {
+    await this.apply(customerId, -amount, 0);
+  }
 
-    // 1. Calculate Points
-    // Floor to integer points? Plan doesn't specify, but points are usually integers.
-    const pointsEarned = Math.floor(sale.total_amount * LoyaltyService.POINTS_PER_CURRENCY_UNIT);
-    
-    // 2. Update Customer Stats
-    const newTotalSpent = (customer.total_spent || 0) + sale.total_amount;
-    const newVisitCount = (customer.visit_count || 0) + 1;
-    const newPoints = (customer.points || 0) + pointsEarned;
-    
-    // 3. Determine Tier
-    let newTier: 'bronze' | 'silver' | 'gold' | 'platinum' = 'bronze';
-    
-    if (newPoints >= 2500) newTier = 'platinum';
-    else if (newPoints >= 1000) newTier = 'gold';
-    else if (newPoints >= 500) newTier = 'silver';
-    
-    // Only update if changed or just to ensure consistency
-    await db.customers.update(customer.id, {
-      points: newPoints,
-      total_spent: newTotalSpent,
-      visit_count: newVisitCount,
-      last_visit_date: new Date().toISOString(),
-      tier: newTier,
-      updated_at: new Date().toISOString(),
+  private static async apply(customerId: string, amount: number, visits: number) {
+    return db.transaction('rw', db.customers, async () => {
+      const customer = await db.customers.get(customerId);
+      if (!customer) return null;
+      const spent = Math.max(0, roundMoney((customer.total_spent || 0) + amount));
+      const pointsEarned = amount >= 0 ? pointsFor(amount) : -pointsFor(-amount);
+      const points = Math.max(0, (customer.points || 0) + pointsEarned);
+      const newTier = tierFor(points);
+      const now = new Date().toISOString();
+      await db.customers.update(customer.id, {
+        points,
+        total_spent: spent,
+        visit_count: (customer.visit_count || 0) + visits,
+        ...(visits > 0 && { last_visit_date: now }),
+        tier: newTier,
+        updated_at: now,
+        _synced: false,
+        _dirty: true,
+      });
+      return { pointsEarned, newTier, previousTier: customer.tier };
     });
-    
-    return { 
-      pointsEarned, 
-      newTier, 
-      previousTier: customer.tier 
-    };
   }
 
   static async getCustomerTier(customerId: string) {

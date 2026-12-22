@@ -17,7 +17,25 @@
     "no": "Hayır",
     "amount": "Miktar",
     "reason": "Sebep",
-    "noReason": "Sebep belirtilmedi"
+    "noReason": "Sebep belirtilmedi",
+    "close": "Kapat",
+    "showMore": "Daha fazla göster ({{count}} kaldı)",
+    "back": "Geri",
+    "next": "İleri",
+    "all": "Hepsi",
+    "active": "Aktif",
+    "inactive": "Pasif",
+    "print": "Yazdır",
+    "export": "Dışa aktar",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "required": "Bu alanı doldur",
+    "invalidAmount": "Bir tutar gir, örneğin 2,50",
+    "invalidEmail": "Tam bir e-posta adresi gir",
+    "loadFailed": "Liste yüklenemedi",
+    "saveFailed": "Kaydedilmedi. Yeniden dene.",
+    "optional": "İsteğe bağlı",
+    "none": "Yok"
   },
   "sidebar": {
     "home": "Ana Sayfa",
@@ -33,20 +51,87 @@
   },
   "analytics": {
     "title": "Analitik ve Raporlar",
-    "subtitle": "İşletme performansınızı ve analizlerinizi takip edin",
+    "subtitle": "İş analizleri ve performans metrikleri",
     "tabs": {
       "overview": "Genel Bakış",
-      "products": "Ürünler",
+      "products": "Ürün Analizi",
       "performance": "Performans",
-      "inventory": "Envanter"
+      "inventory": "Stok Uyarıları"
     },
-    "revenueTrends": "Gelir Trendleri",
-    "topProducts": "En Çok Satan Ürünler",
-    "lowStockAlerts": "Düşük Stok Uyarıları",
-    "profitMargin": "Kar Marjı Analizi",
-    "salesHeatmap": "Satış Isı Haritası",
-    "cashierPerformance": "Kasiyer Performansı",
-    "dateRange": "Tarih Aralığı",
+    "revenueTrends": {
+      "title": "Gelir Trendleri",
+      "subtitle": "Zaman içinde satış performansı",
+      "totalRevenue": "Toplam Gelir",
+      "transactions": "İşlemler",
+      "avgTransaction": "Ort. İşlem",
+      "byPaymentMethod": "Ödeme Yöntemine Göre Gelir",
+      "line": "Çizgi",
+      "bar": "Çubuk"
+    },
+    "topProducts": {
+      "title": "En İyi Ürünler",
+      "byVolume": "Satış Hacmine Göre En İyi Ürünler",
+      "byRevenue": "Ciro'ya Göre En İyi Ürünler",
+      "byProfit": "Kar Marjına Göre En İyi Ürünler",
+      "subtitle": "Envanterinizdeki en iyi performans gösteren ürünler",
+      "volume": "Hacim",
+      "revenue": "Ciro",
+      "profit": "Kar",
+      "product": "Ürün",
+      "qtySold": "Satılan Adet",
+      "margin": "Marj",
+      "noData": "Seçili dönem için satış verisi yok"
+    },
+    "lowStockAlerts": {
+      "title": "Düşük Stok Uyarıları",
+      "subtitle": "Dikkat gerektiren ürünler",
+      "critical": "Kritik",
+      "warning": "Uyarı",
+      "low": "Düşük",
+      "minLevel": "Min seviye:",
+      "units": "adet",
+      "inStock": "stokta",
+      "allStocked": "Tüm ürünler yeterli stokta!"
+    },
+    "profitMargin": {
+      "title": "Kar Marjı Analizi",
+      "subtitle": "Ürünlerinizin karlılığını analiz edin",
+      "totalProfit": "Toplam Kar",
+      "totalRevenue": "Toplam Gelir",
+      "overallMargin": "Genel Marj",
+      "profitDistribution": "Kar Dağılımı",
+      "lowMarginProducts": "Düşük Marjlı Ürünler (<15%)",
+      "tip": "İpucu: Bu ürünler için fiyatlandırmayı gözden geçirmeyi veya tedarikçi maliyetlerini müzakere etmeyi düşünün.",
+      "allHealthy": "Tüm ürünlerin sağlıklı kar marjları var!"
+    },
+    "salesHeatmap": {
+      "title": "Satış Haritası",
+      "subtitle": "Personel optimizasyonu için yoğun saatleri belirleyin",
+      "less": "Az",
+      "more": "Çok",
+      "peakActivity": "Yoğun aktivite:",
+      "salesInHour": "tek saatte satış"
+    },
+    "cashierPerformance": {
+      "title": "Kasiyer Performansı",
+      "subtitle": "Çalışan başına satış metrikleri",
+      "totalRevenue": "Toplam Gelir",
+      "transactions": "İşlemler",
+      "avgTransaction": "Ort. İşlem",
+      "itemsPerSale": "Ürün/Satış",
+      "cashier": "Kasiyer",
+      "unknownUser": "Bilinmeyen Kullanıcı",
+      "noData": "Seçili dönem için satış verisi yok"
+    },
+    "dateRange": {
+      "today": "Bugün",
+      "yesterday": "Dün",
+      "last7Days": "Son 7 Gün",
+      "last30Days": "Son 30 Gün",
+      "thisWeek": "Bu Hafta",
+      "thisMonth": "Bu Ay",
+      "thisYear": "Bu Yıl"
+    },
     "period": {
       "today": "Bugün",
       "yesterday": "Dün",
@@ -82,9 +167,12 @@
       "reorder": "Yeniden Sipariş"
     },
     "export": {
-      "pdf": "PDF İndir",
-      "excel": "Excel İndir",
-      "print": "Raporu Yazdır"
+      "pdf": "PDF olarak Dışa Aktar",
+      "excel": "Excel olarak Dışa Aktar",
+      "print": "Raporu Yazdır",
+      "title": "Dışa Aktar",
+      "pdfDescription": "Yazdırılabilir rapor",
+      "excelDescription": "Detaylı veri sayfaları"
     },
     "noData": "Seçilen dönem için veri yok"
   },
@@ -236,97 +324,6 @@
     "recentSales": "Son Satışlar",
     "noSales": "Bugün satış yok"
   },
-  "analytics": {
-    "title": "Analitik ve Raporlar",
-    "subtitle": "İş analizleri ve performans metrikleri",
-    "tabs": {
-      "overview": "Genel Bakış",
-      "products": "Ürün Analizi",
-      "performance": "Performans",
-      "inventory": "Stok Uyarıları"
-    },
-    "dateRange": {
-      "today": "Bugün",
-      "yesterday": "Dün",
-      "last7Days": "Son 7 Gün",
-      "last30Days": "Son 30 Gün",
-      "thisWeek": "Bu Hafta",
-      "thisMonth": "Bu Ay",
-      "thisYear": "Bu Yıl"
-    },
-    "export": {
-      "title": "Dışa Aktar",
-      "pdf": "PDF olarak Dışa Aktar",
-      "pdfDescription": "Yazdırılabilir rapor",
-      "excel": "Excel olarak Dışa Aktar",
-      "excelDescription": "Detaylı veri sayfaları"
-    },
-    "revenueTrends": {
-      "title": "Gelir Trendleri",
-      "subtitle": "Zaman içinde satış performansı",
-      "totalRevenue": "Toplam Gelir",
-      "transactions": "İşlemler",
-      "avgTransaction": "Ort. İşlem",
-      "byPaymentMethod": "Ödeme Yöntemine Göre Gelir",
-      "line": "Çizgi",
-      "bar": "Çubuk"
-    },
-    "topProducts": {
-      "title": "En İyi Ürünler",
-      "byVolume": "Satış Hacmine Göre En İyi Ürünler",
-      "byRevenue": "Ciro'ya Göre En İyi Ürünler",
-      "byProfit": "Kar Marjına Göre En İyi Ürünler",
-      "subtitle": "Envanterinizdeki en iyi performans gösteren ürünler",
-      "volume": "Hacim",
-      "revenue": "Ciro",
-      "profit": "Kar",
-      "product": "Ürün",
-      "qtySold": "Satılan Adet",
-      "margin": "Marj",
-      "noData": "Seçili dönem için satış verisi yok"
-    },
-    "profitMargin": {
-      "title": "Kar Marjı Analizi",
-      "subtitle": "Ürünlerinizin karlılığını analiz edin",
-      "totalProfit": "Toplam Kar",
-      "totalRevenue": "Toplam Gelir",
-      "overallMargin": "Genel Marj",
-      "profitDistribution": "Kar Dağılımı",
-      "lowMarginProducts": "Düşük Marjlı Ürünler (<15%)",
-      "tip": "İpucu: Bu ürünler için fiyatlandırmayı gözden geçirmeyi veya tedarikçi maliyetlerini müzakere etmeyi düşünün.",
-      "allHealthy": "Tüm ürünlerin sağlıklı kar marjları var!"
-    },
-    "salesHeatmap": {
-      "title": "Satış Haritası",
-      "subtitle": "Personel optimizasyonu için yoğun saatleri belirleyin",
-      "less": "Az",
-      "more": "Çok",
-      "peakActivity": "Yoğun aktivite:",
-      "salesInHour": "tek saatte satış"
-    },
-    "cashierPerformance": {
-      "title": "Kasiyer Performansı",
-      "subtitle": "Çalışan başına satış metrikleri",
-      "totalRevenue": "Toplam Gelir",
-      "transactions": "İşlemler",
-      "avgTransaction": "Ort. İşlem",
-      "itemsPerSale": "Ürün/Satış",
-      "cashier": "Kasiyer",
-      "unknownUser": "Bilinmeyen Kullanıcı",
-      "noData": "Seçili dönem için satış verisi yok"
-    },
-    "lowStockAlerts": {
-      "title": "Düşük Stok Uyarıları",
-      "subtitle": "Dikkat gerektiren ürünler",
-      "critical": "Kritik",
-      "warning": "Uyarı",
-      "low": "Düşük",
-      "minLevel": "Min seviye:",
-      "units": "adet",
-      "inStock": "stokta",
-      "allStocked": "Tüm ürünler yeterli stokta!"
-    }
-  },
   "settings": {
     "printer": {
       "title": "Yazıcı Yapılandırması",
@@ -358,8 +355,8 @@
       "default": "Ayarları Kaydet"
     },
     "language": {
-        "title": "Dil",
-        "select": "Dil Seçin"
+      "title": "Dil",
+      "select": "Dil Seçin"
     },
     "receipt": {
       "title": "Fiş Ayarları",

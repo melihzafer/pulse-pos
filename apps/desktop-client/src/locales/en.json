@@ -35,7 +35,25 @@
     "grossMargin": "Gross Margin",
     "revenue": "Revenue",
     "cogs": "COGS",
-    "exportExcel": "Export to Excel"
+    "exportExcel": "Export to Excel",
+    "close": "Close",
+    "showMore": "Show more ({{count}} left)",
+    "back": "Back",
+    "next": "Next",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive",
+    "print": "Print",
+    "export": "Export",
+    "from": "From",
+    "to": "To",
+    "required": "Fill in this field",
+    "invalidAmount": "Enter an amount, such as 2.50",
+    "invalidEmail": "Enter a full email address",
+    "loadFailed": "This list could not be loaded",
+    "saveFailed": "Not saved. Try again.",
+    "optional": "Optional",
+    "none": "None"
   },
   "shift": {
     "management": "Shift Management",
@@ -105,20 +123,87 @@
   },
   "analytics": {
     "title": "Analytics & Reports",
-    "subtitle": "Track your business performance and insights",
+    "subtitle": "Business insights and performance metrics",
     "tabs": {
       "overview": "Overview",
-      "products": "Products",
+      "products": "Product Analysis",
       "performance": "Performance",
-      "inventory": "Inventory"
+      "inventory": "Inventory Alerts"
     },
-    "revenueTrends": "Revenue Trends",
-    "topProducts": "Top Products",
-    "lowStockAlerts": "Low Stock Alerts",
-    "profitMargin": "Profit Margin Analysis",
-    "salesHeatmap": "Sales Heatmap",
-    "cashierPerformance": "Cashier Performance",
-    "dateRange": "Date Range",
+    "revenueTrends": {
+      "title": "Revenue Trends",
+      "subtitle": "Sales performance over time",
+      "totalRevenue": "Total Revenue",
+      "transactions": "Transactions",
+      "avgTransaction": "Avg Transaction",
+      "byPaymentMethod": "Revenue by Payment Method",
+      "line": "Line",
+      "bar": "Bar"
+    },
+    "topProducts": {
+      "title": "Top Products",
+      "byVolume": "Top Products by Sales Volume",
+      "byRevenue": "Top Products by Revenue",
+      "byProfit": "Top Products by Profit Margin",
+      "subtitle": "Best performing products in your inventory",
+      "volume": "Volume",
+      "revenue": "Revenue",
+      "profit": "Profit",
+      "product": "Product",
+      "qtySold": "Qty Sold",
+      "margin": "Margin",
+      "noData": "No sales data for the selected period"
+    },
+    "lowStockAlerts": {
+      "title": "Low Stock Alerts",
+      "subtitle": "Products that need attention",
+      "critical": "Critical",
+      "warning": "Warning",
+      "low": "Low",
+      "minLevel": "Min level:",
+      "units": "units",
+      "inStock": "in stock",
+      "allStocked": "All products are well stocked!"
+    },
+    "profitMargin": {
+      "title": "Profit Margin Analysis",
+      "subtitle": "Analyze profitability across your products",
+      "totalProfit": "Total Profit",
+      "totalRevenue": "Total Revenue",
+      "overallMargin": "Overall Margin",
+      "profitDistribution": "Profit Distribution",
+      "lowMarginProducts": "Low Margin Products (<15%)",
+      "tip": "Tip: Consider reviewing pricing for these products or negotiating better supplier costs.",
+      "allHealthy": "All products have healthy profit margins!"
+    },
+    "salesHeatmap": {
+      "title": "Sales Heatmap",
+      "subtitle": "Identify peak hours for staffing optimization",
+      "less": "Less",
+      "more": "More",
+      "peakActivity": "Peak activity:",
+      "salesInHour": "sales in a single hour"
+    },
+    "cashierPerformance": {
+      "title": "Cashier Performance",
+      "subtitle": "Sales metrics per employee",
+      "totalRevenue": "Total Revenue",
+      "transactions": "Transactions",
+      "avgTransaction": "Avg Transaction",
+      "itemsPerSale": "Items/Sale",
+      "cashier": "Cashier",
+      "unknownUser": "Unknown User",
+      "noData": "No sales data available for the selected period"
+    },
+    "dateRange": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "thisWeek": "This Week",
+      "thisMonth": "This Month",
+      "thisYear": "This Year"
+    },
     "period": {
       "today": "Today",
       "yesterday": "Yesterday",
@@ -154,9 +239,12 @@
       "reorder": "Reorder"
     },
     "export": {
-      "pdf": "Export PDF",
-      "excel": "Export Excel",
-      "print": "Print Report"
+      "pdf": "Export as PDF",
+      "excel": "Export as Excel",
+      "print": "Print Report",
+      "title": "Export",
+      "pdfDescription": "Printable report",
+      "excelDescription": "Detailed data sheets"
     },
     "noData": "No data available for selected period"
   },
@@ -276,97 +364,6 @@
     "recentSales": "Recent Sales",
     "noSales": "No sales today"
   },
-  "analytics": {
-    "title": "Analytics & Reports",
-    "subtitle": "Business insights and performance metrics",
-    "tabs": {
-      "overview": "Overview",
-      "products": "Product Analysis",
-      "performance": "Performance",
-      "inventory": "Inventory Alerts"
-    },
-    "dateRange": {
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "last7Days": "Last 7 Days",
-      "last30Days": "Last 30 Days",
-      "thisWeek": "This Week",
-      "thisMonth": "This Month",
-      "thisYear": "This Year"
-    },
-    "export": {
-      "title": "Export",
-      "pdf": "Export as PDF",
-      "pdfDescription": "Printable report",
-      "excel": "Export as Excel",
-      "excelDescription": "Detailed data sheets"
-    },
-    "revenueTrends": {
-      "title": "Revenue Trends",
-      "subtitle": "Sales performance over time",
-      "totalRevenue": "Total Revenue",
-      "transactions": "Transactions",
-      "avgTransaction": "Avg Transaction",
-      "byPaymentMethod": "Revenue by Payment Method",
-      "line": "Line",
-      "bar": "Bar"
-    },
-    "topProducts": {
-      "title": "Top Products",
-      "byVolume": "Top Products by Sales Volume",
-      "byRevenue": "Top Products by Revenue",
-      "byProfit": "Top Products by Profit Margin",
-      "subtitle": "Best performing products in your inventory",
-      "volume": "Volume",
-      "revenue": "Revenue",
-      "profit": "Profit",
-      "product": "Product",
-      "qtySold": "Qty Sold",
-      "margin": "Margin",
-      "noData": "No sales data for the selected period"
-    },
-    "profitMargin": {
-      "title": "Profit Margin Analysis",
-      "subtitle": "Analyze profitability across your products",
-      "totalProfit": "Total Profit",
-      "totalRevenue": "Total Revenue",
-      "overallMargin": "Overall Margin",
-      "profitDistribution": "Profit Distribution",
-      "lowMarginProducts": "Low Margin Products (<15%)",
-      "tip": "Tip: Consider reviewing pricing for these products or negotiating better supplier costs.",
-      "allHealthy": "All products have healthy profit margins!"
-    },
-    "salesHeatmap": {
-      "title": "Sales Heatmap",
-      "subtitle": "Identify peak hours for staffing optimization",
-      "less": "Less",
-      "more": "More",
-      "peakActivity": "Peak activity:",
-      "salesInHour": "sales in a single hour"
-    },
-    "cashierPerformance": {
-      "title": "Cashier Performance",
-      "subtitle": "Sales metrics per employee",
-      "totalRevenue": "Total Revenue",
-      "transactions": "Transactions",
-      "avgTransaction": "Avg Transaction",
-      "itemsPerSale": "Items/Sale",
-      "cashier": "Cashier",
-      "unknownUser": "Unknown User",
-      "noData": "No sales data available for the selected period"
-    },
-    "lowStockAlerts": {
-      "title": "Low Stock Alerts",
-      "subtitle": "Products that need attention",
-      "critical": "Critical",
-      "warning": "Warning",
-      "low": "Low",
-      "minLevel": "Min level:",
-      "units": "units",
-      "inStock": "in stock",
-      "allStocked": "All products are well stocked!"
-    }
-  },
   "settings": {
     "printer": {
       "title": "Printer Configuration",
@@ -403,8 +400,8 @@
       "default": "Save Settings"
     },
     "language": {
-        "title": "Language",
-        "select": "Select Language"
+      "title": "Language",
+      "select": "Select Language"
     }
   },
   "promotions": {

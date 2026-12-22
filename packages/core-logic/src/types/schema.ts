@@ -4,6 +4,10 @@ import { z } from 'zod';
 export const PaymentMethodSchema = z.enum(['cash', 'card', 'food_voucher', 'split']);
 export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
 
+/** How one part of a sale was paid. Only `cash` ever touches the drawer. */
+export const TenderSchema = z.enum(['cash', 'card', 'food_voucher', 'gift_card', 'store_credit', 'on_account']);
+export type Tender = z.infer<typeof TenderSchema>;
+
 export const SaleStatusSchema = z.enum(['completed', 'refunded', 'void']);
 export type SaleStatus = z.infer<typeof SaleStatusSchema>;
 
@@ -98,6 +102,10 @@ export const CartItemSchema = z.object({
   priceOverride: z.number().optional(),
   discount: z.number().optional(),
   appliedPromotionId: z.string().optional(),
+  /** Set on a line that sells a gift card. The card is created when the sale is stored. */
+  giftCard: z.object({ number: z.string(), amount: z.number() }).optional(),
+  /** Set when a variant of the product is sold. Price and stock come from the variant. */
+  variant: z.object({ id: z.string(), name: z.string() }).optional(),
 });
 export type CartItem = z.infer<typeof CartItemSchema>;
 
@@ -106,6 +114,8 @@ export const ParkedSaleSchema = z.object({
   items: z.array(CartItemSchema),
   parked_at: z.string().datetime(),
   note: z.string().optional(),
+  customer_id: z.string().optional(),
+  user_id: z.string().optional(),
 });
 export type ParkedSale = z.infer<typeof ParkedSaleSchema>;
 
@@ -117,13 +127,19 @@ export const SaleItemSchema = z.object({
   cost_snapshot: z.number(),
   price_snapshot: z.number(),
   quantity: z.number(),
+  /** Taken off the whole line, not off one unit */
   discount: z.number().optional(),
+  variant_id: z.string().optional(),
+  promotion_id: z.string().optional(),
+  gift_card_number: z.string().optional(),
 });
 export type SaleItem = z.infer<typeof SaleItemSchema>;
 
 export const SalePaymentSchema = z.object({
-  method: PaymentMethodSchema,
+  method: TenderSchema,
   amount: z.number(),
+  /** The gift card number, for gift_card */
+  reference: z.string().optional(),
 });
 export type SalePayment = z.infer<typeof SalePaymentSchema>;
 
@@ -165,6 +181,15 @@ export const SaleSchema = z.object({
   synced_at: z.string().datetime().optional(),
   created_at: z.string().datetime().optional(),
   items: z.array(SaleItemSchema).optional(), // For UI convenience
+  /** Short number for people, such as 000123. Older sales have none. */
+  receipt_number: z.string().optional(),
+  /** VAT contained in total_amount */
+  tax_amount: z.number().optional(),
+  tax_rate: z.number().optional(),
+  cash_tendered: z.number().optional(),
+  change_given: z.number().optional(),
+  /** Sum of all refunds so far */
+  refunded_amount: z.number().optional(),
 });
 export type Sale = z.infer<typeof SaleSchema>;
 
@@ -198,16 +223,26 @@ export const ShiftSchema = z.object({
   end_cash_actual: z.number().optional(),
   status: ShiftStatusSchema.default('open'),
   notes: z.string().optional(),
+  closed_by: z.string().optional(),
 });
 export type Shift = z.infer<typeof ShiftSchema>;
 
 export const CashTransactionSchema = z.object({
   id: z.string().uuid(),
-  shift_id: z.string().uuid(),
+  /** Empty when no shift was open */
+  shift_id: z.string(),
   type: CashTransactionTypeSchema,
+  /** Always positive. The type says which way the money moved. */
   amount: z.number(),
   reason: z.string().optional(),
   created_at: z.string().datetime(),
+  workspace_id: z.string().optional(),
+  user_id: z.string().optional(),
+  /** Missing means cash. Other methods are kept for the daily report and never count in the drawer. */
+  method: TenderSchema.optional(),
+  /** Missing means a manual pay-in or pay-out */
+  source: z.enum(['manual', 'return', 'layaway', 'debt']).optional(),
+  reference_id: z.string().optional(),
 });
 export type CashTransaction = z.infer<typeof CashTransactionSchema>;
 
@@ -558,7 +593,7 @@ export const ReturnSchema = z.object({
   subtotal: z.number(),
   tax_amount: z.number(),
   total_refund: z.number(),
-  refund_method: z.enum(['cash', 'card', 'store_credit', 'original_method']),
+  refund_method: z.enum(['cash', 'card', 'store_credit', 'gift_card', 'on_account', 'original_method']),
   approved_by: z.string().optional(),
   created_at: z.string().optional(),
   completed_at: z.string().optional(),
@@ -630,6 +665,9 @@ export const WorkspaceSettingsSchema = z.object({
   setup_completed: z.boolean().default(false),
   business_name: z.string().optional(),
   business_type: z.string().optional(),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  vat_number: z.string().optional(),
   default_currency: z.string().default('BGN'),
   default_tax_rate: z.number().default(20),
   default_tax_type: z.enum(['inclusive', 'exclusive']).default('exclusive'),

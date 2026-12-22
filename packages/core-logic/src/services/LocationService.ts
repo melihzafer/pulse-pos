@@ -68,20 +68,22 @@ export class LocationService {
     const locations = await db.locations
       .where('workspace_id')
       .equals(workspaceId)
+      .filter(l => !l._deleted)
       .toArray();
 
-    if (locations.length > 0) {
-      return locations[0];
-    }
+    // The oldest open shop, so the answer does not depend on random ids
+    const byAge = locations.sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
+    const existing = byAge.find(l => l.is_active) ?? byAge[0];
+    if (existing) return existing;
 
     // Create default location
     const defaultLocation: Location = {
       id: crypto.randomUUID(),
       workspace_id: workspaceId,
-      name: 'Main Location',
+      name: 'Main Store',
       is_active: true,
       timezone: 'Europe/Sofia',
-      currency: 'BGN',
+      currency: 'EUR',
       created_at: new Date().toISOString(),
     };
 

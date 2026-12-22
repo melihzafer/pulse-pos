@@ -1,12 +1,13 @@
 // @see - https://www.electron.build/configuration/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "YourAppID",
+  "appId": "com.pulse.pos",
   // npm installs electron in the monorepo root, where electron-builder does not look. Keep in sync with package-lock.json
   "electronVersion": "30.0.1",
   "asar": true,
-  "productName": "YourAppName",
+  "productName": "Pulse",
   "directories": {
+    "buildResources": "resources",
     "output": "release/${version}"
   },
   "files": [

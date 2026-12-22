@@ -18,10 +18,21 @@ interface NotificationsConfig {
   soundEnabled: boolean;
 }
 
+export interface PrinterConfig {
+  /** system: any printer installed in Windows. network: an ESC/POS receipt printer on the network. */
+  mode: 'system' | 'network';
+  ip: string;
+  port: number;
+  /** Print without asking after every sale */
+  autoPrint: boolean;
+}
+
 interface SettingsState {
   // Workspace
   workspaceId: string;
   workspaceName: string;
+  /** The shop this till stands in. Empty: the first location. */
+  locationId: string;
 
   // Receipt
   receiptHeader: string;
@@ -43,9 +54,15 @@ interface SettingsState {
   enableShifts: boolean;
   blindClose: boolean;
   requirePayReason: boolean;
+  /** Lets a sale go through when the recorded stock is lower than what is sold */
+  allowOversell: boolean;
 
   // Notifications
   notifications: NotificationsConfig;
+
+  printer: PrinterConfig;
+  /** Minutes without input before the till locks. 0 switches it off. */
+  autoLockMinutes: number;
 
   // Actions
   updateSettings: (settings: Partial<Omit<SettingsState, 'updateSettings' | 'resetSettings'>>) => void;
@@ -64,19 +81,31 @@ const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
 const DEFAULT_SETTINGS: Omit<SettingsState, 'updateSettings' | 'resetSettings'> = {
   workspaceId: DEFAULT_WORKSPACE_ID,
   workspaceName: 'My Store',
+  locationId: '',
   receiptHeader: 'PULSE POS',
   taxRate: 20,
   currency: MAIN_CURRENCY, // Uses 'EUR' from config
   enableDualCurrencyDisplay: true,
   theme: 'light',
-  language: 'en',
+  language: '', // empty: follow the detected language
   autoSync: true,
   syncInterval: 300,
   enableShifts: true,
   blindClose: false,
   requirePayReason: true,
+  allowOversell: false,
   notifications: DEFAULT_NOTIFICATIONS,
+  printer: { mode: 'system', ip: '', port: 9100, autoPrint: false },
+  autoLockMinutes: 0,
 };
+
+function legacyTheme(): 'light' | 'dark' | undefined {
+  try {
+    return JSON.parse(localStorage.getItem('pulse-settings') ?? '{}').theme;
+  } catch {
+    return undefined;
+  }
+}
 
 export const useSettingsStore = create<SettingsState>()(
   persist(
@@ -98,12 +127,14 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'pulse-settings-storage', // unique name
       // v1: the old placeholder workspace never matched accounts, setup or locations
-      version: 1,
+      version: 2,
+      // v2: the theme lived in a second entry, 'pulse-settings', that this store never saw
       migrate: (persisted) => {
-        const state = persisted as SettingsState;
-        return state.workspaceId === PLACEHOLDER_WORKSPACE_ID
-          ? { ...state, workspaceId: DEFAULT_WORKSPACE_ID }
-          : state;
+        const state = { ...(persisted as SettingsState) };
+        if (state.workspaceId === PLACEHOLDER_WORKSPACE_ID) state.workspaceId = DEFAULT_WORKSPACE_ID;
+        const theme = legacyTheme();
+        if (theme) state.theme = theme;
+        return state;
       },
     }
   )

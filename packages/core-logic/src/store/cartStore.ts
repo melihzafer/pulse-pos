@@ -1,219 +1,180 @@
 import { create } from 'zustand';
-import { Product, PaymentMethod, ParkedSale, CartItem, Customer } from '../types';
+import type { CartItem, Customer, ParkedSale, Product, ProductVariant } from '../types';
 import { generateId } from '../utils';
+import { roundMoney } from '../utils/money';
 import { db } from '../database/dexieDb';
 import { MarketService } from '../services/MarketService';
-import { TaxService } from '../services/TaxService';
+import { cartTotal } from '../services/pricing';
+import { useSettingsStore } from './settingsStore';
 
 const marketService = new MarketService();
 
-interface CartStore {
-  items: CartItem[];
-  paymentMethod: PaymentMethod;
-  customer: Customer | null;
-  
-  // Actions
-  addToCart: (product: Product, quantity?: number, options?: { isPayItForward?: boolean, redeemedFromPifId?: string, priceOverride?: number }) => Promise<void>;
-  removeFromCart: (cartItemId: string) => Promise<void>;
-  updateQuantity: (cartItemId: string, quantity: number) => Promise<void>;
-  clearCart: () => void;
-  setPaymentMethod: (method: PaymentMethod) => void;
-  setCustomer: (customer: Customer | null) => void;
-  parkOrder: (note?: string) => Promise<void>;
-  restoreOrder: (parkedSale: ParkedSale) => Promise<void>;
-  
-  // Computed
-  getTotal: () => number;
-  getItemCount: () => number;
-  getTax: () => number;
-  calculateAccurateTax: (workspaceId: string) => Promise<number>;
+export interface AddOptions {
+  isPayItForward?: boolean;
+  redeemedFromPifId?: string;
+  priceOverride?: number;
+  variant?: ProductVariant;
 }
 
-export const useCartStore = create<CartStore>((set, get) => ({
-  items: [],
-  paymentMethod: 'cash',
-  customer: null,
-  
-  addToCart: async (product: Product, quantity: number = 1, options: { isPayItForward?: boolean, redeemedFromPifId?: string, priceOverride?: number } = {}) => {
-    try {
-      const currentItems = get().items;
-      const { isPayItForward, redeemedFromPifId, priceOverride } = options;
-      
-      // Only merge if no special options are set
-      const shouldMerge = !isPayItForward && !redeemedFromPifId && priceOverride === undefined;
-      
-      const existingItem = shouldMerge 
-        ? currentItems.find(item => item.product.id === product.id && !item.isPayItForward && !item.redeemedFromPifId && item.priceOverride === undefined)
-        : undefined;
-      
-      const price = priceOverride !== undefined ? priceOverride : product.sale_price;
-      
-      let newItems = [...currentItems];
+export interface AddResult {
+  /** False when nothing was added because the stock is used up */
+  added: boolean;
+  /** Units in stock, when that stopped or capped the request */
+  available?: number;
+}
 
-      if (existingItem) {
-        // Update quantity
-        newItems = currentItems.map(item =>
-          item.id === existingItem.id
-            ? {
-                ...item,
-                quantity: item.quantity + quantity,
-                subtotal: (item.quantity + quantity) * price,
-              }
-            : item
-        );
-      } else {
-        // Add new item
-        const newItem: CartItem = {
-          id: generateId(),
-          product,
-          quantity,
-          subtotal: quantity * price,
-          isPayItForward,
-          redeemedFromPifId,
-          priceOverride
-        };
-        
-        newItems = [...currentItems, newItem];
-      }
+interface CartStore {
+  items: CartItem[];
+  customer: Customer | null;
 
-      // Apply promotions
-      try {
-        const promotedItems = await marketService.applyPromotions(newItems);
-        set({ items: promotedItems });
-      } catch (promoError) {
-        console.error('Error applying promotions:', promoError);
-        // Fall back to items without promotions
-        set({ items: newItems });
-      }
-      
-      // Play sound effect (if in Electron context)
-      if (typeof window !== 'undefined' && 'electronAPI' in window) {
-        // @ts-ignore
-        window.electronAPI?.playSound?.('beep');
-      }
-    } catch (error) {
-      console.error('Error adding to cart:', error);
-      throw error;
-    }
-  },
-  
-  removeFromCart: async (cartItemId: string) => {
-    try {
-      const newItems = get().items.filter(item => item.id !== cartItemId);
-      try {
-        const promotedItems = await marketService.applyPromotions(newItems);
-        set({ items: promotedItems });
-      } catch (promoError) {
-        console.error('Error applying promotions after remove:', promoError);
-        set({ items: newItems });
-      }
-    } catch (error) {
-      console.error('Error removing from cart:', error);
-      throw error;
-    }
-  },
-  
-  updateQuantity: async (cartItemId: string, quantity: number) => {
-    try {
-      if (quantity <= 0) {
-        await get().removeFromCart(cartItemId);
-        return;
-      }
-      
-      const newItems = get().items.map(item => {
-        if (item.id === cartItemId) {
-          const price = item.priceOverride !== undefined ? item.priceOverride : item.product.sale_price;
-          return {
-            ...item,
-            quantity,
-            subtotal: quantity * price,
-          };
-        }
-        return item;
-      });
+  addToCart: (product: Product, quantity?: number, options?: AddOptions) => Promise<AddResult>;
+  /** Puts a new gift card into the cart. It becomes valid when the sale is paid. */
+  addGiftCard: (number: string, amount: number, name: string) => Promise<void>;
+  removeFromCart: (cartItemId: string) => Promise<void>;
+  /** Sets the quantity of a line; 0 removes it. Resolves with the quantity it really got. */
+  updateQuantity: (cartItemId: string, quantity: number) => Promise<number>;
+  clearCart: () => void;
+  /** Puts lines back, for undo */
+  setItems: (items: CartItem[]) => Promise<void>;
+  setCustomer: (customer: Customer | null) => void;
+  /** Sets the cart aside with its customer. Resolves to false when it is empty. */
+  parkOrder: (note?: string, userId?: string) => Promise<boolean>;
+  /** Brings a parked cart back. A cart in progress is parked first, never lost. */
+  restoreOrder: (parkedSale: ParkedSale) => Promise<void>;
 
-      try {
-        const promotedItems = await marketService.applyPromotions(newItems);
-        set({ items: promotedItems });
-      } catch (promoError) {
-        console.error('Error applying promotions after quantity update:', promoError);
-        set({ items: newItems });
-      }
-    } catch (error) {
-      console.error('Error updating quantity:', error);
-      throw error;
-    }
-  },
-  
-  clearCart: () => {
-    set({ items: [], paymentMethod: 'cash', customer: null });
-  },
-  
-  setPaymentMethod: (method: PaymentMethod) => {
-    set({ paymentMethod: method });
-  },
+  getTotal: () => number;
+  /** Units in the cart. Weighed goods count as one. */
+  getItemCount: () => number;
+}
 
-  setCustomer: (customer: Customer | null) => {
-    set({ customer });
-  },
-  
-  parkOrder: async (note?: string) => {
-    const { items } = get();
-    if (items.length === 0) return;
-    
-    const parkedSale: ParkedSale = {
-      id: generateId(),
-      items,
-      parked_at: new Date().toISOString(),
-      note
-    };
-    
-    await db.parked_sales.add(parkedSale);
-    get().clearCart();
-  },
-  
-  restoreOrder: async (parkedSale: ParkedSale) => {
-    // Apply promotions again when restoring, just in case rules changed
-    const promotedItems = await marketService.applyPromotions(parkedSale.items);
-    set({ items: promotedItems });
-    await db.parked_sales.delete(parkedSale.id);
-  },
-  
-  getTotal: () => {
-    return get().items.reduce((total, item) => total + item.subtotal, 0);
-  },
-  
-  getItemCount: () => {
-    return get().items.reduce((count, item) => count + item.quantity, 0);
-  },
-  
-  getTax: () => {
-    // Use default tax rate from workspace settings; resolves async on first call
-    const total = get().getTotal();
-    // Synchronous fallback — actual tax resolution happens at checkout via TaxService
-    // This provides the cart preview; 20% default matches workspace initialization
-    return total * 0.2;
-  },
+const variantKey = (item: CartItem) => `${item.product.id}/${item.variant?.id ?? ''}`;
+const isPlain = (item: CartItem) =>
+  !item.isPayItForward && !item.redeemedFromPifId && !item.giftCard && item.priceOverride === undefined;
 
+export const useCartStore = create<CartStore>((set, get) => {
   /**
-   * Calculate accurate tax using TaxService (async, use at checkout)
+   * Changes run strictly one after another. Pricing reads the promotions from the
+   * database, so two quick taps would otherwise both start from the same old cart
+   * and one of them would be lost.
    */
-  calculateAccurateTax: async (workspaceId: string) => {
-    const items = get().items;
-    let totalTax = 0;
-    for (const item of items) {
-      const rule = await TaxService.getTaxRuleForProduct(
-        workspaceId,
-        item.product.id,
-        item.product.category_id
-      );
-      if (rule) {
-        totalTax += TaxService.calculateTax(item.subtotal, rule);
-      } else {
-        // Fallback: 20% exclusive
-        totalTax += item.subtotal * 0.2;
+  let queue: Promise<unknown> = Promise.resolve();
+  const inOrder = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = queue.then(job);
+    queue = run.catch(() => undefined);
+    return run;
+  };
+  const reprice = async (items: CartItem[]) => set({ items: await marketService.applyPromotions(items) });
+
+  /** Units that can still go into the cart; Infinity when stock is not limited */
+  const roomFor = (line: Pick<CartItem, 'product' | 'variant'>, stock: number, exceptLine?: string) => {
+    if (useSettingsStore.getState().allowOversell) return Infinity;
+    const key = `${line.product.id}/${line.variant?.id ?? ''}`;
+    const inCart = get().items
+      .filter((i) => i.id !== exceptLine && variantKey(i) === key && !i.redeemedFromPifId)
+      .reduce((sum, i) => sum + i.quantity, 0);
+    return Math.max(0, roundMoney(stock - inCart));
+  };
+  const stockOf = async (product: Product, variantId?: string) => {
+    if (variantId) return (await db.product_variants.get(variantId))?.stock_quantity ?? 0;
+    return (await db.products.get(product.id))?.stock_quantity ?? product.stock_quantity ?? 0;
+  };
+
+  return {
+    items: [],
+    customer: null,
+
+    addToCart: (base, quantity = 1, options = {}) => inOrder(async () => {
+      const { variant, isPayItForward, redeemedFromPifId, priceOverride } = options;
+      const product: Product = variant
+        ? { ...base, sale_price: variant.sale_price, cost_price: variant.cost_price, stock_quantity: variant.stock_quantity }
+        : base;
+      const line: CartItem = {
+        id: generateId(), product, quantity, subtotal: 0, isPayItForward, redeemedFromPifId, priceOverride,
+        variant: variant && { id: variant.id, name: variant.name },
+      };
+
+      let take = quantity;
+      let available: number | undefined;
+      if (!redeemedFromPifId) {
+        const stock = await stockOf(product, variant?.id);
+        const room = roomFor(line, stock);
+        if (room < quantity) {
+          available = stock;
+          take = room;
+          if (take <= 0) return { added: false, available };
+        }
       }
-    }
-    return totalTax;
-  }
-}));
+
+      const { items } = get();
+      const same = isPlain(line) ? items.find((i) => isPlain(i) && variantKey(i) === variantKey(line)) : undefined;
+      await reprice(same
+        ? items.map((i) => (i === same ? { ...i, quantity: roundQuantity(i.quantity + take) } : i))
+        : [...items, { ...line, quantity: take }]);
+      return { added: true, available };
+    }),
+
+    addGiftCard: (number, amount, name) => inOrder(async () => {
+      const value = roundMoney(amount);
+      const product: Product = {
+        id: `giftcard-${number}`, workspace_id: useSettingsStore.getState().workspaceId, name, barcode: number, sku: number,
+        sale_price: value, cost_price: 0, stock_quantity: 1, min_stock_level: 0, is_quick_key: false, age_restricted: false,
+      };
+      await reprice([...get().items, { id: generateId(), product, quantity: 1, subtotal: value, giftCard: { number, amount: value } }]);
+    }),
+
+    removeFromCart: (cartItemId) => inOrder(() => reprice(get().items.filter((i) => i.id !== cartItemId))),
+
+    updateQuantity: (cartItemId, quantity) => inOrder(async () => {
+      const line = get().items.find((i) => i.id === cartItemId);
+      if (!line) return 0;
+      if (!(quantity > 0)) {
+        await reprice(get().items.filter((i) => i.id !== cartItemId));
+        return 0;
+      }
+      // Each of these stands for exactly one thing
+      if (line.giftCard || line.redeemedFromPifId) return line.quantity;
+      const room = quantity > line.quantity ? roomFor(line, await stockOf(line.product, line.variant?.id), line.id) : Infinity;
+      const next = roundQuantity(Math.max(Math.min(quantity, room), Math.min(line.quantity, quantity)));
+      await reprice(get().items.map((i) => (i.id === cartItemId ? { ...i, quantity: next } : i)));
+      return next;
+    }),
+
+    clearCart: () => {
+      set({ items: [], customer: null });
+      void inOrder(async () => set({ items: [], customer: null })); // also after changes still in the queue
+    },
+
+    setItems: (items) => inOrder(() => reprice(items)),
+    setCustomer: (customer) => set({ customer }),
+
+    parkOrder: (note, userId) => inOrder(async () => {
+      const { items, customer } = get();
+      if (items.length === 0) return false;
+      await db.parked_sales.add({
+        id: generateId(), items, parked_at: new Date().toISOString(), note, customer_id: customer?.id, user_id: userId,
+      });
+      set({ items: [], customer: null });
+      return true;
+    }),
+
+    restoreOrder: (parkedSale) => inOrder(async () => {
+      const current = get();
+      const stored = await db.parked_sales.get(parkedSale.id);
+      if (!stored) return; // another window took it
+      if (current.items.length > 0) {
+        await db.parked_sales.add({
+          id: generateId(), items: current.items, parked_at: new Date().toISOString(), customer_id: current.customer?.id,
+        });
+      }
+      set({ customer: (stored.customer_id && (await db.customers.get(stored.customer_id))) || null });
+      await reprice(stored.items);
+      await db.parked_sales.delete(stored.id);
+    }),
+
+    getTotal: () => cartTotal(get().items),
+    getItemCount: () => get().items.reduce((count, i) => count + (Number.isInteger(i.quantity) ? i.quantity : 1), 0),
+  };
+});
+
+/** Weights keep grams */
+const roundQuantity = (quantity: number) => Math.round(quantity * 1000) / 1000;

@@ -568,13 +568,28 @@ export class PulseDatabase extends Dexie {
     this.version(24).stores({
       login_throttle: 'id'
     }).upgrade(async tx => {
-      const tables = this.tables.filter(table => 'workspace_id' in table.schema.idxByName);
+      // this.tables is the newest schema; cash_transactions only gets this index in v25
+      const tables = this.tables.filter(table => 'workspace_id' in table.schema.idxByName && table.name !== 'cash_transactions');
       for (const { name } of tables) {
         await tx.table(name)
           .where('workspace_id')
           .equals(PLACEHOLDER_WORKSPACE_ID)
           .modify({ workspace_id: DEFAULT_WORKSPACE_ID });
       }
+    });
+
+    // Scale barcodes look products up by sku. The daily report reads cash movements by
+    // workspace. Every sale belongs to a location: older ones go to the first shop.
+    this.version(25).stores({
+      products: 'id, workspace_id, location_id, barcode, sku, name, is_quick_key, *_synced, *_dirty, updated_at',
+      cash_transactions: 'id, shift_id, workspace_id, type, created_at, *_synced',
+    }).upgrade(async tx => {
+      const locations: LocalLocation[] = await tx.table('locations').toArray();
+      const first = locations.sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))[0];
+      if (!first) return; // the first sale creates one, see LocationService.getOrCreateDefaultLocation
+      await tx.table('sales').toCollection().modify((sale: LocalSale) => {
+        sale.location_id ??= first.id;
+      });
     });
   }
 }

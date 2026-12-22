@@ -19,6 +19,8 @@ export * from './StockReconciliationService';
 export * from './BatchService';
 export * from './CommissionService';
 export * from './SalesService';
+export * from './DrawerService';
+export * from './pricing';
 export * from './StockService';
 export * from './DemoDataService';
 export * from './LegacyImportService';

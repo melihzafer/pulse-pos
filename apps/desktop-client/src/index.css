@@ -1,172 +1,130 @@
+@import '@fontsource-variable/inter/wght.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   Custom Scrollbar Design - Sleek & Modern
-   ═══════════════════════════════════════════════════════════════════════════ */
+@layer base {
+  /* Design tokens as "R G B" so Tailwind can add opacity. See DESIGN.md. */
+  :root {
+    --canvas: 246 247 249;
+    --surface: 255 255 255;
+    --surface-sunken: 241 243 246;
+    --line: 225 228 233;
+    --line-strong: 199 204 212;
+    --ink: 24 27 33;
+    --ink-muted: 75 82 96;
+    --ink-faint: 98 105 119;
+    --accent: 37 99 235;
+    --accent-hover: 29 78 216;
+    --accent-soft: 232 240 254;
+    --accent-ink: 29 78 216;
+    --good: 21 115 55;
+    --good-soft: 228 245 234;
+    --warn: 150 75 5;
+    --warn-soft: 254 243 219;
+    --bad: 185 28 28;
+    --bad-soft: 253 235 235;
+    --bad-solid: 200 30 30;
+    --shadow: 24 27 33;
+    color-scheme: light;
+  }
 
-/* Webkit browsers (Chrome, Safari, Edge, Opera) */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  .dark {
+    --canvas: 24 24 27;
+    --surface: 39 39 42;
+    --surface-sunken: 50 50 55;
+    --line: 63 63 70;
+    --line-strong: 94 94 104;
+    --ink: 244 244 245;
+    --ink-muted: 200 200 208;
+    --ink-faint: 168 168 178;
+    --accent: 37 99 235;
+    --accent-hover: 52 110 240;
+    --accent-soft: 34 52 92;
+    --accent-ink: 155 193 255;
+    --good: 116 220 152;
+    --good-soft: 28 58 41;
+    --warn: 250 202 108;
+    --warn-soft: 68 52 22;
+    --bad: 252 160 160;
+    --bad-soft: 76 35 37;
+    --bad-solid: 200 30 30;
+    --shadow: 0 0 0;
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans;
+    margin: 0;
+    overflow: hidden;
+    font-feature-settings: 'cv05', 'ss03';
+  }
+
+  /* Prices, quantities and dates line up in every table and input */
+  table,
+  input,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.25);
+  }
+
+  ::placeholder {
+    color: rgb(var(--ink-faint));
+    opacity: 1;
+  }
+
+  input,
+  textarea {
+    caret-color: rgb(var(--accent));
+  }
+
+  *:focus-visible {
+    outline: 2px solid rgb(var(--accent-ink));
+    outline-offset: 2px;
+  }
+
+  *:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  /* Scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 10px;
+@layer components {
+  /* Older screens still use this name; new code uses the Card component */
+  .glass-panel {
+    @apply bg-surface border border-line;
+  }
+
+  .field-control {
+    @apply w-full h-10 px-3 rounded-lg border border-line-strong bg-surface text-sm text-ink
+      transition-colors hover:border-ink-faint
+      focus-visible:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30
+      disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-faint
+      aria-[invalid=true]:border-bad aria-[invalid=true]:ring-bad/20;
+  }
 }
-
-::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 10px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-thumb:active {
-  background: #6366f1;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Dark mode scrollbars */
-.dark ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #3f3f46;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.dark ::-webkit-scrollbar-thumb:active {
-  background: #6366f1;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-/* Thin scrollbar variant for sidebars and smaller containers */
-.scrollbar-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  border-radius: 6px;
-  border: 1px solid transparent;
-}
-
-/* Hidden scrollbar that still allows scrolling */
-.scrollbar-hidden::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
-}
-
-/* Gutter scrollbar - appears only on hover */
-.scrollbar-gutter {
-  scrollbar-gutter: stable;
-}
-
-.scrollbar-gutter::-webkit-scrollbar-thumb {
-  background: transparent;
-  transition: background 0.3s ease;
-}
-
-.scrollbar-gutter:hover::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-}
-
-.dark .scrollbar-gutter:hover::-webkit-scrollbar-thumb {
-  background: #3f3f46;
-}
-
-/* Colored scrollbar variants */
-.scrollbar-primary::-webkit-scrollbar-thumb {
-  background: #6366f1;
-}
-
-.scrollbar-primary::-webkit-scrollbar-thumb:hover {
-  background: #818cf8;
-}
-
-.scrollbar-success::-webkit-scrollbar-thumb {
-  background: #10b981;
-}
-
-.scrollbar-success::-webkit-scrollbar-thumb:hover {
-  background: #34d399;
-}
-
-/* Firefox scrollbar styling */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #d1d5db transparent;
-}
-
-.dark * {
-  scrollbar-color: #3f3f46 transparent;
-}
-
-/* Smooth scroll behavior */
-html {
-  scroll-behavior: smooth;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════ */
-
-/* Flat panel — no glass, no blur, no translucency */
-.glass-panel {
-  @apply bg-white border border-gray-200 shadow-sm;
-}
-
-.dark .glass-panel {
-  @apply bg-zinc-800 border-zinc-700 shadow-sm;
-}
-
-body {
-  @apply bg-gray-50 text-gray-900 font-sans;
-  margin: 0;
-  overflow: hidden;
-}
-
-.dark body {
-  @apply bg-zinc-900 text-gray-100;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   Focus-visible — WCAG 2.1 AA (SC 2.4.7)
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-*:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.dark *:focus-visible {
-  outline-color: #60a5fa;
-}
-
-*:focus:not(:focus-visible) {
-  outline: none;
-}
-
