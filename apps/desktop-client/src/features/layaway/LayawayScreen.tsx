@@ -162,15 +162,15 @@ export const LayawayScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-gradient-to-br from-gray-50 via-blue-50/30 to-cyan-50/20 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
+    <div className="h-screen flex flex-col bg-gradient-to-br from-gray-50 via-blue-50/30 to-cyan-50/20 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800">
       {/* Header */}
-      <div className="flex-shrink-0 bg-white/80 backdrop-blur-sm dark:bg-slate-800/80 border-b border-gray-200 dark:border-slate-700 px-8 py-6 shadow-sm">
+      <div className="flex-shrink-0 bg-white/80 backdrop-blur-sm dark:bg-zinc-800/80 border-b border-gray-200 dark:border-zinc-700 px-8 py-6 shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-gray-800 to-gray-700 dark:from-white dark:via-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
               Layaway Orders
             </h1>
-            <p className="text-gray-600 dark:text-slate-400 mt-1">
+            <p className="text-gray-600 dark:text-zinc-400 mt-1">
               Manage installment purchases and payment schedules
             </p>
           </div>
@@ -211,14 +211,14 @@ export const LayawayScreen: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="flex-shrink-0 bg-white/60 backdrop-blur-sm dark:bg-slate-800/60 border-b border-gray-200 dark:border-slate-700 px-8 py-4">
+      <div className="flex-shrink-0 bg-white/60 backdrop-blur-sm dark:bg-zinc-800/60 border-b border-gray-200 dark:border-zinc-700 px-8 py-4">
         <div className="flex items-center gap-4">
           <input
             type="text"
             placeholder="Search by order number..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1 px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="flex-1 px-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <div className="flex gap-2">
             {(['all', 'active', 'completed', 'cancelled'] as const).map((status) => (
@@ -229,7 +229,7 @@ export const LayawayScreen: React.FC = () => {
                   'px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200',
                   statusFilter === status
                     ? 'bg-blue-600 text-white shadow-md'
-                    : 'bg-white dark:bg-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-600 border border-gray-300 dark:border-slate-600'
+                    : 'bg-white dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-600 border border-gray-300 dark:border-zinc-600'
                 )}
               >
                 {status.charAt(0).toUpperCase() + status.slice(1)}
@@ -242,69 +242,69 @@ export const LayawayScreen: React.FC = () => {
       {/* Layaway Orders Table */}
       <div className="flex-1 overflow-auto px-8 py-6">
         {filteredOrders.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-slate-500">
+          <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-zinc-500">
             <AlertCircle size={48} className="mb-4" />
             <p className="text-lg font-medium">No layaway orders found</p>
             <p className="text-sm">Create a new layaway order to get started</p>
           </div>
         ) : (
-          <div className="bg-white/80 backdrop-blur-sm dark:bg-slate-800/80 rounded-xl shadow-lg border border-gray-200 dark:border-slate-700 overflow-hidden">
+          <div className="bg-white/80 backdrop-blur-sm dark:bg-zinc-800/80 rounded-xl shadow-lg border border-gray-200 dark:border-zinc-700 overflow-hidden">
             <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
+              <thead className="bg-gray-50 dark:bg-zinc-700 border-b border-gray-200 dark:border-zinc-600">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Order #
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Status
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Created
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Total
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Deposit
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Balance Due
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Progress
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
+              <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
                 {filteredOrders.map((order) => {
                   const progress = ((order.total - order.balance_due) / order.total) * 100;
                   return (
                     <tr
                       key={order.id}
-                      className="hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors"
+                      className="hover:bg-gray-50 dark:hover:bg-zinc-700/50 transition-colors"
                     >
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900 dark:text-white">
                           {order.order_number}
                         </div>
                         {order.notes && (
-                          <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                          <div className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
                             {order.notes.substring(0, 30)}
                             {order.notes.length > 30 && '...'}
                           </div>
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">{getStatusBadge(order.status)}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-slate-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-zinc-300">
                         {formatDate(order.created_at)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-white">
                         {formatMoney(order.total)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-600 dark:text-slate-300">
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-600 dark:text-zinc-300">
                         {formatMoney(order.deposit_amount)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-amber-600 dark:text-amber-400">
@@ -312,13 +312,13 @@ export const LayawayScreen: React.FC = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <div className="w-24 h-2 bg-gray-200 dark:bg-slate-600 rounded-full overflow-hidden">
+                          <div className="w-24 h-2 bg-gray-200 dark:bg-zinc-600 rounded-full overflow-hidden">
                             <div
                               className="h-full bg-gradient-to-r from-blue-600 to-cyan-600 rounded-full transition-all duration-300"
                               style={{ width: `${progress}%` }}
                             />
                           </div>
-                          <span className="text-xs text-gray-600 dark:text-slate-400 w-10 text-right">
+                          <span className="text-xs text-gray-600 dark:text-zinc-400 w-10 text-right">
                             {progress.toFixed(0)}%
                           </span>
                         </div>

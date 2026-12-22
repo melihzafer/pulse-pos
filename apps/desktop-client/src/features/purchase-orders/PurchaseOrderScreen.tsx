@@ -81,9 +81,9 @@ export function PurchaseOrderScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900">
+    <div className="min-h-screen bg-gray-50 dark:bg-zinc-900">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
@@ -94,7 +94,7 @@ export function PurchaseOrderScreen() {
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
                   {t('Purchase Orders')}
                 </h1>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+                <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
                   Create and manage purchase orders
                 </p>
               </div>
@@ -110,8 +110,8 @@ export function PurchaseOrderScreen() {
 
           {/* Stats Cards */}
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-4">
-            <div className="bg-gray-50 dark:bg-slate-900 rounded-lg p-4">
-              <div className="text-sm text-gray-600 dark:text-slate-400 mb-1">Total</div>
+            <div className="bg-gray-50 dark:bg-zinc-900 rounded-lg p-4">
+              <div className="text-sm text-gray-600 dark:text-zinc-400 mb-1">Total</div>
               <div className="text-2xl font-bold text-gray-900 dark:text-white">{stats.total}</div>
             </div>
             <div className="bg-blue-50 dark:bg-blue-900/10 rounded-lg p-4">
@@ -142,14 +142,14 @@ export function PurchaseOrderScreen() {
                   placeholder="Search by PO number or supplier..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
                 />
               </div>
             </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
+              className="px-4 py-2 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
             >
               <option value="all">All Status</option>
               <option value="draft">Draft</option>
@@ -170,11 +170,11 @@ export function PurchaseOrderScreen() {
           </div>
         ) : filteredPOs.length === 0 ? (
           <div className="text-center py-12">
-            <FileText className="w-16 h-16 mx-auto text-gray-400 dark:text-slate-600 mb-4" />
+            <FileText className="w-16 h-16 mx-auto text-gray-400 dark:text-zinc-600 mb-4" />
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
               {searchQuery || statusFilter !== 'all' ? 'No purchase orders found' : 'No purchase orders yet'}
             </h3>
-            <p className="text-gray-600 dark:text-slate-400 mb-4">
+            <p className="text-gray-600 dark:text-zinc-400 mb-4">
               {searchQuery || statusFilter !== 'all' ? 'Try adjusting your filters' : 'Create your first purchase order'}
             </p>
             {!searchQuery && statusFilter === 'all' && (
@@ -188,36 +188,36 @@ export function PurchaseOrderScreen() {
             )}
           </div>
         ) : (
-          <div className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 overflow-hidden">
+          <div className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 overflow-hidden">
             <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-slate-900/50 border-b border-gray-200 dark:border-slate-700">
+              <thead className="bg-gray-50 dark:bg-zinc-900/50 border-b border-gray-200 dark:border-zinc-700">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     PO Number
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Supplier
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Status
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Order Date
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Expected Delivery
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Total
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
+              <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
                 {filteredPOs.map((po) => (
-                  <tr key={po.id} className="hover:bg-gray-50 dark:hover:bg-slate-900/50">
+                  <tr key={po.id} className="hover:bg-gray-50 dark:hover:bg-zinc-900/50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="font-medium text-gray-900 dark:text-white">{po.po_number}</div>
                     </td>
@@ -225,10 +225,10 @@ export function PurchaseOrderScreen() {
                       <div className="text-sm text-gray-900 dark:text-white">{getSupplierName(po.supplier_id)}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">{getStatusBadge(po.status)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-slate-400">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-zinc-400">
                       {new Date(po.order_date).toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-slate-400">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-zinc-400">
                       {po.expected_delivery_date ? new Date(po.expected_delivery_date).toLocaleDateString() : 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -240,10 +240,10 @@ export function PurchaseOrderScreen() {
                       <div className="flex items-center justify-end space-x-2">
                         <button
                           onClick={() => setSelectedPO(po)}
-                          className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                          className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                           title="View Details"
                         >
-                          <Eye className="w-4 h-4 text-gray-600 dark:text-slate-400" />
+                          <Eye className="w-4 h-4 text-gray-600 dark:text-zinc-400" />
                         </button>
                         {(po.status === 'confirmed' || po.status === 'sent') && (
                           <button
@@ -330,15 +330,15 @@ function ViewPurchaseOrderModal({ purchaseOrder, supplierName, onClose }: ViewPu
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
         {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+        <div className="sticky top-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
                 {purchaseOrder.po_number}
               </h2>
-              <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">{supplierName}</p>
+              <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">{supplierName}</p>
             </div>
             <button
               onClick={onClose}
@@ -354,19 +354,19 @@ function ViewPurchaseOrderModal({ purchaseOrder, supplierName, onClose }: ViewPu
           {/* Info Grid */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-sm text-gray-600 dark:text-slate-400">Status</div>
+              <div className="text-sm text-gray-600 dark:text-zinc-400">Status</div>
               <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white capitalize">
                 {purchaseOrder.status}
               </div>
             </div>
             <div>
-              <div className="text-sm text-gray-600 dark:text-slate-400">Order Date</div>
+              <div className="text-sm text-gray-600 dark:text-zinc-400">Order Date</div>
               <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
                 {new Date(purchaseOrder.order_date).toLocaleDateString()}
               </div>
             </div>
             <div>
-              <div className="text-sm text-gray-600 dark:text-slate-400">Expected Delivery</div>
+              <div className="text-sm text-gray-600 dark:text-zinc-400">Expected Delivery</div>
               <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
                 {purchaseOrder.expected_delivery_date
                   ? new Date(purchaseOrder.expected_delivery_date).toLocaleDateString()
@@ -375,7 +375,7 @@ function ViewPurchaseOrderModal({ purchaseOrder, supplierName, onClose }: ViewPu
             </div>
             {purchaseOrder.actual_delivery_date && (
               <div>
-                <div className="text-sm text-gray-600 dark:text-slate-400">Actual Delivery</div>
+                <div className="text-sm text-gray-600 dark:text-zinc-400">Actual Delivery</div>
                 <div className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
                   {new Date(purchaseOrder.actual_delivery_date).toLocaleDateString()}
                 </div>
@@ -386,28 +386,28 @@ function ViewPurchaseOrderModal({ purchaseOrder, supplierName, onClose }: ViewPu
           {/* Items Table */}
           <div>
             <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Order Items</h3>
-            <div className="border border-gray-200 dark:border-slate-700 rounded-lg overflow-hidden">
+            <div className="border border-gray-200 dark:border-zinc-700 rounded-lg overflow-hidden">
               <table className="w-full">
-                <thead className="bg-gray-50 dark:bg-slate-900/50">
+                <thead className="bg-gray-50 dark:bg-zinc-900/50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-slate-400">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-zinc-400">
                       Product
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                       Ordered
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                       Received
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                       Unit Cost
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                       Total
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
+                <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
@@ -441,24 +441,24 @@ function ViewPurchaseOrderModal({ purchaseOrder, supplierName, onClose }: ViewPu
           </div>
 
           {/* Totals */}
-          <div className="border-t border-gray-200 dark:border-slate-700 pt-4 space-y-2">
+          <div className="border-t border-gray-200 dark:border-zinc-700 pt-4 space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-gray-600 dark:text-slate-400">Subtotal</span>
+              <span className="text-gray-600 dark:text-zinc-400">Subtotal</span>
               <span className="text-gray-900 dark:text-white">{purchaseOrder.subtotal.toFixed(2)} BGN</span>
             </div>
             {purchaseOrder.tax > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-slate-400">Tax</span>
+                <span className="text-gray-600 dark:text-zinc-400">Tax</span>
                 <span className="text-gray-900 dark:text-white">{purchaseOrder.tax.toFixed(2)} BGN</span>
               </div>
             )}
             {purchaseOrder.shipping > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-slate-400">Shipping</span>
+                <span className="text-gray-600 dark:text-zinc-400">Shipping</span>
                 <span className="text-gray-900 dark:text-white">{purchaseOrder.shipping.toFixed(2)} BGN</span>
               </div>
             )}
-            <div className="flex justify-between text-base font-semibold pt-2 border-t border-gray-200 dark:border-slate-700">
+            <div className="flex justify-between text-base font-semibold pt-2 border-t border-gray-200 dark:border-zinc-700">
               <span className="text-gray-900 dark:text-white">Total</span>
               <span className="text-gray-900 dark:text-white">{purchaseOrder.total.toFixed(2)} BGN</span>
             </div>
@@ -467,7 +467,7 @@ function ViewPurchaseOrderModal({ purchaseOrder, supplierName, onClose }: ViewPu
           {purchaseOrder.notes && (
             <div>
               <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-2">Notes</h3>
-              <p className="text-sm text-gray-600 dark:text-slate-400">{purchaseOrder.notes}</p>
+              <p className="text-sm text-gray-600 dark:text-zinc-400">{purchaseOrder.notes}</p>
             </div>
           )}
         </div>

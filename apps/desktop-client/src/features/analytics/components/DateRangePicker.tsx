@@ -60,7 +60,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChang
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
+        className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg hover:bg-gray-50 dark:hover:bg-zinc-700 transition-colors"
       >
         <Calendar size={18} className="text-gray-600 dark:text-gray-400" />
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -77,7 +77,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChang
           />
 
           {/* Dropdown */}
-          <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg shadow-xl z-50 p-2">
+          <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-xl z-50 p-2">
             <div className="space-y-1">
               {presets.map((preset) => (
                 <button

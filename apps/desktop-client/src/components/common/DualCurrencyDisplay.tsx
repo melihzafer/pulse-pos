@@ -75,7 +75,7 @@ export const DualCurrencyDisplay: React.FC<DualCurrencyDisplayProps> = ({
           {mainCurrencyFormatted}
         </span>
         {showSecondary && (
-          <span className={clsx(secondarySizeClasses[secondarySize], 'font-mono text-gray-500 dark:text-slate-400')}>
+          <span className={clsx(secondarySizeClasses[secondarySize], 'font-mono text-gray-500 dark:text-zinc-400')}>
             {secondaryCurrencyFormatted}
           </span>
         )}
@@ -96,7 +96,7 @@ export const DualCurrencyDisplay: React.FC<DualCurrencyDisplayProps> = ({
         </span>
         {showSecondary && (
           <div className="flex items-center gap-2 mt-1 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-full">
-            <span className={clsx(secondarySizeClasses[secondarySize], 'font-semibold text-gray-600 dark:text-slate-300 font-mono')}>
+            <span className={clsx(secondarySizeClasses[secondarySize], 'font-semibold text-gray-600 dark:text-zinc-300 font-mono')}>
               {secondaryCurrencyFormatted}
             </span>
             {showRate && (
@@ -122,7 +122,7 @@ export const DualCurrencyDisplay: React.FC<DualCurrencyDisplayProps> = ({
           {mainCurrencyFormatted}
         </span>
         {showSecondary && (
-          <span className={clsx(secondarySizeClasses[secondarySize], 'font-mono text-gray-500 dark:text-slate-400')}>
+          <span className={clsx(secondarySizeClasses[secondarySize], 'font-mono text-gray-500 dark:text-zinc-400')}>
             {secondaryCurrencyFormatted}
           </span>
         )}
@@ -137,7 +137,7 @@ export const DualCurrencyDisplay: React.FC<DualCurrencyDisplayProps> = ({
         {mainCurrencyFormatted}
       </span>
       {showSecondary && (
-        <span className={clsx(secondarySizeClasses[secondarySize], 'font-mono text-gray-500 dark:text-slate-400')}>
+        <span className={clsx(secondarySizeClasses[secondarySize], 'font-mono text-gray-500 dark:text-zinc-400')}>
           {secondaryCurrencyFormatted}
         </span>
       )}

@@ -255,7 +255,7 @@ export const LabelPrintingScreen: React.FC = () => {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+      <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-gradient-to-br from-cyan-500 to-teal-600 rounded-xl shadow-lg shadow-cyan-500/20">
@@ -263,7 +263,7 @@ export const LabelPrintingScreen: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">Label Printing</h1>
-              <p className="text-sm text-gray-600 dark:text-slate-400">
+              <p className="text-sm text-gray-600 dark:text-zinc-400">
                 Print barcode labels and price tags
               </p>
             </div>
@@ -275,7 +275,7 @@ export const LabelPrintingScreen: React.FC = () => {
               className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
                 showSettings 
                   ? 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400'
-                  : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400'
+                  : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400'
               }`}
             >
               <Settings className="w-4 h-4" />
@@ -302,7 +302,7 @@ export const LabelPrintingScreen: React.FC = () => {
         {/* Main Content */}
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Search & Controls */}
-          <div className="flex-shrink-0 p-4 bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700">
+          <div className="flex-shrink-0 p-4 bg-gray-50 dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-700">
             <div className="flex items-center gap-4">
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -311,34 +311,34 @@ export const LabelPrintingScreen: React.FC = () => {
                   placeholder="Search products by name, SKU, or barcode..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl text-gray-900 dark:text-white placeholder-gray-500"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded-xl text-gray-900 dark:text-white placeholder-gray-500"
                 />
               </div>
               
               <div className="flex items-center gap-2">
                 <button
                   onClick={selectAll}
-                  className="px-3 py-2 text-sm text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                  className="px-3 py-2 text-sm text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
                 >
                   Select All
                 </button>
                 <button
                   onClick={clearSelection}
-                  className="px-3 py-2 text-sm text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                  className="px-3 py-2 text-sm text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
                 >
                   Clear
                 </button>
-                <div className="h-6 w-px bg-gray-200 dark:bg-slate-700" />
-                <div className="flex items-center bg-gray-100 dark:bg-slate-800 rounded-lg p-1">
+                <div className="h-6 w-px bg-gray-200 dark:bg-zinc-700" />
+                <div className="flex items-center bg-gray-100 dark:bg-zinc-800 rounded-lg p-1">
                   <button
                     onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-white dark:bg-slate-700 shadow' : ''}`}
+                    className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-white dark:bg-zinc-700 shadow' : ''}`}
                   >
                     <Grid className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => setViewMode('list')}
-                    className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-white dark:bg-slate-700 shadow' : ''}`}
+                    className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-white dark:bg-zinc-700 shadow' : ''}`}
                   >
                     <List className="w-4 h-4" />
                   </button>
@@ -378,7 +378,7 @@ export const LabelPrintingScreen: React.FC = () => {
             )}
             
             {filteredProducts.length === 0 && (
-              <div className="text-center py-12 text-gray-400 dark:text-slate-500">
+              <div className="text-center py-12 text-gray-400 dark:text-zinc-500">
                 <Package className="w-16 h-16 mx-auto mb-4 opacity-20" />
                 <p>No products found</p>
               </div>
@@ -388,13 +388,13 @@ export const LabelPrintingScreen: React.FC = () => {
 
         {/* Settings Panel */}
         {showSettings && (
-          <div className="w-80 bg-white dark:bg-slate-800 border-l border-gray-200 dark:border-slate-700 p-6 overflow-y-auto">
+          <div className="w-80 bg-white dark:bg-zinc-800 border-l border-gray-200 dark:border-zinc-700 p-6 overflow-y-auto">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Label Settings</h3>
             
             <div className="space-y-6">
               {/* Preset Sizes */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Label Size
                 </label>
                 <div className="space-y-2">
@@ -405,7 +405,7 @@ export const LabelPrintingScreen: React.FC = () => {
                       className={`w-full px-3 py-2 text-left text-sm rounded-lg transition-colors ${
                         settings.width === preset.width && settings.height === preset.height
                           ? 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400'
-                          : 'bg-gray-50 dark:bg-slate-700 text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-600'
+                          : 'bg-gray-50 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-600'
                       }`}
                     >
                       {preset.name}
@@ -416,30 +416,30 @@ export const LabelPrintingScreen: React.FC = () => {
 
               {/* Custom Size */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Custom Size
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-gray-500 dark:text-slate-400 mb-1">Width (mm)</label>
+                    <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Width (mm)</label>
                     <input
                       type="number"
                       value={settings.width}
                       onChange={(e) => saveSettings({ ...settings, width: parseInt(e.target.value) || 50 })}
                       min={20}
                       max={100}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+                      className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-gray-500 dark:text-slate-400 mb-1">Height (mm)</label>
+                    <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Height (mm)</label>
                     <input
                       type="number"
                       value={settings.height}
                       onChange={(e) => saveSettings({ ...settings, height: parseInt(e.target.value) || 25 })}
                       min={15}
                       max={80}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+                      className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
                     />
                   </div>
                 </div>
@@ -447,7 +447,7 @@ export const LabelPrintingScreen: React.FC = () => {
 
               {/* Show Options */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Display Options
                 </label>
                 <div className="space-y-2">
@@ -464,7 +464,7 @@ export const LabelPrintingScreen: React.FC = () => {
                         onChange={(e) => saveSettings({ ...settings, [option.key]: e.target.checked })}
                         className="w-4 h-4 text-cyan-600 rounded border-gray-300 focus:ring-cyan-500"
                       />
-                      <span className="text-sm text-gray-700 dark:text-slate-300">{option.label}</span>
+                      <span className="text-sm text-gray-700 dark:text-zinc-300">{option.label}</span>
                     </label>
                   ))}
                 </div>
@@ -472,13 +472,13 @@ export const LabelPrintingScreen: React.FC = () => {
 
               {/* Font Size */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Font Size
                 </label>
                 <select
                   value={settings.fontSize}
                   onChange={(e) => saveSettings({ ...settings, fontSize: e.target.value as LabelSettings['fontSize'] })}
-                  className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
                 >
                   <option value="small">Small</option>
                   <option value="medium">Medium</option>
@@ -488,7 +488,7 @@ export const LabelPrintingScreen: React.FC = () => {
 
               {/* Default Copies */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Default Copies
                 </label>
                 <input
@@ -497,16 +497,16 @@ export const LabelPrintingScreen: React.FC = () => {
                   onChange={(e) => saveSettings({ ...settings, copies: Math.max(1, parseInt(e.target.value) || 1) })}
                   min={1}
                   max={100}
-                  className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
                 />
               </div>
 
               {/* Preview */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Label Preview
                 </label>
-                <div className="border border-gray-200 dark:border-slate-700 rounded-lg p-4 bg-white flex justify-center">
+                <div className="border border-gray-200 dark:border-zinc-700 rounded-lg p-4 bg-white flex justify-center">
                   <div 
                     style={{
                       width: `${settings.width * 2}px`,
@@ -549,10 +549,10 @@ const ProductCard: React.FC<{
 }> = ({ product, selected, quantity, onToggle, onQuantityChange }) => {
   return (
     <div
-      className={`relative bg-white dark:bg-slate-800 rounded-xl border-2 p-4 cursor-pointer transition-all ${
+      className={`relative bg-white dark:bg-zinc-800 rounded-xl border-2 p-4 cursor-pointer transition-all ${
         selected
           ? 'border-cyan-500 shadow-lg shadow-cyan-500/10'
-          : 'border-gray-200 dark:border-slate-700 hover:border-cyan-300 dark:hover:border-cyan-700'
+          : 'border-gray-200 dark:border-zinc-700 hover:border-cyan-300 dark:hover:border-cyan-700'
       }`}
       onClick={onToggle}
     >
@@ -563,7 +563,7 @@ const ProductCard: React.FC<{
       )}
       
       <div className="text-center mb-3">
-        <Package className="w-10 h-10 mx-auto text-gray-300 dark:text-slate-600" />
+        <Package className="w-10 h-10 mx-auto text-gray-300 dark:text-zinc-600" />
       </div>
       
       <h3 className="font-medium text-gray-900 dark:text-white text-sm truncate mb-1">
@@ -571,7 +571,7 @@ const ProductCard: React.FC<{
       </h3>
       
       <div className="flex items-center justify-between text-sm">
-        <span className="text-gray-500 dark:text-slate-400">
+        <span className="text-gray-500 dark:text-zinc-400">
           {product.sku || product.barcode || '-'}
         </span>
         <span className="font-bold text-cyan-600 dark:text-cyan-400">
@@ -581,19 +581,19 @@ const ProductCard: React.FC<{
       
       {selected && (
         <div 
-          className="flex items-center justify-center gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-slate-700"
+          className="flex items-center justify-center gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             onClick={() => onQuantityChange(-1)}
-            className="p-1 bg-gray-100 dark:bg-slate-700 rounded hover:bg-gray-200 dark:hover:bg-slate-600"
+            className="p-1 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
           >
             <Minus className="w-4 h-4" />
           </button>
           <span className="w-8 text-center font-medium">{quantity}</span>
           <button
             onClick={() => onQuantityChange(1)}
-            className="p-1 bg-gray-100 dark:bg-slate-700 rounded hover:bg-gray-200 dark:hover:bg-slate-600"
+            className="p-1 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -613,24 +613,24 @@ const ProductRow: React.FC<{
 }> = ({ product, selected, quantity, onToggle, onQuantityChange }) => {
   return (
     <div
-      className={`flex items-center gap-4 p-4 bg-white dark:bg-slate-800 rounded-xl border-2 cursor-pointer transition-all ${
+      className={`flex items-center gap-4 p-4 bg-white dark:bg-zinc-800 rounded-xl border-2 cursor-pointer transition-all ${
         selected
           ? 'border-cyan-500'
-          : 'border-gray-200 dark:border-slate-700 hover:border-cyan-300 dark:hover:border-cyan-700'
+          : 'border-gray-200 dark:border-zinc-700 hover:border-cyan-300 dark:hover:border-cyan-700'
       }`}
       onClick={onToggle}
     >
       <div className={`w-6 h-6 rounded border-2 flex items-center justify-center ${
-        selected ? 'bg-cyan-500 border-cyan-500' : 'border-gray-300 dark:border-slate-600'
+        selected ? 'bg-cyan-500 border-cyan-500' : 'border-gray-300 dark:border-zinc-600'
       }`}>
         {selected && <Check className="w-4 h-4 text-white" />}
       </div>
       
-      <Package className="w-8 h-8 text-gray-300 dark:text-slate-600" />
+      <Package className="w-8 h-8 text-gray-300 dark:text-zinc-600" />
       
       <div className="flex-1">
         <h3 className="font-medium text-gray-900 dark:text-white">{product.name}</h3>
-        <div className="text-sm text-gray-500 dark:text-slate-400">
+        <div className="text-sm text-gray-500 dark:text-zinc-400">
           {product.sku && `SKU: ${product.sku}`}
           {product.sku && product.barcode && ' • '}
           {product.barcode && `Barcode: ${product.barcode}`}
@@ -648,14 +648,14 @@ const ProductRow: React.FC<{
         >
           <button
             onClick={() => onQuantityChange(-1)}
-            className="p-1.5 bg-gray-100 dark:bg-slate-700 rounded hover:bg-gray-200 dark:hover:bg-slate-600"
+            className="p-1.5 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
           >
             <Minus className="w-4 h-4" />
           </button>
           <span className="w-10 text-center font-medium">{quantity}</span>
           <button
             onClick={() => onQuantityChange(1)}
-            className="p-1.5 bg-gray-100 dark:bg-slate-700 rounded hover:bg-gray-200 dark:hover:bg-slate-600"
+            className="p-1.5 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
           >
             <Plus className="w-4 h-4" />
           </button>

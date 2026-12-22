@@ -82,17 +82,17 @@ export const CashierPerformance: React.FC<CashierPerformanceProps> = ({ dateRang
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded w-1/3" />
-          <div className="h-64 bg-gray-200 dark:bg-slate-700 rounded" />
+          <div className="h-8 bg-gray-200 dark:bg-zinc-700 rounded w-1/3" />
+          <div className="h-64 bg-gray-200 dark:bg-zinc-700 rounded" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+    <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
       {/* Header */}
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
@@ -115,7 +115,7 @@ export const CashierPerformance: React.FC<CashierPerformanceProps> = ({ dateRang
           {data.map((cashier, index) => (
             <div
               key={cashier.userId}
-              className="p-4 bg-gradient-to-r from-gray-50 to-white dark:from-slate-700 dark:to-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg hover:shadow-md transition-shadow"
+              className="p-4 bg-gradient-to-r from-gray-50 to-white dark:from-zinc-700 dark:to-zinc-800 border border-gray-200 dark:border-zinc-600 rounded-lg hover:shadow-md transition-shadow"
             >
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-3">
@@ -128,7 +128,7 @@ export const CashierPerformance: React.FC<CashierPerformanceProps> = ({ dateRang
                         ? 'bg-gradient-to-br from-gray-300 to-gray-500 text-white'
                         : index === 2
                         ? 'bg-gradient-to-br from-orange-400 to-orange-600 text-white'
-                        : 'bg-gray-200 dark:bg-slate-600 text-gray-700 dark:text-gray-300'
+                        : 'bg-gray-200 dark:bg-zinc-600 text-gray-700 dark:text-gray-300'
                     }`}
                   >
                     #{index + 1}
@@ -156,7 +156,7 @@ export const CashierPerformance: React.FC<CashierPerformanceProps> = ({ dateRang
 
               {/* Metrics Grid */}
               <div className="grid grid-cols-3 gap-4">
-                <div className="text-center p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-100 dark:border-slate-700">
+                <div className="text-center p-3 bg-white dark:bg-zinc-900 rounded-lg border border-gray-100 dark:border-zinc-700">
                   <ShoppingCart size={16} className="mx-auto text-blue-600 mb-1" />
                   <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">{t('analytics.cashierPerformance.transactions')}</p>
                   <p className="text-lg font-bold text-gray-900 dark:text-white">
@@ -164,7 +164,7 @@ export const CashierPerformance: React.FC<CashierPerformanceProps> = ({ dateRang
                   </p>
                 </div>
 
-                <div className="text-center p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-100 dark:border-slate-700">
+                <div className="text-center p-3 bg-white dark:bg-zinc-900 rounded-lg border border-gray-100 dark:border-zinc-700">
                   <DollarSign size={16} className="mx-auto text-green-600 mb-1" />
                   <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">{t('analytics.cashierPerformance.avgTransaction')}</p>
                   <p className="text-lg font-bold text-gray-900 dark:text-white">
@@ -172,7 +172,7 @@ export const CashierPerformance: React.FC<CashierPerformanceProps> = ({ dateRang
                   </p>
                 </div>
 
-                <div className="text-center p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-100 dark:border-slate-700">
+                <div className="text-center p-3 bg-white dark:bg-zinc-900 rounded-lg border border-gray-100 dark:border-zinc-700">
                   <TrendingUp size={16} className="mx-auto text-purple-600 mb-1" />
                   <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">{t('analytics.cashierPerformance.itemsPerSale')}</p>
                   <p className="text-lg font-bold text-gray-900 dark:text-white">

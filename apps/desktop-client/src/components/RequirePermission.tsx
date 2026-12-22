@@ -62,7 +62,7 @@ export const RequirePermission: React.FC<RequirePermissionProps> = ({
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
           Access Denied
         </h3>
-        <p className="text-gray-600 dark:text-slate-400 text-sm max-w-xs">
+        <p className="text-gray-600 dark:text-zinc-400 text-sm max-w-xs">
           You don't have permission to access this feature. Contact your administrator for access.
         </p>
       </div>

@@ -77,7 +77,7 @@ export const SalesHeatmap: React.FC<SalesHeatmapProps> = ({ dateRange }) => {
   }, [loadData]);
 
   const getColorIntensity = (sales: number): string => {
-    if (sales === 0) return 'bg-gray-100 dark:bg-slate-700';
+    if (sales === 0) return 'bg-gray-100 dark:bg-zinc-700';
     const intensity = Math.min(sales / maxSales, 1);
     
     if (intensity < 0.2) return 'bg-blue-100 dark:bg-blue-900/30';
@@ -89,17 +89,17 @@ export const SalesHeatmap: React.FC<SalesHeatmapProps> = ({ dateRange }) => {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded w-1/3" />
-          <div className="h-64 bg-gray-200 dark:bg-slate-700 rounded" />
+          <div className="h-8 bg-gray-200 dark:bg-zinc-700 rounded w-1/3" />
+          <div className="h-64 bg-gray-200 dark:bg-zinc-700 rounded" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+    <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
       {/* Header */}
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
@@ -153,10 +153,10 @@ export const SalesHeatmap: React.FC<SalesHeatmapProps> = ({ dateRange }) => {
           ))}
 
           {/* Legend */}
-          <div className="flex items-center gap-4 mt-6 pt-4 border-t border-gray-200 dark:border-slate-700">
+          <div className="flex items-center gap-4 mt-6 pt-4 border-t border-gray-200 dark:border-zinc-700">
             <span className="text-xs text-gray-600 dark:text-gray-400">{t('analytics.salesHeatmap.less')}</span>
             <div className="flex gap-1">
-              <div className="w-6 h-6 rounded-sm bg-gray-100 dark:bg-slate-700" />
+              <div className="w-6 h-6 rounded-sm bg-gray-100 dark:bg-zinc-700" />
               <div className="w-6 h-6 rounded-sm bg-blue-100 dark:bg-blue-900/30" />
               <div className="w-6 h-6 rounded-sm bg-blue-200 dark:bg-blue-800/50" />
               <div className="w-6 h-6 rounded-sm bg-blue-400 dark:bg-blue-700" />

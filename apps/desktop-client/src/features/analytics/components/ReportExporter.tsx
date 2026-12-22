@@ -173,11 +173,11 @@ export const ReportExporter: React.FC<ReportExporterProps> = ({ dateRange }) => 
           />
 
           {/* Dropdown */}
-          <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg shadow-xl z-50 p-2">
+          <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-xl z-50 p-2">
             <button
               onClick={exportToPDF}
               disabled={exporting}
-              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-md transition-colors disabled:opacity-50"
+              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-700 rounded-md transition-colors disabled:opacity-50"
             >
               <FileText size={18} className="text-red-600" />
               <div className="text-left">
@@ -189,7 +189,7 @@ export const ReportExporter: React.FC<ReportExporterProps> = ({ dateRange }) => 
             <button
               onClick={exportToExcel}
               disabled={exporting}
-              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-md transition-colors disabled:opacity-50"
+              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-700 rounded-md transition-colors disabled:opacity-50"
             >
               <FileSpreadsheet size={18} className="text-green-600" />
               <div className="text-left">

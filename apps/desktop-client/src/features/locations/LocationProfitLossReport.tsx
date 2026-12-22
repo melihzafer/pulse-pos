@@ -154,8 +154,8 @@ export const LocationProfitLossReport: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="bg-white dark:bg-slate-800 p-1 rounded-lg border border-gray-200 dark:border-slate-700 flex items-center shadow-sm">
-            <div className="flex items-center px-3 border-r border-gray-200 dark:border-slate-700">
+          <div className="bg-white dark:bg-zinc-800 p-1 rounded-lg border border-gray-200 dark:border-zinc-700 flex items-center shadow-sm">
+            <div className="flex items-center px-3 border-r border-gray-200 dark:border-zinc-700">
               <Calendar className="w-4 h-4 text-gray-400 mr-2" />
               <span className="text-sm text-gray-500 dark:text-gray-400 font-medium">Period</span>
             </div>
@@ -186,38 +186,38 @@ export const LocationProfitLossReport: React.FC = () => {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700">
           <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('common.totalRevenue', 'Total Revenue')}</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white">
             {formatMoney(totalRevenue)}
           </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700">
           <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('common.totalCOGS', 'Total COGS')}</p>
           <p className="text-2xl font-bold text-gray-900 dark:text-white">
             {formatMoney(totalCOGS)}
           </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700">
           <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('common.grossProfit', 'Gross Profit')}</p>
           <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {formatMoney(totalGrossProfit)}
           </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700">
           <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('common.grossMargin', 'Gross Margin')}</p>
           <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{totalGrossMargin.toFixed(2)}%</p>
         </div>
       </div>
 
       {/* P&L Table */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-            <thead className="bg-gray-50 dark:bg-slate-700/50">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-zinc-700">
+            <thead className="bg-gray-50 dark:bg-zinc-700/50">
               <tr>
                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   {t('locations.location', 'Location')}
@@ -242,9 +242,9 @@ export const LocationProfitLossReport: React.FC = () => {
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
+            <tbody className="bg-white dark:bg-zinc-800 divide-y divide-gray-200 dark:divide-zinc-700">
               {plData.map((pl) => (
-                <tr key={pl.location.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
+                <tr key={pl.location.id} className="hover:bg-gray-50 dark:hover:bg-zinc-700/50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="font-medium text-gray-900 dark:text-white">{pl.location.name}</div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">{pl.location.address}</div>
@@ -271,7 +271,7 @@ export const LocationProfitLossReport: React.FC = () => {
                   </td>
                 </tr>
               ))}
-              <tr className="bg-gray-50 dark:bg-slate-700/50 font-bold">
+              <tr className="bg-gray-50 dark:bg-zinc-700/50 font-bold">
                 <td className="px-6 py-4 whitespace-nowrap text-gray-900 dark:text-white">{t('common.total', 'Total')}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 dark:text-white">
                   {totalRevenue.toFixed(2)}
@@ -299,14 +299,14 @@ export const LocationProfitLossReport: React.FC = () => {
 
       {/* Performance Insights */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-6">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 p-6">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{t('locations.topPerformers', 'Top Performers (Revenue)')}</h3>
           <div className="space-y-4">
             {[...plData]
               .sort((a, b) => b.revenue - a.revenue)
               .slice(0, 3)
               .map((pl, index) => (
-                <div key={pl.location.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-slate-700/30 rounded-xl">
+                <div key={pl.location.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-700/30 rounded-xl">
                   <div className="flex items-center gap-3">
                     <div
                       className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm ${
@@ -329,14 +329,14 @@ export const LocationProfitLossReport: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 p-6">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 p-6">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{t('locations.highestMargins', 'Highest Margins')}</h3>
           <div className="space-y-4">
             {[...plData]
               .sort((a, b) => b.grossMargin - a.grossMargin)
               .slice(0, 3)
               .map((pl, index) => (
-                <div key={pl.location.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-slate-700/30 rounded-xl">
+                <div key={pl.location.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-700/30 rounded-xl">
                   <div className="flex items-center gap-3">
                     <div
                       className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm ${

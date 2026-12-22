@@ -120,7 +120,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-amber-500 to-orange-500 p-4">
           <div className="flex items-center justify-between">
@@ -159,13 +159,13 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
         {showHistory ? (
           /* Adjustment History View */
           <div className="p-6 max-h-[60vh] overflow-auto scrollbar-thin">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4 flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-4 flex items-center gap-2">
               <FileText size={16} />
               Recent Adjustments (Last 30 Days)
             </h3>
             
             {adjustmentHistory.length === 0 ? (
-              <div className="text-center py-8 text-gray-500 dark:text-slate-400">
+              <div className="text-center py-8 text-gray-500 dark:text-zinc-400">
                 No stock adjustments recorded for this product
               </div>
             ) : (
@@ -201,13 +201,13 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                               </span>
                             </div>
                             {movement.adjustment_notes && (
-                              <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+                              <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
                                 "{movement.adjustment_notes}"
                               </p>
                             )}
                           </div>
                         </div>
-                        <div className="text-right text-sm text-gray-500 dark:text-slate-400">
+                        <div className="text-right text-sm text-gray-500 dark:text-zinc-400">
                           {movement.created_at && format(new Date(movement.created_at), 'MMM d, yyyy')}
                           <br />
                           {movement.created_at && format(new Date(movement.created_at), 'HH:mm')}
@@ -223,14 +223,14 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
           /* Adjustment Form */
           <div className="p-6 space-y-6">
             {/* Current Stock Display */}
-            <div className="flex items-center justify-center gap-8 py-4 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
+            <div className="flex items-center justify-center gap-8 py-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl">
               <div className="text-center">
-                <p className="text-xs text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1">Current Stock</p>
+                <p className="text-xs text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Current Stock</p>
                 <p className="text-3xl font-bold text-gray-900 dark:text-white font-mono">{currentStock}</p>
               </div>
               <div className="text-2xl text-gray-400">→</div>
               <div className="text-center">
-                <p className="text-xs text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1">After Adjustment</p>
+                <p className="text-xs text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">After Adjustment</p>
                 <p className={clsx(
                   'text-3xl font-bold font-mono',
                   projectedStock < 0 ? 'text-red-500' :
@@ -250,7 +250,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                   'flex-1 py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2',
                   adjustmentType === 'remove'
                     ? 'bg-red-600 text-white shadow-lg shadow-red-500/30'
-                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700'
+                    : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700'
                 )}
               >
                 <Minus size={20} />
@@ -263,7 +263,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                   'flex-1 py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2',
                   adjustmentType === 'add'
                     ? 'bg-green-600 text-white shadow-lg shadow-green-500/30'
-                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700'
+                    : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700'
                 )}
               >
                 <Plus size={20} />
@@ -273,14 +273,14 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
 
             {/* Quantity Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                 Quantity
               </label>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 flex items-center justify-center text-gray-600 dark:text-slate-300 font-bold text-xl transition-colors"
+                  className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 flex items-center justify-center text-gray-600 dark:text-zinc-300 font-bold text-xl transition-colors"
                 >
                   -
                 </button>
@@ -290,12 +290,12 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                   max={adjustmentType === 'remove' ? currentStock : 9999}
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="flex-1 text-center text-2xl font-bold font-mono py-3 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none dark:text-white"
+                  className="flex-1 text-center text-2xl font-bold font-mono py-3 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none dark:text-white"
                 />
                 <button
                   type="button"
                   onClick={() => setQuantity(quantity + 1)}
-                  className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 flex items-center justify-center text-gray-600 dark:text-slate-300 font-bold text-xl transition-colors"
+                  className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 flex items-center justify-center text-gray-600 dark:text-zinc-300 font-bold text-xl transition-colors"
                 >
                   +
                 </button>
@@ -311,7 +311,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                       'px-3 py-1 rounded-lg text-sm font-medium transition-all',
                       quantity === q
                         ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
-                        : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700'
+                        : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-200 dark:hover:bg-zinc-700'
                     )}
                   >
                     {q}
@@ -322,7 +322,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
 
             {/* Reason Selection */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                 Reason <span className="text-red-500">*</span>
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -335,11 +335,11 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                       'p-3 rounded-xl text-left transition-all border-2',
                       reason === r.value
                         ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                        : 'border-transparent bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700'
+                        : 'border-transparent bg-gray-50 dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700'
                     )}
                   >
                     <span className="text-xl block mb-1">{r.icon}</span>
-                    <span className="text-xs font-medium text-gray-700 dark:text-slate-300">{r.label}</span>
+                    <span className="text-xs font-medium text-gray-700 dark:text-zinc-300">{r.label}</span>
                   </button>
                 ))}
               </div>
@@ -347,7 +347,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
 
             {/* Notes Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                 Notes (optional)
               </label>
               <textarea
@@ -355,7 +355,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
                 placeholder="Add any additional details about this adjustment..."
-                className="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none dark:text-white resize-none"
+                className="w-full px-4 py-3 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none dark:text-white resize-none"
               />
             </div>
 
@@ -373,11 +373,11 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
 
         {/* Footer */}
         {!showHistory && (
-          <div className="p-4 border-t border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50 flex justify-end gap-3">
+          <div className="p-4 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50 flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-xl font-medium transition-colors"
+              className="px-6 py-2.5 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-xl font-medium transition-colors"
             >
               Cancel
             </button>
@@ -388,7 +388,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
               className={clsx(
                 'px-6 py-2.5 rounded-xl font-semibold transition-all flex items-center gap-2',
                 loading || quantity <= 0 || projectedStock < 0
-                  ? 'bg-gray-300 dark:bg-slate-600 text-gray-500 dark:text-slate-400 cursor-not-allowed'
+                  ? 'bg-gray-300 dark:bg-zinc-600 text-gray-500 dark:text-zinc-400 cursor-not-allowed'
                   : adjustmentType === 'remove'
                     ? 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-500/30'
                     : 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-500/30'

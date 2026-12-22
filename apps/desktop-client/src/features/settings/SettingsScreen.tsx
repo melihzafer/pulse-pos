@@ -85,11 +85,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
         
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-600 dark:text-slate-400 mb-2">{t('settings.language.select')}</label>
+            <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-2">{t('settings.language.select')}</label>
             <select
               value={settings.language}
               onChange={(e) => updateSettings({ language: e.target.value })}
-              className="w-full bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+              className="w-full bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
             >
               <option value="en">English</option>
               <option value="tr">Türkçe</option>
@@ -128,7 +128,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
           
           <button
             onClick={handleTestPrinter}
-            className="px-4 py-2 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-900 dark:text-white rounded-lg transition-colors"
+            className="px-4 py-2 bg-gray-200 dark:bg-zinc-700 hover:bg-gray-300 dark:hover:bg-zinc-600 text-gray-900 dark:text-white rounded-lg transition-colors"
           >
             {t('settings.printer.test')}
           </button>
@@ -144,33 +144,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
         
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-600 dark:text-slate-400 mb-2">{t('settings.receipt.header')}</label>
+            <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-2">{t('settings.receipt.header')}</label>
             <input
               type="text"
               value={settings.receiptHeader}
               onChange={(e) => updateSettings({ receiptHeader: e.target.value })}
-              className="w-full bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+              className="w-full bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
               placeholder="PULSE POS"
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-600 dark:text-slate-400 mb-2">{t('settings.receipt.taxRate')} (%)</label>
+            <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-2">{t('settings.receipt.taxRate')} (%)</label>
             <input
               type="number"
               value={settings.taxRate}
               onChange={(e) => updateSettings({ taxRate: parseFloat(e.target.value) })}
-              className="w-full bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+              className="w-full bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
               placeholder="20"
             />
           </div>
 
-          <div className="pt-4 border-t border-gray-200 dark:border-slate-700">
+          <div className="pt-4 border-t border-gray-200 dark:border-zinc-700">
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={settings.enableDualCurrencyDisplay}
                 onChange={(e) => updateSettings({ enableDualCurrencyDisplay: e.target.checked })}
-                className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
               />
               <div className="flex-1">
                 <div className="flex items-center gap-2">
@@ -179,7 +179,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
                     {t('settings.receipt.enableDualCurrency', 'Enable Dual Currency Display')}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                <p className="text-xs text-gray-500 dark:text-zinc-500 mt-1">
                   {t('settings.receipt.dualCurrencyHelp', 'Show totals and change in both EUR and BGN')}
                 </p>
                 <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
@@ -205,22 +205,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
         
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-600 dark:text-slate-400 mb-2">{t('settings.workspace.name')}</label>
+            <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-2">{t('settings.workspace.name')}</label>
             <input
               type="text"
               value={settings.workspaceName}
               onChange={(e) => updateSettings({ workspaceName: e.target.value })}
-              className="w-full bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+              className="w-full bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
               placeholder="My Store"
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-600 dark:text-slate-400 mb-2">{t('settings.workspace.id')}</label>
+            <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-2">{t('settings.workspace.id')}</label>
             <input
               type="text"
               value={settings.workspaceId}
               onChange={(e) => updateSettings({ workspaceId: e.target.value })}
-              className="w-full bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 font-mono text-sm"
+              className="w-full bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 font-mono text-sm"
               placeholder="uuid-here"
             />
           </div>
@@ -240,23 +240,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
               type="checkbox"
               checked={settings.autoSync}
               onChange={(e) => updateSettings({ autoSync: e.target.checked })}
-              className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+              className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
             />
             <span className="text-gray-900 dark:text-white">{t('settings.sync.enable')}</span>
           </label>
           
           {settings.autoSync && (
             <div>
-              <label className="block text-sm text-gray-600 dark:text-slate-400 mb-2">{t('settings.sync.interval')}</label>
+              <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-2">{t('settings.sync.interval')}</label>
               <input
                 type="number"
                 value={settings.syncInterval}
                 onChange={(e) => updateSettings({ syncInterval: parseInt(e.target.value) || 300 })}
-                className="w-full bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+                className="w-full bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-4 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
                 min="30"
                 max="3600"
               />
-              <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+              <p className="text-xs text-gray-500 dark:text-zinc-500 mt-1">
                 {t('settings.sync.recommended')}
               </p>
             </div>
@@ -277,7 +277,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
               type="checkbox"
               checked={settings.enableShifts}
               onChange={(e) => updateSettings({ enableShifts: e.target.checked })}
-              className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+              className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
             />
             <span className="text-gray-900 dark:text-white">{t('settings.shifts.enable')}</span>
           </label>
@@ -289,7 +289,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
                   type="checkbox"
                   checked={settings.blindClose}
                   onChange={(e) => updateSettings({ blindClose: e.target.checked })}
-                  className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                  className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
                 />
                 <span className="text-gray-900 dark:text-white">{t('settings.shifts.blindClose')}</span>
               </label>
@@ -299,7 +299,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
                   type="checkbox"
                   checked={settings.requirePayReason}
                   onChange={(e) => updateSettings({ requirePayReason: e.target.checked })}
-                  className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                  className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
                 />
                 <span className="text-gray-900 dark:text-white">{t('settings.shifts.requireReason')}</span>
               </label>
@@ -321,64 +321,64 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onThemeChange })
               type="checkbox"
               checked={settings.notifications?.soundEnabled ?? true}
               onChange={(e) => updateSettings({ notifications: { ...settings.notifications, soundEnabled: e.target.checked } })}
-              className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+              className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
             />
             <span className="text-gray-900 dark:text-white">{t('settings.notifications.sound', 'Enable Sound Effects')}</span>
           </label>
 
-          <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
+          <div className="border-t border-gray-200 dark:border-zinc-700 pt-4">
             <label className="flex items-center gap-3 cursor-pointer mb-2">
               <input
                 type="checkbox"
                 checked={settings.notifications?.lowStock ?? true}
                 onChange={(e) => updateSettings({ notifications: { ...settings.notifications, lowStock: e.target.checked } })}
-                className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
               />
               <span className="text-gray-900 dark:text-white">{t('settings.notifications.lowStock', 'Low Stock Alerts')}</span>
             </label>
             {settings.notifications?.lowStock && (
               <div className="ml-8">
-                <label className="block text-sm text-gray-600 dark:text-slate-400 mb-1">{t('settings.notifications.threshold', 'Threshold (units)')}</label>
+                <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-1">{t('settings.notifications.threshold', 'Threshold (units)')}</label>
                 <input
                   type="number"
                   value={settings.notifications?.lowStockThreshold ?? 5}
                   onChange={(e) => updateSettings({ notifications: { ...settings.notifications, lowStockThreshold: parseInt(e.target.value) || 0 } })}
-                  className="w-32 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-3 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+                  className="w-32 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-3 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
                 />
               </div>
             )}
           </div>
 
-          <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
+          <div className="border-t border-gray-200 dark:border-zinc-700 pt-4">
             <label className="flex items-center gap-3 cursor-pointer mb-2">
               <input
                 type="checkbox"
                 checked={settings.notifications?.highValueSale ?? true}
                 onChange={(e) => updateSettings({ notifications: { ...settings.notifications, highValueSale: e.target.checked } })}
-                className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
               />
               <span className="text-gray-900 dark:text-white">{t('settings.notifications.highValue', 'High Value Sale Alerts')}</span>
             </label>
             {settings.notifications?.highValueSale && (
               <div className="ml-8">
-                <label className="block text-sm text-gray-600 dark:text-slate-400 mb-1">{t('settings.notifications.amount', 'Amount (EUR)')}</label>
+                <label className="block text-sm text-gray-600 dark:text-zinc-400 mb-1">{t('settings.notifications.amount', 'Amount (EUR)')}</label>
                 <input
                   type="number"
                   value={settings.notifications?.highValueThreshold ?? 500}
                   onChange={(e) => updateSettings({ notifications: { ...settings.notifications, highValueThreshold: parseInt(e.target.value) || 0 } })}
-                  className="w-32 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg px-3 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
+                  className="w-32 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-lg px-3 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
                 />
               </div>
             )}
           </div>
 
-          <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
+          <div className="border-t border-gray-200 dark:border-zinc-700 pt-4">
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={settings.notifications?.failedSync ?? true}
                 onChange={(e) => updateSettings({ notifications: { ...settings.notifications, failedSync: e.target.checked } })}
-                className="w-5 h-5 rounded border-gray-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                className="w-5 h-5 rounded border-gray-300 dark:border-zinc-700 text-blue-600 focus:ring-blue-500"
               />
               <span className="text-gray-900 dark:text-white">{t('settings.notifications.sync', 'Failed Sync Alerts')}</span>
             </label>

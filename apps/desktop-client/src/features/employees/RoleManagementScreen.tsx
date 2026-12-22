@@ -152,9 +152,9 @@ export const RoleManagementScreen: React.FC = () => {
 
   return (
     <RequirePermission permission="admin.roles" showAccessDenied>
-      <div className="flex flex-col h-full bg-gray-50 dark:bg-slate-900">
+      <div className="flex flex-col h-full bg-gray-50 dark:bg-zinc-900">
         {/* Header */}
-        <div className="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+        <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg shadow-purple-500/20">
@@ -162,7 +162,7 @@ export const RoleManagementScreen: React.FC = () => {
               </div>
               <div>
                 <h1 className="text-xl font-bold text-gray-900 dark:text-white">Role Management</h1>
-                <p className="text-sm text-gray-600 dark:text-slate-400">
+                <p className="text-sm text-gray-600 dark:text-zinc-400">
                   Configure roles and permissions
                 </p>
               </div>
@@ -186,7 +186,7 @@ export const RoleManagementScreen: React.FC = () => {
               placeholder="Search roles..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-slate-700 border-0 rounded-xl text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-purple-500"
+              className="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border-0 rounded-xl text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-zinc-400 focus:ring-2 focus:ring-purple-500"
             />
           </div>
         </div>
@@ -215,11 +215,11 @@ export const RoleManagementScreen: React.FC = () => {
             </div>
           ) : filteredRoles.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-center">
-              <Shield className="w-16 h-16 text-gray-300 dark:text-slate-600 mb-4" />
+              <Shield className="w-16 h-16 text-gray-300 dark:text-zinc-600 mb-4" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                 {searchTerm ? 'No roles found' : 'No roles yet'}
               </h3>
-              <p className="text-gray-600 dark:text-slate-400 mb-4">
+              <p className="text-gray-600 dark:text-zinc-400 mb-4">
                 {searchTerm ? 'Try adjusting your search term' : 'Create roles to assign permissions to users'}
               </p>
               {!searchTerm && canEdit && (
@@ -290,7 +290,7 @@ const RoleCard: React.FC<RoleCardProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+    <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
       <div className="p-4">
         <div className="flex items-center gap-4">
           {/* Icon */}
@@ -304,10 +304,10 @@ const RoleCard: React.FC<RoleCardProps> = ({
               {role.name}
             </h3>
             {role.description && (
-              <p className="text-sm text-gray-600 dark:text-slate-400 truncate">{role.description}</p>
+              <p className="text-sm text-gray-600 dark:text-zinc-400 truncate">{role.description}</p>
             )}
             <div className="flex items-center gap-3 mt-1.5">
-              <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-slate-500">
+              <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-zinc-500">
                 <Users className="w-3.5 h-3.5" />
                 {role.permissions.length} permissions
               </span>
@@ -346,9 +346,9 @@ const RoleCard: React.FC<RoleCardProps> = ({
 
       {/* Expanded Permissions */}
       {expanded && (
-        <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-slate-700/50">
+        <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-zinc-700/50">
           {role.permissions.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-slate-500 italic">No permissions assigned</p>
+            <p className="text-sm text-gray-500 dark:text-zinc-500 italic">No permissions assigned</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {role.permissions.map(permId => (
@@ -434,13 +434,13 @@ const RoleModal: React.FC<RoleModalProps> = ({ mode, role, permissionsByCategory
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">{title}</h2>
           <button
             onClick={onClose}
-            className="p-2 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -452,14 +452,14 @@ const RoleModal: React.FC<RoleModalProps> = ({ mode, role, permissionsByCategory
             {/* Basic Info */}
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   Role Name *
                 </label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                  className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border ${
+                  className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border ${
                     errors.name ? 'border-red-500' : 'border-transparent'
                   } rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500`}
                   placeholder="e.g., Store Manager"
@@ -470,14 +470,14 @@ const RoleModal: React.FC<RoleModalProps> = ({ mode, role, permissionsByCategory
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   Description
                 </label>
                 <input
                   type="text"
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border-transparent rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500"
+                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border-transparent rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500"
                   placeholder="Brief description of this role"
                 />
               </div>
@@ -495,7 +495,7 @@ const RoleModal: React.FC<RoleModalProps> = ({ mode, role, permissionsByCategory
                   const someSelected = perms.some(p => formData.permissions.includes(p.id));
 
                   return (
-                    <div key={category} className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
+                    <div key={category} className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4">
                       {/* Category Header */}
                       <button
                         type="button"
@@ -507,14 +507,14 @@ const RoleModal: React.FC<RoleModalProps> = ({ mode, role, permissionsByCategory
                             ? 'bg-purple-500 border-purple-500'
                             : someSelected
                             ? 'bg-purple-200 border-purple-500'
-                            : 'border-gray-300 dark:border-slate-500'
+                            : 'border-gray-300 dark:border-zinc-500'
                         }`}>
                           {(allSelected || someSelected) && (
                             <Check className="w-3.5 h-3.5 text-white" />
                           )}
                         </div>
                         <span className="font-medium text-gray-900 dark:text-white">{category}</span>
-                        <span className="text-xs text-gray-500 dark:text-slate-400">
+                        <span className="text-xs text-gray-500 dark:text-zinc-400">
                           ({perms.filter(p => formData.permissions.includes(p.id)).length}/{perms.length})
                         </span>
                       </button>
@@ -524,19 +524,19 @@ const RoleModal: React.FC<RoleModalProps> = ({ mode, role, permissionsByCategory
                         {perms.map(perm => (
                           <label
                             key={perm.id}
-                            className="flex items-start gap-2 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 cursor-pointer transition-colors"
+                            className="flex items-start gap-2 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-700 cursor-pointer transition-colors"
                           >
                             <input
                               type="checkbox"
                               checked={formData.permissions.includes(perm.id)}
                               onChange={() => handleTogglePermission(perm.id)}
-                              className="mt-0.5 w-4 h-4 text-purple-500 bg-gray-100 dark:bg-slate-600 border-gray-300 dark:border-slate-500 rounded focus:ring-purple-500"
+                              className="mt-0.5 w-4 h-4 text-purple-500 bg-gray-100 dark:bg-zinc-600 border-gray-300 dark:border-zinc-500 rounded focus:ring-purple-500"
                             />
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-gray-700 dark:text-slate-300 truncate">
+                              <p className="text-sm font-medium text-gray-700 dark:text-zinc-300 truncate">
                                 {perm.name}
                               </p>
-                              <p className="text-xs text-gray-500 dark:text-slate-500 truncate">
+                              <p className="text-xs text-gray-500 dark:text-zinc-500 truncate">
                                 {perm.description}
                               </p>
                             </div>
@@ -551,11 +551,11 @@ const RoleModal: React.FC<RoleModalProps> = ({ mode, role, permissionsByCategory
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 p-6 border-t border-gray-200 dark:border-slate-700">
+          <div className="flex gap-3 p-6 border-t border-gray-200 dark:border-zinc-700">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2.5 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors font-medium"
+              className="flex-1 px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 rounded-xl hover:bg-gray-200 dark:hover:bg-zinc-600 transition-colors font-medium"
             >
               Cancel
             </button>

@@ -4,6 +4,7 @@ import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, L
 import { TrendingUp, DollarSign } from 'lucide-react';
 import { db, formatCurrency } from '@pulse/core-logic';
 import { format, eachDayOfInterval, startOfDay, isWithinInterval } from 'date-fns';
+import { getChartColors } from '../../../lib/chartColors';
 
 interface RevenueTrendsChartProps {
   dateRange: { start: Date; end: Date };
@@ -24,7 +25,10 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
   const [totalTransactions, setTotalTransactions] = useState(0);
   const [paymentBreakdown, setPaymentBreakdown] = useState<Record<string, number>>({});
 
-  const loadData = React.useCallback(async () => {
+  const isDark = document.documentElement.classList.contains('dark');
+  const colors = getChartColors(isDark);
+
+  const loadData= React.useCallback(async () => {
     setLoading(true);
     try {
       // Get all sales within date range
@@ -77,17 +81,17 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded w-1/3" />
-          <div className="h-64 bg-gray-200 dark:bg-slate-700 rounded" />
+          <div className="h-8 bg-gray-200 dark:bg-zinc-700 rounded w-1/3" />
+          <div className="h-64 bg-gray-200 dark:bg-zinc-700 rounded" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+    <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -105,7 +109,7 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
               chartType === 'line'
                 ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
             }`}
           >
             {t('analytics.revenueTrends.line')}
@@ -115,7 +119,7 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
               chartType === 'bar'
                 ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
             }`}
           >
             {t('analytics.revenueTrends.bar')}
@@ -161,21 +165,21 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
         <ResponsiveContainer width="100%" height="100%">
           {chartType === 'line' ? (
             <LineChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" stroke={colors.gridLine} />
               <XAxis
                 dataKey="date"
-                stroke="#6b7280"
+                stroke={colors.muted}
                 style={{ fontSize: '12px' }}
               />
               <YAxis
-                stroke="#6b7280"
+                stroke={colors.muted}
                 style={{ fontSize: '12px' }}
                 tickFormatter={(value: number) => formatCurrency(value)}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#fff',
-                  border: '1px solid #e5e7eb',
+                  backgroundColor: colors.background,
+                  border: `1px solid ${colors.border}`,
                   borderRadius: '8px',
                 }}
                 formatter={(value: number) => [formatCurrency(value), 'Revenue']}
@@ -184,49 +188,49 @@ export const RevenueTrendsChart: React.FC<RevenueTrendsChartProps> = ({ dateRang
               <Line
                 type="monotone"
                 dataKey="revenue"
-                stroke="#3b82f6"
+                stroke={colors.primary}
                 strokeWidth={2}
-                dot={{ fill: '#3b82f6', r: 4 }}
+                dot={{ fill: colors.primary, r: 4 }}
                 activeDot={{ r: 6 }}
                 name="Revenue (EUR)"
               />
             </LineChart>
           ) : (
             <BarChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" stroke={colors.gridLine} />
               <XAxis
                 dataKey="date"
-                stroke="#6b7280"
+                stroke={colors.muted}
                 style={{ fontSize: '12px' }}
               />
               <YAxis
-                stroke="#6b7280"
+                stroke={colors.muted}
                 style={{ fontSize: '12px' }}
                 tickFormatter={(value: number) => formatCurrency(value)}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#fff',
-                  border: '1px solid #e5e7eb',
+                  backgroundColor: colors.background,
+                  border: `1px solid ${colors.border}`,
                   borderRadius: '8px',
                 }}
                 formatter={(value: number) => [formatCurrency(value), 'Revenue']}
               />
               <Legend />
-              <Bar dataKey="revenue" fill="#3b82f6" name="Revenue (EUR)" radius={[8, 8, 0, 0]} />
+              <Bar dataKey="revenue" fill={colors.primary} name="Revenue (EUR)" radius={[8, 8, 0, 0]} />
             </BarChart>
           )}
         </ResponsiveContainer>
       </div>
 
       {/* Payment Method Breakdown */}
-      <div className="mt-6 pt-6 border-t border-gray-200 dark:border-slate-700">
+      <div className="mt-6 pt-6 border-t border-gray-200 dark:border-zinc-700">
         <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
           Revenue by Payment Method
         </h4>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {Object.entries(paymentBreakdown).map(([method, amount]) => (
-            <div key={method} className="text-center p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+            <div key={method} className="text-center p-3 bg-gray-50 dark:bg-zinc-700 rounded-lg">
               <p className="text-xs text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
                 {method}
               </p>

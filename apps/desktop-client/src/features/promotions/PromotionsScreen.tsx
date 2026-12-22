@@ -267,7 +267,7 @@ export const PromotionsScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-full flex flex-col bg-gray-50 dark:bg-slate-900 p-6">
+    <div className="h-full flex flex-col bg-gray-50 dark:bg-zinc-900 p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
           <Tag className="text-blue-500" />
@@ -283,7 +283,7 @@ export const PromotionsScreen: React.FC = () => {
       </div>
 
       {isCreating && (
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm mb-6 border border-gray-200 dark:border-slate-700 max-h-[80vh] overflow-y-auto">
+        <div className="bg-white dark:bg-zinc-800 p-6 rounded-xl shadow-sm mb-6 border border-gray-200 dark:border-zinc-700 max-h-[80vh] overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold dark:text-white">
               {editingPromo ? t('promotions.edit') : t('promotions.create')}
@@ -305,7 +305,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                   placeholder="e.g. Buy 2 Get 1 Free"
                 />
               </div>
@@ -314,7 +314,7 @@ export const PromotionsScreen: React.FC = () => {
                 <select
                   value={promoType}
                   onChange={e => setPromoType(e.target.value as 'bogo' | 'discount_percent' | 'fixed_amount' | 'bundle' | 'tiered' | 'happy_hour')}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                 >
                   <option value="bogo">{t('promotions.types.bogo')}</option>
                   <option value="discount_percent">{t('promotions.types.discount_percent')}</option>
@@ -331,7 +331,7 @@ export const PromotionsScreen: React.FC = () => {
               <textarea
                 value={description}
                 onChange={e => setDescription(e.target.value)}
-                className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                 placeholder={t('promotions.descriptionPlaceholder')}
                 rows={2}
               />
@@ -359,7 +359,7 @@ export const PromotionsScreen: React.FC = () => {
                         setBuyProductSearch(e.target.value);
                       }}
                       onFocus={() => setShowBuyProductList(true)}
-                      className="w-full pl-10 pr-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                      className="w-full pl-10 pr-3 py-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                       placeholder={promoType === 'bogo' ? t('promotions.scanOrType') : t('promotions.allProducts')}
                     />
                   </div>
@@ -375,7 +375,7 @@ export const PromotionsScreen: React.FC = () => {
 
                 {/* Product Search Dropdown */}
                 {showBuyProductList && (
-                  <div className="absolute z-10 w-full mt-1 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-lg shadow-lg max-h-64 overflow-auto">
+                  <div className="absolute z-10 w-full mt-1 bg-white dark:bg-zinc-700 border border-gray-300 dark:border-zinc-600 rounded-lg shadow-lg max-h-64 overflow-auto">
                     {products
                       .filter(p => 
                         !buyProductSearch || 
@@ -393,7 +393,7 @@ export const PromotionsScreen: React.FC = () => {
                             setBuyProductSearch(product.name);
                             setShowBuyProductList(false);
                           }}
-                          className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-slate-600 flex items-center justify-between"
+                          className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-zinc-600 flex items-center justify-between"
                         >
                           <div>
                             <div className="font-medium text-gray-900 dark:text-white">{product.name}</div>
@@ -439,7 +439,7 @@ export const PromotionsScreen: React.FC = () => {
                           setGetProductSearch(e.target.value);
                         }}
                         onFocus={() => setShowGetProductList(true)}
-                        className="w-full pl-10 pr-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                        className="w-full pl-10 pr-3 py-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                         placeholder={t('promotions.sameAsAbove')}
                       />
                     </div>
@@ -455,7 +455,7 @@ export const PromotionsScreen: React.FC = () => {
 
                   {/* Get Product Search Dropdown */}
                   {showGetProductList && (
-                    <div className="absolute z-10 w-full mt-1 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-lg shadow-lg max-h-64 overflow-auto">
+                    <div className="absolute z-10 w-full mt-1 bg-white dark:bg-zinc-700 border border-gray-300 dark:border-zinc-600 rounded-lg shadow-lg max-h-64 overflow-auto">
                       {products
                         .filter(p => 
                           !getProductSearch || 
@@ -473,7 +473,7 @@ export const PromotionsScreen: React.FC = () => {
                               setGetProductSearch(product.name);
                               setShowGetProductList(false);
                             }}
-                            className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-slate-600 flex items-center justify-between"
+                            className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-zinc-600 flex items-center justify-between"
                           >
                             <div>
                               <div className="font-medium text-gray-900 dark:text-white">{product.name}</div>
@@ -518,7 +518,7 @@ export const PromotionsScreen: React.FC = () => {
                     type="number"
                     value={buyQty}
                     onChange={e => setBuyQty(Number(e.target.value))}
-                    className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                    className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                     min="1"
                   />
                 </div>
@@ -528,7 +528,7 @@ export const PromotionsScreen: React.FC = () => {
                     type="number"
                     value={getQty}
                     onChange={e => setGetQty(Number(e.target.value))}
-                    className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                    className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                     min="1"
                   />
                 </div>
@@ -538,7 +538,7 @@ export const PromotionsScreen: React.FC = () => {
                     type="number"
                     value={discountPercent}
                     onChange={e => setDiscountPercent(Number(e.target.value))}
-                    className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                    className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                     min="0"
                     max="100"
                   />
@@ -553,7 +553,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="number"
                   value={discountPercent}
                   onChange={e => setDiscountPercent(Number(e.target.value))}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                   min="0"
                   max="100"
                 />
@@ -567,7 +567,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="number"
                   value={buyQty}
                   onChange={e => setBuyQty(Number(e.target.value))}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                   min="2"
                 />
               </div>
@@ -580,7 +580,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="number"
                   value={minPurchase || ''}
                   onChange={e => setMinPurchase(e.target.value ? Number(e.target.value) : undefined)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                   min="0"
                   step="0.01"
                   placeholder="0.00"
@@ -595,7 +595,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="number"
                   value={fixedAmount}
                   onChange={e => setFixedAmount(Number(e.target.value))}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                   min="0"
                   step="0.01"
                 />
@@ -605,19 +605,19 @@ export const PromotionsScreen: React.FC = () => {
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('promotions.quickPresets')}</label>
               <div className="flex gap-2 flex-wrap">
-                <button type="button" onClick={() => setDiscountPercent(100)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 100 ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
+                <button type="button" onClick={() => setDiscountPercent(100)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 100 ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'}`}>
                   {t('promotions.free')}
                 </button>
-                <button type="button" onClick={() => setDiscountPercent(75)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 75 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
+                <button type="button" onClick={() => setDiscountPercent(75)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 75 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'}`}>
                   {t('promotions.off75')}
                 </button>
-                <button type="button" onClick={() => setDiscountPercent(50)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 50 ? 'bg-purple-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
+                <button type="button" onClick={() => setDiscountPercent(50)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 50 ? 'bg-purple-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'}`}>
                   {t('promotions.off50')}
                 </button>
-                <button type="button" onClick={() => setDiscountPercent(25)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 25 ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
+                <button type="button" onClick={() => setDiscountPercent(25)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 25 ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'}`}>
                   {t('promotions.off25')}
                 </button>
-                <button type="button" onClick={() => setDiscountPercent(10)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 10 ? 'bg-yellow-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'}`}>
+                <button type="button" onClick={() => setDiscountPercent(10)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${discountPercent === 10 ? 'bg-yellow-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'}`}>
                   {t('promotions.off10')}
                 </button>
               </div>
@@ -634,7 +634,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="datetime-local"
                   value={startDate}
                   onChange={e => setStartDate(e.target.value)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                 />
               </div>
               <div>
@@ -643,7 +643,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="datetime-local"
                   value={endDate}
                   onChange={e => setEndDate(e.target.value)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                 />
               </div>
             </div>
@@ -664,7 +664,7 @@ export const PromotionsScreen: React.FC = () => {
                     className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                       selectedDays.includes(day)
                         ? 'bg-blue-600 text-white'
-                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600'
+                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'
                     }`}
                   >
                     {getDayName(day)}
@@ -681,7 +681,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="time"
                   value={timeStart}
                   onChange={e => setTimeStart(e.target.value)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                 />
               </div>
               <div>
@@ -690,7 +690,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="time"
                   value={timeEnd}
                   onChange={e => setTimeEnd(e.target.value)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                 />
               </div>
             </div>
@@ -706,7 +706,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="number"
                   value={minPurchase || ''}
                   onChange={e => setMinPurchase(e.target.value ? Number(e.target.value) : undefined)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                   min="0"
                   step="0.01"
                   placeholder="No minimum"
@@ -718,7 +718,7 @@ export const PromotionsScreen: React.FC = () => {
                   type="number"
                   value={maxUses || ''}
                   onChange={e => setMaxUses(e.target.value ? Number(e.target.value) : undefined)}
-                  className="w-full p-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                  className="w-full p-2 border rounded-lg dark:bg-zinc-700 dark:border-zinc-600 dark:text-white"
                   min="0"
                   placeholder="Unlimited"
                 />
@@ -726,10 +726,10 @@ export const PromotionsScreen: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t dark:border-slate-700">
+          <div className="flex justify-end gap-2 pt-4 border-t dark:border-zinc-700">
             <button
               onClick={() => { setIsCreating(false); resetForm(); }}
-              className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg dark:text-gray-300 dark:hover:bg-slate-700 transition-colors"
+              className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg dark:text-gray-300 dark:hover:bg-zinc-700 transition-colors"
             >
               {t('promotions.cancel')}
             </button>
@@ -750,7 +750,7 @@ export const PromotionsScreen: React.FC = () => {
           const daysLeft = hasExpiry ? Math.ceil((new Date(promo.end_date!).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
           
           return (
-            <div key={promo.id} className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 hover:shadow-md transition-all">
+            <div key={promo.id} className="bg-white dark:bg-zinc-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-zinc-700 hover:shadow-md transition-all">
               <div className="flex justify-between items-start mb-2">
                 <h3 className="font-semibold text-lg dark:text-white flex-1">{promo.name}</h3>
                 <div className="flex gap-1 flex-shrink-0">
@@ -813,7 +813,7 @@ export const PromotionsScreen: React.FC = () => {
                 </div>
               )}
 
-              <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400 mt-3 pt-3 border-t dark:border-slate-700">
+              <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400 mt-3 pt-3 border-t dark:border-zinc-700">
                 {promo.start_date && (
                   <div>📅 Starts: {new Date(promo.start_date).toLocaleString()}</div>
                 )}

@@ -138,9 +138,9 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
         {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+        <div className="sticky top-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
             Create Purchase Order
           </h2>
@@ -151,13 +151,13 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
           {/* Basic Info */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Supplier *
               </label>
               <select
                 value={selectedSupplierId}
                 onChange={(e) => setSelectedSupplierId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 required
               >
                 <option value="">Select Supplier</option>
@@ -170,14 +170,14 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Expected Delivery Date
               </label>
               <input
                 type="date"
                 value={expectedDeliveryDate}
                 onChange={(e) => setExpectedDeliveryDate(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
               />
             </div>
           </div>
@@ -228,7 +228,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
 
             {/* Product Search */}
             {showProductSearch && (
-              <div className="mb-4 p-4 bg-gray-50 dark:bg-slate-900/50 rounded-lg">
+              <div className="mb-4 p-4 bg-gray-50 dark:bg-zinc-900/50 rounded-lg">
                 <div className="relative mb-2">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <input
@@ -236,7 +236,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
                     placeholder="Search products..."
                     value={productSearchQuery}
                     onChange={(e) => setProductSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                    className="w-full pl-9 pr-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                   />
                 </div>
                 <div className="max-h-48 overflow-y-auto scrollbar-thin space-y-1">
@@ -245,7 +245,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
                       key={product.id}
                       type="button"
                       onClick={() => handleAddItem(product)}
-                      className="w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-slate-800 rounded text-sm text-gray-900 dark:text-white"
+                      className="w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded text-sm text-gray-900 dark:text-white"
                     >
                       {product.name} - {product.cost_price?.toFixed(2) || '0.00'} BGN
                     </button>
@@ -256,28 +256,28 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
 
             {/* Items Table */}
             {items.length > 0 ? (
-              <div className="border border-gray-200 dark:border-slate-700 rounded-lg overflow-hidden">
+              <div className="border border-gray-200 dark:border-zinc-700 rounded-lg overflow-hidden">
                 <table className="w-full">
-                  <thead className="bg-gray-50 dark:bg-slate-900/50">
+                  <thead className="bg-gray-50 dark:bg-zinc-900/50">
                     <tr>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-zinc-400">
                         Product
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                         Quantity
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                         Unit Cost
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                         Total
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
+                  <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
                     {items.map((item) => (
                       <tr key={item.productId}>
                         <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
@@ -295,7 +295,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
                               )
                             }
                             min="1"
-                            className="w-20 px-2 py-1 text-right border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white text-sm"
+                            className="w-20 px-2 py-1 text-right border border-gray-300 dark:border-zinc-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white text-sm"
                           />
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -311,7 +311,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
                             }
                             min="0"
                             step="0.01"
-                            className="w-24 px-2 py-1 text-right border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white text-sm"
+                            className="w-24 px-2 py-1 text-right border border-gray-300 dark:border-zinc-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white text-sm"
                           />
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-900 dark:text-white text-right">
@@ -332,8 +332,8 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
                 </table>
               </div>
             ) : (
-              <div className="text-center py-8 border-2 border-dashed border-gray-300 dark:border-slate-700 rounded-lg">
-                <p className="text-sm text-gray-600 dark:text-slate-400">
+              <div className="text-center py-8 border-2 border-dashed border-gray-300 dark:border-zinc-700 rounded-lg">
+                <p className="text-sm text-gray-600 dark:text-zinc-400">
                   No items added yet. Click "Add Product" to get started.
                 </p>
               </div>
@@ -343,7 +343,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
           {/* Additional Fields */}
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Tax
               </label>
               <input
@@ -352,12 +352,12 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
                 onChange={(e) => setTax(e.target.value)}
                 min="0"
                 step="0.01"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Shipping
               </label>
               <input
@@ -366,50 +366,50 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseO
                 onChange={(e) => setShipping(e.target.value)}
                 min="0"
                 step="0.01"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
               Notes
             </label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
               placeholder="Additional notes or instructions..."
             />
           </div>
 
           {/* Totals */}
-          <div className="border-t border-gray-200 dark:border-slate-700 pt-4 space-y-2">
+          <div className="border-t border-gray-200 dark:border-zinc-700 pt-4 space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-gray-600 dark:text-slate-400">Subtotal</span>
+              <span className="text-gray-600 dark:text-zinc-400">Subtotal</span>
               <span className="text-gray-900 dark:text-white">{subtotal.toFixed(2)} BGN</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-600 dark:text-slate-400">Tax</span>
+              <span className="text-gray-600 dark:text-zinc-400">Tax</span>
               <span className="text-gray-900 dark:text-white">{taxAmount.toFixed(2)} BGN</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-600 dark:text-slate-400">Shipping</span>
+              <span className="text-gray-600 dark:text-zinc-400">Shipping</span>
               <span className="text-gray-900 dark:text-white">{shippingAmount.toFixed(2)} BGN</span>
             </div>
-            <div className="flex justify-between text-base font-semibold pt-2 border-t border-gray-200 dark:border-slate-700">
+            <div className="flex justify-between text-base font-semibold pt-2 border-t border-gray-200 dark:border-zinc-700">
               <span className="text-gray-900 dark:text-white">Total</span>
               <span className="text-gray-900 dark:text-white">{total.toFixed(2)} BGN</span>
             </div>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-slate-700">
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+              className="px-4 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
             >
               Cancel
             </button>

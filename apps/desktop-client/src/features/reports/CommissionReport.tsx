@@ -77,7 +77,7 @@ export function CommissionReport() {
           <select
             value={selectedUser}
             onChange={(e) => setSelectedUser(e.target.value)}
-            className="px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm min-w-[200px]"
+            className="px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm min-w-[200px]"
           >
             <option value="">Select employee...</option>
             {users.map(u => (
@@ -91,7 +91,7 @@ export function CommissionReport() {
             type="date"
             value={dateRange.start}
             onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-            className="px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
+            className="px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
           />
         </div>
         <div>
@@ -100,7 +100,7 @@ export function CommissionReport() {
             type="date"
             value={dateRange.end}
             onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-            className="px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
+            className="px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
           />
         </div>
       </div>
@@ -109,22 +109,22 @@ export function CommissionReport() {
         <>
           {/* Summary Cards */}
           <div className="grid grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 text-center">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
               <DollarSign className="w-5 h-5 mx-auto mb-1 text-blue-500" />
               <div className="text-2xl font-bold">€{summary.totalEarned.toFixed(2)}</div>
               <div className="text-xs text-gray-500">Total Earned</div>
             </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 text-center">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
               <Clock className="w-5 h-5 mx-auto mb-1 text-amber-500" />
               <div className="text-2xl font-bold text-amber-600">€{summary.pending.toFixed(2)}</div>
               <div className="text-xs text-gray-500">Pending</div>
             </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 text-center">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
               <CheckCircle className="w-5 h-5 mx-auto mb-1 text-green-500" />
               <div className="text-2xl font-bold text-green-600">€{summary.paid.toFixed(2)}</div>
               <div className="text-xs text-gray-500">Paid Out</div>
             </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 text-center">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
               <TrendingUp className="w-5 h-5 mx-auto mb-1 text-purple-500" />
               <div className="text-2xl font-bold">{summary.transactionCount}</div>
               <div className="text-xs text-gray-500">Transactions</div>
@@ -142,10 +142,10 @@ export function CommissionReport() {
 
       {/* Transaction Table */}
       {transactions.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-700">
+              <tr className="border-b border-gray-200 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-700">
                 <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Date</th>
                 <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Sale</th>
                 <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Rate</th>
@@ -155,7 +155,7 @@ export function CommissionReport() {
             </thead>
             <tbody>
               {transactions.map(tx => (
-                <tr key={tx.id} className="border-b border-gray-100 dark:border-slate-700">
+                <tr key={tx.id} className="border-b border-gray-100 dark:border-zinc-700">
                   <td className="py-2 px-3">{tx.created_at ? new Date(tx.created_at).toLocaleDateString() : '-'}</td>
                   <td className="py-2 px-3 text-gray-500">{tx.sale_id?.substring(0, 8) || '-'}</td>
                   <td className="py-2 px-3">{tx.rate_type}: {tx.rate_value}</td>

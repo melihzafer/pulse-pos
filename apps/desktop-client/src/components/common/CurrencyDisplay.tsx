@@ -26,7 +26,7 @@ const variantClasses: Record<NonNullable<CurrencyDisplayProps['variant']>, strin
   gradient: 'bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-400 dark:to-cyan-400 bg-clip-text text-transparent',
   success: 'text-green-600 dark:text-green-400',
   error: 'text-red-600 dark:text-red-400',
-  muted: 'text-gray-500 dark:text-slate-400',
+  muted: 'text-gray-500 dark:text-zinc-400',
 };
 
 /**

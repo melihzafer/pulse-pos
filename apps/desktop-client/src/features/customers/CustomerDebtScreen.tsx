@@ -137,12 +137,12 @@ export function CustomerDebtScreen() {
 
       {/* New Account Form */}
       {showNewAccount && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
           <div className="flex gap-3">
             <select
               value={newAccountCustomerId}
               onChange={(e) => setNewAccountCustomerId(e.target.value)}
-              className="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
+              className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
             >
               <option value="">Select customer...</option>
               {customers.map(c => (
@@ -154,7 +154,7 @@ export function CustomerDebtScreen() {
               value={newAccountLimit}
               onChange={(e) => setNewAccountLimit(e.target.value)}
               placeholder="Credit limit"
-              className="w-32 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
+              className="w-32 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
             />
             <button onClick={handleCreateAccount} className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm">
               Create
@@ -174,7 +174,7 @@ export function CustomerDebtScreen() {
                 'p-3 rounded-lg cursor-pointer border transition-colors',
                 selectedAccount === a.id
                   ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                  : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 bg-white dark:bg-slate-800'
+                  : 'border-gray-200 dark:border-zinc-700 hover:border-gray-300 bg-white dark:bg-zinc-800'
               )}
             >
               <div className="flex items-center justify-between">
@@ -207,17 +207,17 @@ export function CustomerDebtScreen() {
             <div className="space-y-4">
               {/* Summary Cards */}
               <div className="grid grid-cols-3 gap-3">
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 text-center">
+                <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
                   <DollarSign className="w-5 h-5 mx-auto mb-1 text-gray-400" />
                   <div className="text-2xl font-bold">€{account.current_balance.toFixed(2)}</div>
                   <div className="text-xs text-gray-500">Current Balance</div>
                 </div>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 text-center">
+                <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
                   <CreditCard className="w-5 h-5 mx-auto mb-1 text-gray-400" />
                   <div className="text-2xl font-bold">€{account.credit_limit.toFixed(2)}</div>
                   <div className="text-xs text-gray-500">Credit Limit</div>
                 </div>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 text-center">
+                <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
                   <AlertTriangle className="w-5 h-5 mx-auto mb-1 text-gray-400" />
                   <div className="text-2xl font-bold">
                     {account.credit_limit > 0
@@ -230,21 +230,21 @@ export function CustomerDebtScreen() {
 
               {/* Actions */}
               <div className="flex gap-2">
-                <input type="number" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} placeholder="Payment amount" className="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm" />
+                <input type="number" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} placeholder="Payment amount" className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm" />
                 <button onClick={handleRecordPayment} className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm">Record Payment</button>
-                <input type="number" value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} placeholder="Charge amount" className="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm" />
+                <input type="number" value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} placeholder="Charge amount" className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm" />
                 <button onClick={handleRecordCharge} className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 text-sm">Record Charge</button>
-                <button onClick={() => handleToggleAccount(account.id, account.status)} className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700">
+                <button onClick={() => handleToggleAccount(account.id, account.status)} className="p-2 rounded-lg border border-gray-300 dark:border-zinc-600 hover:bg-gray-50 dark:hover:bg-zinc-700">
                   {account.status === 'active' ? <PauseCircle className="w-5 h-5 text-amber-500" /> : <PlayCircle className="w-5 h-5 text-green-500" />}
                 </button>
               </div>
 
               {/* Transaction History */}
-              <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+              <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
                 <h4 className="font-medium mb-3">Transaction History</h4>
                 <div className="space-y-1 max-h-80 overflow-y-auto">
                   {transactions.map(tx => (
-                    <div key={tx.id} className="flex items-center justify-between py-2 px-2 border-b border-gray-100 dark:border-slate-700 last:border-0 text-sm">
+                    <div key={tx.id} className="flex items-center justify-between py-2 px-2 border-b border-gray-100 dark:border-zinc-700 last:border-0 text-sm">
                       <div>
                         <span className={clsx(
                           'px-2 py-0.5 rounded text-xs font-medium',

@@ -164,20 +164,20 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
         <div className="p-8 flex flex-col items-center text-center">
           <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mb-4 text-green-600 dark:text-green-400">
             <Check size={48} strokeWidth={3} />
           </div>
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{t('receipt.paymentSuccessful')}</h2>
-          <p className="text-gray-500 dark:text-slate-400 mb-6">{t('receipt.thankYou')}</p>
+          <p className="text-gray-500 dark:text-zinc-400 mb-6">{t('receipt.thankYou')}</p>
 
-          <div className="bg-gray-50 dark:bg-slate-800/50 rounded-xl p-4 w-full mb-6">
+          <div className="bg-gray-50 dark:bg-zinc-800/50 rounded-xl p-4 w-full mb-6">
             {items && items.length > 0 && (
-              <div className="mb-4 border-b border-gray-200 dark:border-slate-700 pb-2">
+              <div className="mb-4 border-b border-gray-200 dark:border-zinc-700 pb-2">
                 {items.map((item) => (
                   <div key={item.id} className="flex justify-between text-sm mb-1">
-                    <span className="text-gray-600 dark:text-slate-400">
+                    <span className="text-gray-600 dark:text-zinc-400">
                       {item.quantity}x {item.product.name}
                     </span>
                     <div className="text-right">
@@ -193,12 +193,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
               </div>
             )}
             <div className="flex justify-between items-center mb-2">
-              <span className="text-gray-600 dark:text-slate-400">{t('payment.totalAmount')}</span>
+              <span className="text-gray-600 dark:text-zinc-400">{t('payment.totalAmount')}</span>
               <span className="font-bold text-gray-900 dark:text-white">{formatCurrency(total)}</span>
             </div>
             {change > 0 && (
               <div className="flex justify-between items-center text-lg">
-                <span className="text-gray-600 dark:text-slate-400">{t('payment.change')}</span>
+                <span className="text-gray-600 dark:text-zinc-400">{t('payment.change')}</span>
                 <span className="font-bold text-green-600 dark:text-green-400">{formatCurrency(change)}</span>
               </div>
             )}
@@ -207,14 +207,14 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
           <div className="grid grid-cols-3 gap-3 w-full mb-3">
             <button 
               onClick={onPrint}
-              className="flex flex-col items-center gap-2 p-3 rounded-xl border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+              className="flex flex-col items-center gap-2 p-3 rounded-xl border border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
             >
               <Printer size={24} className="text-blue-600 dark:text-blue-400" />
               <span className="text-xs font-medium">{t('receipt.print')}</span>
             </button>
             <button 
               onClick={handleDownloadPDF}
-              className="flex flex-col items-center gap-2 p-3 rounded-xl border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+              className="flex flex-col items-center gap-2 p-3 rounded-xl border border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
             >
               <Download size={24} className="text-green-600 dark:text-green-400" />
               <span className="text-xs font-medium">{t('receipt.download')}</span>
@@ -225,7 +225,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
                 "flex flex-col items-center gap-2 p-3 rounded-xl border transition-colors",
                 showEmailInput 
                   ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
-                  : "border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800"
+                  : "border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800"
               )}
             >
               <Mail size={24} className="text-blue-600 dark:text-blue-400" />
@@ -242,8 +242,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
                 fiscalReceiptNumber
                   ? "border-green-500 bg-green-50 dark:bg-green-900/20 cursor-not-allowed"
                   : isInstalling
-                  ? "border-gray-300 dark:border-slate-600 bg-gray-100 dark:bg-slate-700 cursor-wait"
-                  : "border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800"
+                  ? "border-gray-300 dark:border-zinc-600 bg-gray-100 dark:bg-zinc-700 cursor-wait"
+                  : "border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800"
               )}
               title={fiscalReceiptNumber ? `${t('receipt.installed')}: ${fiscalReceiptNumber}` : t('receipt.installTooltip')}
             >
@@ -266,7 +266,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
                 "flex flex-col items-center gap-2 p-3 rounded-xl border transition-colors",
                 showQR 
                   ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
-                  : "border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800"
+                  : "border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800"
               )}
             >
               <QrCode size={24} className="text-blue-600 dark:text-blue-400" />
@@ -282,7 +282,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="customer@example.com"
-                  className="flex-1 p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                  className="flex-1 p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <button 
                   onClick={() => onEmail(email)}

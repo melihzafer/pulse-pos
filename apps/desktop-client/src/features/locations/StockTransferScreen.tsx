@@ -77,7 +77,7 @@ export const StockTransferScreen: React.FC = () => {
       {/* Transfers List */}
       <div className="flex-1 space-y-4">
         {transfers.length === 0 ? (
-          <div className="text-center py-12 text-gray-400 dark:text-white/40 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-2xl">
+          <div className="text-center py-12 text-gray-400 dark:text-white/40 border-2 border-dashed border-gray-200 dark:border-zinc-700 rounded-2xl">
             <Package className="w-16 h-16 mx-auto mb-4 opacity-20" />
             <p>No stock transfers yet</p>
           </div>
@@ -86,7 +86,7 @@ export const StockTransferScreen: React.FC = () => {
             <div
               key={transfer.id}
               onClick={() => setSelectedTransfer(transfer)}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 hover:shadow-md transition-all cursor-pointer group"
+              className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 hover:shadow-md transition-all cursor-pointer group"
             >
               <div className="flex justify-between items-start mb-4">
                 <div className="flex items-center gap-4">
@@ -107,7 +107,7 @@ export const StockTransferScreen: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-sm text-gray-500 dark:text-gray-400 pt-4 border-t border-gray-100 dark:border-slate-700">
+              <div className="flex justify-between items-center text-sm text-gray-500 dark:text-gray-400 pt-4 border-t border-gray-100 dark:border-zinc-700">
                 <span className="flex items-center gap-2">
                   <Package className="w-4 h-4" />
                   {transfer.items.length} items
@@ -221,10 +221,10 @@ const CreateTransferModal: React.FC<CreateTransferModalProps> = ({ locations, on
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-slate-700 max-h-[90vh] overflow-hidden flex flex-col">
-        <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-zinc-700 max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-zinc-700">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Create Stock Transfer</h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors text-gray-500">
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors text-gray-500">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -237,7 +237,7 @@ const CreateTransferModal: React.FC<CreateTransferModalProps> = ({ locations, on
                 value={fromLocationId}
                 onChange={(e) => setFromLocationId(e.target.value)}
                 required
-                className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               >
                 <option value="">Select location</option>
@@ -255,7 +255,7 @@ const CreateTransferModal: React.FC<CreateTransferModalProps> = ({ locations, on
                 value={toLocationId}
                 onChange={(e) => setToLocationId(e.target.value)}
                 required
-                className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               >
                 <option value="">Select location</option>
@@ -277,7 +277,7 @@ const CreateTransferModal: React.FC<CreateTransferModalProps> = ({ locations, on
                   if (product) addItem(product);
                   e.target.value = '';
                 }}
-                className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               >
                 <option value="">Select product to add</option>
@@ -293,9 +293,9 @@ const CreateTransferModal: React.FC<CreateTransferModalProps> = ({ locations, on
           {selectedItems.length > 0 && (
             <div className="space-y-3">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Selected Items</label>
-              <div className="bg-gray-50 dark:bg-slate-900 rounded-xl p-4 space-y-3 border border-gray-200 dark:border-slate-700">
+              <div className="bg-gray-50 dark:bg-zinc-900 rounded-xl p-4 space-y-3 border border-gray-200 dark:border-zinc-700">
                 {selectedItems.map(item => (
-                  <div key={item.product.id} className="flex items-center gap-4 bg-white dark:bg-slate-800 p-3 rounded-lg shadow-sm border border-gray-100 dark:border-slate-700">
+                  <div key={item.product.id} className="flex items-center gap-4 bg-white dark:bg-zinc-800 p-3 rounded-lg shadow-sm border border-gray-100 dark:border-zinc-700">
                     <div className="flex-1">
                       <div className="text-gray-900 dark:text-white font-medium">{item.product.name}</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400">Available: {item.product.stock_quantity}</div>
@@ -306,7 +306,7 @@ const CreateTransferModal: React.FC<CreateTransferModalProps> = ({ locations, on
                       max={item.product.stock_quantity}
                       value={item.quantity}
                       onChange={(e) => updateQuantity(item.product.id, parseInt(e.target.value) || 1)}
-                      className="w-24 bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1 text-gray-900 dark:text-white text-center focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      className="w-24 bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-3 py-1 text-gray-900 dark:text-white text-center focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -327,18 +327,18 @@ const CreateTransferModal: React.FC<CreateTransferModalProps> = ({ locations, on
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
-              className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+              className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                          focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               placeholder="Optional notes about this transfer"
             />
           </div>
         </form>
 
-        <div className="flex gap-3 p-6 border-t border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50">
+        <div className="flex gap-3 p-6 border-t border-gray-100 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 px-4 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-white rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium"
+            className="flex-1 px-4 py-2 bg-white dark:bg-zinc-700 border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-white rounded-lg hover:bg-gray-50 dark:hover:bg-zinc-600 transition-colors font-medium"
           >
             Cancel
           </button>
@@ -429,28 +429,28 @@ const TransferDetailsModal: React.FC<TransferDetailsModalProps> = ({ transfer, l
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-slate-700">
-        <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-zinc-700">
+        <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-zinc-700">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{transfer.transfer_number}</h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors text-gray-500">
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors text-gray-500">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="p-6 space-y-6">
-          <div className="flex items-center gap-4 text-gray-900 dark:text-white bg-gray-50 dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-700">
+          <div className="flex items-center gap-4 text-gray-900 dark:text-white bg-gray-50 dark:bg-zinc-900 p-4 rounded-xl border border-gray-200 dark:border-zinc-700">
             <span className="font-medium">{getLocationName(transfer.from_location_id)}</span>
             <ArrowRight className="w-5 h-5 text-blue-500" />
             <span className="font-medium">{getLocationName(transfer.to_location_id)}</span>
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
-            <div className="bg-gray-50 dark:bg-slate-900/50 px-4 py-3 border-b border-gray-200 dark:border-slate-700">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
+            <div className="bg-gray-50 dark:bg-zinc-900/50 px-4 py-3 border-b border-gray-200 dark:border-zinc-700">
               <h3 className="font-semibold text-gray-900 dark:text-white">Items</h3>
             </div>
-            <div className="divide-y divide-gray-100 dark:divide-slate-700">
+            <div className="divide-y divide-gray-100 dark:divide-zinc-700">
               {transfer.items.map(item => (
-                <div key={item.id} className="flex justify-between items-center p-4 text-sm hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
+                <div key={item.id} className="flex justify-between items-center p-4 text-sm hover:bg-gray-50 dark:hover:bg-zinc-700/50 transition-colors">
                   <span className="text-gray-900 dark:text-white font-medium">{item.product_name}</span>
                   <div className="text-gray-500 dark:text-gray-400 space-x-3">
                     <span className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 px-2 py-1 rounded">Req: {item.quantity_requested}</span>

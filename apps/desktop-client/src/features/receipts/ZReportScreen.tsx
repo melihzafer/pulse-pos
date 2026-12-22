@@ -255,7 +255,7 @@ export const ZReportScreen: React.FC = () => {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+      <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-gradient-to-br from-amber-500 to-orange-600 rounded-xl shadow-lg shadow-amber-500/20">
@@ -263,7 +263,7 @@ export const ZReportScreen: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">Z-Report / End of Day</h1>
-              <p className="text-sm text-gray-600 dark:text-slate-400">
+              <p className="text-sm text-gray-600 dark:text-zinc-400">
                 Daily sales summary and cash reconciliation
               </p>
             </div>
@@ -276,13 +276,13 @@ export const ZReportScreen: React.FC = () => {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="px-3 py-2 bg-gray-100 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+                className="px-3 py-2 bg-gray-100 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
               />
             </div>
             
             <button
               onClick={loadReport}
-              className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors"
+              className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400 rounded-lg hover:bg-gray-200 dark:hover:bg-zinc-600 transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
               Refresh
@@ -305,7 +305,7 @@ export const ZReportScreen: React.FC = () => {
         {reportData && (
           <div className="max-w-5xl mx-auto space-y-6">
             {/* Report Header */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+            <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
               <div className="flex items-start justify-between">
                 <div>
                   <div className="flex items-center gap-2 mb-2">
@@ -317,7 +317,7 @@ export const ZReportScreen: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-4 text-sm text-gray-500 dark:text-slate-400">
+                  <div className="flex items-center gap-4 text-sm text-gray-500 dark:text-zinc-400">
                     <span className="flex items-center gap-1">
                       <Calendar className="w-4 h-4" />
                       {reportData.date}
@@ -336,7 +336,7 @@ export const ZReportScreen: React.FC = () => {
                   <div className="text-3xl font-bold text-gray-900 dark:text-white">
                     {formatMoney(reportData.totalSales)}
                   </div>
-                  <div className="text-sm text-gray-500 dark:text-slate-400">Total Sales</div>
+                  <div className="text-sm text-gray-500 dark:text-zinc-400">Total Sales</div>
                 </div>
               </div>
             </div>
@@ -372,14 +372,14 @@ export const ZReportScreen: React.FC = () => {
             {/* Payment Breakdown & Cash Drawer */}
             <div className="grid grid-cols-2 gap-6">
               {/* Payment Breakdown */}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+              <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Payment Breakdown</h3>
                 <div className="space-y-3">
                   <PaymentRow icon={Banknote} label="Cash" amount={reportData.cashSales} color="green" />
                   <PaymentRow icon={CreditCard} label="Card" amount={reportData.cardSales} color="blue" />
                   <PaymentRow icon={Gift} label="Gift Cards" amount={reportData.giftCardSales} color="purple" />
                   <PaymentRow icon={Wallet} label="Store Credit" amount={reportData.storeCreditSales} color="amber" />
-                  <div className="pt-3 border-t border-gray-200 dark:border-slate-700">
+                  <div className="pt-3 border-t border-gray-200 dark:border-zinc-700">
                     <div className="flex justify-between items-center">
                       <span className="font-semibold text-gray-900 dark:text-white">Total</span>
                       <span className="font-bold text-lg text-gray-900 dark:text-white">
@@ -391,30 +391,30 @@ export const ZReportScreen: React.FC = () => {
               </div>
 
               {/* Cash Drawer Reconciliation */}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+              <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Cash Drawer</h3>
                 <div className="space-y-3">
                   <div className="flex justify-between items-center py-2">
-                    <span className="text-gray-600 dark:text-slate-400">Opening Cash</span>
+                    <span className="text-gray-600 dark:text-zinc-400">Opening Cash</span>
                     <span className="font-medium text-gray-900 dark:text-white">{formatMoney(reportData.openingCash)}</span>
                   </div>
                   <div className="flex justify-between items-center py-2">
-                    <span className="text-gray-600 dark:text-slate-400">+ Cash Sales</span>
+                    <span className="text-gray-600 dark:text-zinc-400">+ Cash Sales</span>
                     <span className="font-medium text-green-600">{formatMoney(reportData.cashSales)}</span>
                   </div>
                   <div className="flex justify-between items-center py-2">
-                    <span className="text-gray-600 dark:text-slate-400">- Cash Refunds</span>
+                    <span className="text-gray-600 dark:text-zinc-400">- Cash Refunds</span>
                     <span className="font-medium text-red-500">
                       -{formatMoney(reportData.refundsTotal * (reportData.cashSales / (reportData.totalSales || 1)))}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center py-2 border-t border-gray-200 dark:border-slate-700">
+                  <div className="flex justify-between items-center py-2 border-t border-gray-200 dark:border-zinc-700">
                     <span className="font-semibold text-gray-900 dark:text-white">Expected</span>
                     <span className="font-bold text-gray-900 dark:text-white">{formatMoney(reportData.expectedCash)}</span>
                   </div>
                   
-                  <div className="pt-4 mt-4 border-t border-gray-200 dark:border-slate-700">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                  <div className="pt-4 mt-4 border-t border-gray-200 dark:border-zinc-700">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                       Actual Cash Count
                     </label>
                     <input
@@ -424,7 +424,7 @@ export const ZReportScreen: React.FC = () => {
                       onChange={(e) => setActualCash(e.target.value)}
                       disabled={shiftClosed}
                       placeholder="Enter cash count..."
-                      className="w-full px-4 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-lg font-medium disabled:opacity-60"
+                      className="w-full px-4 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-lg font-medium disabled:opacity-60"
                     />
                     {actualCash && (
                       <div className={`flex items-center justify-between mt-3 p-3 rounded-lg ${
@@ -453,7 +453,7 @@ export const ZReportScreen: React.FC = () => {
             </div>
 
             {/* Refunds & Voids */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+            <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Refunds & Voids</h3>
               <div className="grid grid-cols-2 gap-6">
                 <div className="flex items-center gap-4">
@@ -464,7 +464,7 @@ export const ZReportScreen: React.FC = () => {
                     <div className="text-2xl font-bold text-gray-900 dark:text-white">
                       {reportData.refundsCount} ({formatMoney(reportData.refundsTotal)})
                     </div>
-                    <div className="text-sm text-gray-500 dark:text-slate-400">Refunds</div>
+                    <div className="text-sm text-gray-500 dark:text-zinc-400">Refunds</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
@@ -475,32 +475,32 @@ export const ZReportScreen: React.FC = () => {
                     <div className="text-2xl font-bold text-gray-900 dark:text-white">
                       {reportData.voidsCount} ({formatMoney(reportData.voidsTotal)})
                     </div>
-                    <div className="text-sm text-gray-500 dark:text-slate-400">Voids</div>
+                    <div className="text-sm text-gray-500 dark:text-zinc-400">Voids</div>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Top Products */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+            <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Top Products</h3>
               <div className="space-y-3">
                 {reportData.topProducts.map((product, index) => (
-                  <div key={index} className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-slate-700 last:border-0">
+                  <div key={index} className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-zinc-700 last:border-0">
                     <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 flex items-center justify-center bg-gray-100 dark:bg-slate-700 rounded-full text-xs font-bold text-gray-600 dark:text-slate-400">
+                      <span className="w-6 h-6 flex items-center justify-center bg-gray-100 dark:bg-zinc-700 rounded-full text-xs font-bold text-gray-600 dark:text-zinc-400">
                         {index + 1}
                       </span>
                       <span className="font-medium text-gray-900 dark:text-white">{product.name}</span>
                     </div>
                     <div className="flex items-center gap-6 text-sm">
-                      <span className="text-gray-500 dark:text-slate-400">{product.quantity} sold</span>
+                      <span className="text-gray-500 dark:text-zinc-400">{product.quantity} sold</span>
                       <span className="font-semibold text-gray-900 dark:text-white">{formatMoney(product.revenue)}</span>
                     </div>
                   </div>
                 ))}
                 {reportData.topProducts.length === 0 && (
-                  <p className="text-gray-400 dark:text-slate-500 text-center py-4">No products sold</p>
+                  <p className="text-gray-400 dark:text-zinc-500 text-center py-4">No products sold</p>
                 )}
               </div>
             </div>
@@ -551,12 +551,12 @@ const StatCard: React.FC<{
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+    <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
       <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-3 ${colors[color]}`}>
         <Icon className="w-5 h-5" />
       </div>
       <div className="text-2xl font-bold text-gray-900 dark:text-white">{value}</div>
-      <div className="text-sm text-gray-500 dark:text-slate-400">{label}</div>
+      <div className="text-sm text-gray-500 dark:text-zinc-400">{label}</div>
     </div>
   );
 };
@@ -580,7 +580,7 @@ const PaymentRow: React.FC<{
         <div className={`p-2 rounded-lg ${colors[color]}`}>
           <Icon className="w-4 h-4" />
         </div>
-        <span className="text-gray-600 dark:text-slate-400">{label}</span>
+        <span className="text-gray-600 dark:text-zinc-400">{label}</span>
       </div>
       <span className="font-medium text-gray-900 dark:text-white">{formatMoney(amount)}</span>
     </div>

@@ -33,8 +33,8 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-slate-900 p-4">
-          <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-lg shadow-lg p-6">
+        <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-zinc-900 p-4">
+          <div className="max-w-md w-full bg-white dark:bg-zinc-800 rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/20 rounded-full mb-4">
               <svg
                 className="w-6 h-6 text-red-600 dark:text-red-400"
@@ -55,12 +55,12 @@ export class ErrorBoundary extends Component<Props, State> {
               Something went wrong
             </h2>
             
-            <p className="text-gray-600 dark:text-slate-400 text-center mb-4">
+            <p className="text-gray-600 dark:text-zinc-400 text-center mb-4">
               {this.state.error?.message || 'An unexpected error occurred'}
             </p>
             
-            <div className="bg-gray-50 dark:bg-slate-900/50 rounded p-3 mb-4">
-              <p className="text-xs text-gray-500 dark:text-slate-500 font-mono break-all">
+            <div className="bg-gray-50 dark:bg-zinc-900/50 rounded p-3 mb-4">
+              <p className="text-xs text-gray-500 dark:text-zinc-500 font-mono break-all">
                 {this.state.error?.stack?.split('\n').slice(0, 3).join('\n')}
               </p>
             </div>

@@ -22,7 +22,7 @@ export const ShortcutsHelpModal: React.FC<ShortcutsModalProps> = ({ isOpen, onCl
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden relative">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden relative">
         <div className="p-6 pb-0 flex justify-between items-center">
             <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <Keyboard className="text-blue-500" />
@@ -36,17 +36,17 @@ export const ShortcutsHelpModal: React.FC<ShortcutsModalProps> = ({ isOpen, onCl
         <div className="p-6">
           <div className="space-y-3">
             {shortcuts.map(({ key, action }) => (
-              <div key={key} className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700">
-                <span className="text-gray-700 dark:text-slate-300 font-medium">{action}</span>
-                <kbd className="px-3 py-1.5 bg-white dark:bg-slate-700 text-gray-900 dark:text-white rounded-lg border border-gray-200 dark:border-slate-600 font-mono font-bold shadow-sm text-sm min-w-[2.5rem] text-center">
+              <div key={key} className="flex justify-between items-center p-3 bg-gray-50 dark:bg-zinc-800 rounded-xl border border-gray-100 dark:border-zinc-700">
+                <span className="text-gray-700 dark:text-zinc-300 font-medium">{action}</span>
+                <kbd className="px-3 py-1.5 bg-white dark:bg-zinc-700 text-gray-900 dark:text-white rounded-lg border border-gray-200 dark:border-zinc-600 font-mono font-bold shadow-sm text-sm min-w-[2.5rem] text-center">
                   {key}
                 </kbd>
               </div>
             ))}
           </div>
           
-          <div className="mt-6 pt-4 border-t border-gray-100 dark:border-slate-700 text-center">
-             <p className="text-sm text-gray-500 dark:text-slate-500">
+          <div className="mt-6 pt-4 border-t border-gray-100 dark:border-zinc-700 text-center">
+             <p className="text-sm text-gray-500 dark:text-zinc-500">
                  {t('shortcuts.hint', 'Pro tip: Use a barcode scanner for fastest entry.')}
              </p>
           </div>
