@@ -18,5 +18,8 @@ export * from './DebtService';
 export * from './StockReconciliationService';
 export * from './BatchService';
 export * from './CommissionService';
+export * from './SalesService';
+export * from './StockService';
 export * from './DemoDataService';
+export * from './LegacyImportService';
 export * from './LoginThrottle';

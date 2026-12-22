@@ -1,5 +1,5 @@
 import { db } from '../database';
-import { supabase } from '../database/supabaseClient';
+import { isSupabaseConfigured, supabase } from '../database/supabaseClient';
 import { Sale, StockMovement } from '../types';
 
 class SyncService {
@@ -18,7 +18,8 @@ class SyncService {
     window.addEventListener('online', () => {
       console.log('Network: Online');
       this.isOnline = true;
-      this.syncAll();
+      // Only when auto sync was started on purpose
+      if (this.syncInterval) this.syncAll();
     });
 
     window.addEventListener('offline', () => {
@@ -28,11 +29,17 @@ class SyncService {
   }
 
   /**
-   * Start automatic sync with interval
+   * Start automatic sync with interval. Returns false and does nothing when no
+   * backend is configured.
+   *
+   * The app does not call this yet. Before it can, the server has to apply
+   * stock_movements to products.stock_quantity: pullUpdates replaces the local
+   * product row, so a server that ignores movements would undo local stock changes.
    */
-  startAutoSync(intervalSeconds: number = 300) {
+  startAutoSync(intervalSeconds: number = 300): boolean {
     this.stopAutoSync();
-    
+    if (!isSupabaseConfigured) return false;
+
     console.log(`Starting auto-sync every ${intervalSeconds} seconds`);
     this.syncInterval = setInterval(() => {
       this.syncAll();
@@ -40,6 +47,7 @@ class SyncService {
 
     // Initial sync
     this.syncAll();
+    return true;
   }
 
   /**
@@ -56,7 +64,7 @@ class SyncService {
    * Sync all pending changes to Supabase
    */
   async syncAll(): Promise<void> {
-    if (!this.isOnline || this.isSyncing) {
+    if (!isSupabaseConfigured || !this.isOnline || this.isSyncing) {
       return;
     }
 
@@ -113,6 +121,7 @@ class SyncService {
         // Update last sync timestamp
         const latestTimestamp = products[products.length - 1].updated_at;
         await db.sync_metadata.put({
+          ...lastSync, // keep the row id, `key` is unique
           key: 'last_sync_timestamp',
           value: latestTimestamp,
           updated_at: new Date(),
@@ -125,9 +134,12 @@ class SyncService {
   }
 
   /**
-   * Push local changes to Supabase
+   * Push local changes to Supabase. Every row is written with "insert or ignore"
+   * and marked synced only when it arrived completely, so repeating a push after a
+   * partial failure neither duplicates nor blocks anything.
    */
-  private async pushChanges(): Promise<void> {
+  async pushChanges(): Promise<void> {
+    const failures: unknown[] = [];
     try {
       // Get unsynced sales
       const unsyncedSales = await db.sales
@@ -138,7 +150,7 @@ class SyncService {
       console.log(`Pushing ${unsyncedSales.length} unsynced sales`);
 
       for (const sale of unsyncedSales) {
-        await this.pushSale(sale);
+        await this.pushSale(sale).catch(error => failures.push(error));
       }
 
       // Get unsynced stock movements
@@ -150,8 +162,11 @@ class SyncService {
       console.log(`Pushing ${unsyncedMovements.length} unsynced stock movements`);
 
       for (const movement of unsyncedMovements) {
-        await this.pushStockMovement(movement);
+        await this.pushStockMovement(movement).catch(error => failures.push(error));
       }
+
+      // One bad row must not hold back the others, but the sync still counts as failed
+      if (failures.length > 0) throw failures[0];
     } catch (error) {
       console.error('Push changes failed:', error);
       throw error;
@@ -166,7 +181,7 @@ class SyncService {
       // Insert sale
       const { error: saleError } = await supabase
         .from('sales')
-        .insert({
+        .upsert({
           id: sale.id,
           workspace_id: sale.workspace_id,
           user_id: sale.user_id,
@@ -174,9 +189,7 @@ class SyncService {
           payment_method: sale.payment_method,
           status: sale.status,
           created_at: sale.created_at,
-        })
-        .select()
-        .single();
+        }, { onConflict: 'id', ignoreDuplicates: true });
 
       if (saleError) throw saleError;
 
@@ -184,7 +197,7 @@ class SyncService {
       if (sale.items && sale.items.length > 0) {
         const { error: itemsError } = await supabase
           .from('sale_items')
-          .insert(
+          .upsert(
             sale.items.map((item) => ({
               id: item.id,
               sale_id: sale.id,
@@ -193,7 +206,8 @@ class SyncService {
               cost_snapshot: item.cost_snapshot,
               price_snapshot: item.price_snapshot,
               quantity: item.quantity,
-            }))
+            })),
+            { onConflict: 'id', ignoreDuplicates: true }
           );
 
         if (itemsError) throw itemsError;
@@ -202,6 +216,8 @@ class SyncService {
       // Mark as synced locally
       await db.sales.update(sale.id, {
         synced_at: new Date().toISOString(),
+        _synced: true,
+        _dirty: false,
       });
 
       console.log(`Sale ${sale.id} synced successfully`);
@@ -216,7 +232,7 @@ class SyncService {
    */
   private async pushStockMovement(movement: StockMovement): Promise<void> {
     try {
-      const { error } = await supabase.from('stock_movements').insert({
+      const { error } = await supabase.from('stock_movements').upsert({
         id: movement.id,
         workspace_id: movement.workspace_id,
         product_id: movement.product_id,
@@ -224,13 +240,14 @@ class SyncService {
         reason: movement.reason,
         reference_id: movement.reference_id,
         created_at: movement.created_at,
-      });
+      }, { onConflict: 'id', ignoreDuplicates: true });
 
       if (error) throw error;
 
       // Mark as synced locally
       await db.stock_movements.update(movement.id, {
         synced_at: new Date().toISOString(),
+        _synced: true,
       });
 
       console.log(`Stock movement ${movement.id} synced successfully`);
