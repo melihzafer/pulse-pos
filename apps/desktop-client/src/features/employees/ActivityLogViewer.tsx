@@ -168,9 +168,9 @@ export const ActivityLogViewer: React.FC = () => {
 
   return (
     <RequirePermission permission={['admin.users', 'reports.view']} showAccessDenied>
-      <div className="flex flex-col h-full bg-gray-50 dark:bg-slate-900">
+      <div className="flex flex-col h-full bg-gray-50 dark:bg-zinc-900">
         {/* Header */}
-        <div className="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+        <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg shadow-indigo-500/20">
@@ -178,7 +178,7 @@ export const ActivityLogViewer: React.FC = () => {
               </div>
               <div>
                 <h1 className="text-xl font-bold text-gray-900 dark:text-white">Activity Log</h1>
-                <p className="text-sm text-gray-600 dark:text-slate-400">
+                <p className="text-sm text-gray-600 dark:text-zinc-400">
                   Track all system activities and changes
                 </p>
               </div>
@@ -188,7 +188,7 @@ export const ActivityLogViewer: React.FC = () => {
               className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-colors ${
                 showFilters || hasActiveFilters
                   ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'
-                  : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                  : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
               }`}
             >
               <Filter className="w-5 h-5" />
@@ -207,22 +207,22 @@ export const ActivityLogViewer: React.FC = () => {
               placeholder="Search activities..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-slate-700 border-0 rounded-xl text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border-0 rounded-xl text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-zinc-400 focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
           {/* Filters Panel */}
           {showFilters && (
-            <div className="mt-4 p-4 bg-gray-50 dark:bg-slate-700/50 rounded-xl">
+            <div className="mt-4 p-4 bg-gray-50 dark:bg-zinc-700/50 rounded-xl">
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
                     User
                   </label>
                   <select
                     value={filterUserId}
                     onChange={(e) => setFilterUserId(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-900 dark:text-white"
+                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
                   >
                     <option value="">All Users</option>
                     {users.map(user => (
@@ -233,13 +233,13 @@ export const ActivityLogViewer: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
                     Action
                   </label>
                   <select
                     value={filterAction}
                     onChange={(e) => setFilterAction(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-900 dark:text-white"
+                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
                   >
                     {ACTIONS.map(action => (
                       <option key={action.value} value={action.value}>{action.label}</option>
@@ -247,13 +247,13 @@ export const ActivityLogViewer: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
                     Entity Type
                   </label>
                   <select
                     value={filterEntityType}
                     onChange={(e) => setFilterEntityType(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-900 dark:text-white"
+                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
                   >
                     {ENTITY_TYPES.map(type => (
                       <option key={type.value} value={type.value}>{type.label}</option>
@@ -261,25 +261,25 @@ export const ActivityLogViewer: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
                     From Date
                   </label>
                   <input
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-900 dark:text-white"
+                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
                     To Date
                   </label>
                   <input
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-900 dark:text-white"
+                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -303,11 +303,11 @@ export const ActivityLogViewer: React.FC = () => {
             </div>
           ) : filteredLogs.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-center">
-              <FileText className="w-16 h-16 text-gray-300 dark:text-slate-600 mb-4" />
+              <FileText className="w-16 h-16 text-gray-300 dark:text-zinc-600 mb-4" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                 No activities found
               </h3>
-              <p className="text-gray-600 dark:text-slate-400">
+              <p className="text-gray-600 dark:text-zinc-400">
                 {hasActiveFilters ? 'Try adjusting your filters' : 'Activity will appear here as actions are performed'}
               </p>
             </div>
@@ -315,7 +315,7 @@ export const ActivityLogViewer: React.FC = () => {
             <>
               {/* Results Count */}
               <div className="flex items-center justify-between mb-4">
-                <p className="text-sm text-gray-500 dark:text-slate-400">
+                <p className="text-sm text-gray-500 dark:text-zinc-400">
                   Showing {paginatedLogs.length} of {filteredLogs.length} activities
                 </p>
               </div>
@@ -332,10 +332,10 @@ export const ActivityLogViewer: React.FC = () => {
                       {showDateHeader && (
                         <div className="flex items-center gap-3 py-2">
                           <Calendar className="w-4 h-4 text-gray-400" />
-                          <span className="text-sm font-medium text-gray-500 dark:text-slate-400">
+                          <span className="text-sm font-medium text-gray-500 dark:text-zinc-400">
                             {formatDateHeader(new Date(log.created_at))}
                           </span>
-                          <div className="flex-1 h-px bg-gray-200 dark:bg-slate-700" />
+                          <div className="flex-1 h-px bg-gray-200 dark:bg-zinc-700" />
                         </div>
                       )}
                       <ActivityLogItem
@@ -353,17 +353,17 @@ export const ActivityLogViewer: React.FC = () => {
                   <button
                     onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50"
+                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
-                  <span className="text-sm text-gray-600 dark:text-slate-400">
+                  <span className="text-sm text-gray-600 dark:text-zinc-400">
                     Page {currentPage} of {totalPages}
                   </span>
                   <button
                     onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                     disabled={currentPage === totalPages}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50"
+                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -389,7 +389,7 @@ const ActivityLogItem: React.FC<ActivityLogItemProps> = ({ log, userName }) => {
 
   return (
     <div 
-      className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4 hover:shadow-md transition-shadow cursor-pointer"
+      className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 hover:shadow-md transition-shadow cursor-pointer"
       onClick={() => setExpanded(!expanded)}
     >
       <div className="flex items-center gap-4">
@@ -404,16 +404,16 @@ const ActivityLogItem: React.FC<ActivityLogItemProps> = ({ log, userName }) => {
             <span className="font-medium text-gray-900 dark:text-white">
               {userName}
             </span>
-            <span className="text-gray-500 dark:text-slate-400">
+            <span className="text-gray-500 dark:text-zinc-400">
               {formatAction(log.action)}
             </span>
             {log.entity_type && (
-              <span className="px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400 rounded">
+              <span className="px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400 rounded">
                 {log.entity_type}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 dark:text-slate-500">
+          <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 dark:text-zinc-500">
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
               {new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -430,9 +430,9 @@ const ActivityLogItem: React.FC<ActivityLogItemProps> = ({ log, userName }) => {
 
       {/* Expanded Details */}
       {expanded && log.details && Object.keys(log.details).length > 0 && (
-        <div className="mt-4 pt-4 border-t border-gray-100 dark:border-slate-700">
-          <p className="text-xs font-medium text-gray-500 dark:text-slate-400 mb-2">Details</p>
-          <pre className="text-xs bg-gray-50 dark:bg-slate-700/50 rounded-lg p-3 overflow-x-auto text-gray-700 dark:text-slate-300">
+        <div className="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-700">
+          <p className="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-2">Details</p>
+          <pre className="text-xs bg-gray-50 dark:bg-zinc-700/50 rounded-lg p-3 overflow-x-auto text-gray-700 dark:text-zinc-300">
             {JSON.stringify(log.details, null, 2)}
           </pre>
         </div>

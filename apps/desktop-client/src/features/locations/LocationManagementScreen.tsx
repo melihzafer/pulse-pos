@@ -124,9 +124,9 @@ export const LocationManagementScreen: React.FC = () => {
         {/* Add New Card Placeholder */}
         <button
           onClick={handleAddLocation}
-          className="border-2 border-dashed border-gray-300 dark:border-slate-700 rounded-2xl p-6 flex flex-col items-center justify-center text-gray-400 hover:text-blue-600 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-slate-800/50 transition-all min-h-[200px] group"
+          className="border-2 border-dashed border-gray-300 dark:border-zinc-700 rounded-2xl p-6 flex flex-col items-center justify-center text-gray-400 hover:text-blue-600 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-zinc-800/50 transition-all min-h-[200px] group"
         >
-          <div className="p-4 bg-gray-100 dark:bg-slate-800 rounded-full mb-4 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/30 transition-colors">
+          <div className="p-4 bg-gray-100 dark:bg-zinc-800 rounded-full mb-4 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/30 transition-colors">
             <Plus className="w-8 h-8" />
           </div>
           <span className="font-medium">Add New Location</span>
@@ -153,7 +153,7 @@ interface LocationCardProps {
 
 const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDeactivate }) => {
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 hover:shadow-md transition-all group relative overflow-hidden">
+    <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 hover:shadow-md transition-all group relative overflow-hidden">
       <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-blue-500/5 to-cyan-500/5 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110" />
       
       <div className="flex justify-between items-start mb-6 relative">
@@ -168,7 +168,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDeactiv
         </div>
         <button
           onClick={() => onEdit(location)}
-          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-lg transition-colors"
+          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-zinc-700 rounded-lg transition-colors"
         >
           <Edit2 className="w-4 h-4" />
         </button>
@@ -201,8 +201,8 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDeactiv
         )}
       </div>
 
-      <div className="pt-4 border-t border-gray-100 dark:border-slate-700 flex justify-between items-center relative">
-        <span className="text-xs font-medium px-2 py-1 bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300 rounded">
+      <div className="pt-4 border-t border-gray-100 dark:border-zinc-700 flex justify-between items-center relative">
+        <span className="text-xs font-medium px-2 py-1 bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-gray-300 rounded">
           {location.currency}
         </span>
         <button
@@ -239,12 +239,12 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md shadow-2xl border border-gray-200 dark:border-slate-700">
-        <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl w-full max-w-md shadow-2xl border border-gray-200 dark:border-zinc-700">
+        <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-zinc-700">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
             {location ? 'Edit Location' : 'Add New Location'}
           </h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors text-gray-500">
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors text-gray-500">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -257,7 +257,7 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
-              className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+              className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                          focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               placeholder="e.g., Downtown Store"
             />
@@ -269,7 +269,7 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
               type="text"
               value={formData.address}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+              className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                          focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               placeholder="123 Main St, Sofia"
             />
@@ -282,7 +282,7 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
                 type="tel"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 placeholder="+359 888 123 456"
               />
@@ -294,7 +294,7 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 placeholder="store@example.com"
               />
@@ -308,7 +308,7 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
                 type="text"
                 value={formData.timezone}
                 onChange={(e) => setFormData({ ...formData, timezone: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 placeholder="Europe/Sofia"
               />
@@ -320,7 +320,7 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
                 type="text"
                 value={formData.currency}
                 onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
+                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 placeholder="BGN"
               />
@@ -331,7 +331,7 @@ const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-700 dark:text-white rounded-lg transition-colors"
+              className="flex-1 px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-gray-700 dark:text-white rounded-lg transition-colors"
             >
               Cancel
             </button>

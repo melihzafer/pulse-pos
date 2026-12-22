@@ -209,7 +209,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
       {/* Search Bar */}
       {showSearch && (
         <div className="mb-4 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-400" size={20} />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-400" size={20} />
           <input
             ref={searchInputRef}
             type="text"
@@ -217,12 +217,12 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder={t('pos.searchPlaceholder')}
-            className="w-full pl-10 pr-10 py-3 bg-white/90 dark:bg-slate-800/50 border border-gray-300/80 dark:border-slate-700 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-400 focus:border-transparent shadow-sm focus:shadow-md transition-all"
+            className="w-full pl-10 pr-10 py-3 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-400 focus:border-transparent transition-colors"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-slate-400 dark:hover:text-white transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-zinc-400 dark:hover:text-white transition-colors"
             >
               <X size={20} />
             </button>
@@ -234,7 +234,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
         <div className="flex gap-2 mb-4">
            <button
             onClick={() => setShowSearch(true)}
-            className="flex-1 py-3 bg-white/90 dark:bg-slate-800/50 border border-gray-300/80 dark:border-slate-700 rounded-xl text-gray-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-white hover:border-blue-300 dark:hover:border-blue-500 hover:bg-gradient-to-r hover:from-blue-50/50 hover:to-cyan-50/50 transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2"
+            className="flex-1 py-3 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-gray-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white hover:border-blue-300 dark:hover:border-blue-500 transition-colors flex items-center justify-center gap-2"
           >
             <Search size={20} />
             <span>{t('pos.searchButton')}</span>
@@ -250,8 +250,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
             className={clsx(
               "flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors font-medium",
               activeTab === 'all' 
-                ? "bg-blue-600 text-white shadow-md" 
-                : "bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700"
+                ? "bg-blue-600 text-white" 
+                : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-700 border border-gray-200 dark:border-zinc-700"
             )}
           >
             <LayoutGrid size={18} />
@@ -262,8 +262,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
             className={clsx(
               "flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors font-medium",
               activeTab === 'favorites' 
-                ? "bg-amber-500 text-white shadow-md" 
-                : "bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700"
+                ? "bg-amber-500 text-white" 
+                : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-700 border border-gray-200 dark:border-zinc-700"
             )}
           >
             <Star size={18} />
@@ -273,7 +273,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
       )}
 
       {/* Product Grid */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-4">
+      <div className="flex-1 overflow-y-auto scrollbar-thin grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pb-4 auto-rows-max content-start">
         {filteredProducts.map((product) => {
           const stockQty = product.stock_quantity ?? 0;
           return (
@@ -282,7 +282,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
             onClick={() => onProductClick(product)}
             style={product.is_quick_key && product.quick_key_color ? { borderColor: product.quick_key_color, borderWidth: '2px' } : {}}
             className={clsx(
-              "glass-panel p-4 rounded-xl transition-all duration-200 max-h-48 hover:scale-105  hover:shadow-2xl hover:border-blue-300/80 dark:hover:border-blue-500/50 dark:hover:shadow-blue-500/20 text-left group relative overflow-hidden",
+              "glass-panel p-3 rounded-lg transition-colors max-h-44 hover:border-blue-300 dark:hover:border-blue-500 text-left group relative overflow-hidden",
               stockQty === 0 && "opacity-50 cursor-not-allowed"
             )}
             disabled={stockQty === 0}
@@ -290,7 +290,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
             {/* Favorite Toggle Button */}
             <button
               onClick={(e) => toggleFavorite(e, product)}
-              className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm hover:bg-white dark:hover:bg-slate-700 transition-all z-30 shadow-sm hover:shadow-md group/fav"
+              className="absolute top-2 right-2 p-1.5 rounded-full bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 transition-colors z-30 shadow-sm group/fav"
               title={product.is_quick_key ? t('pos.removeFromFavorites') : t('pos.addToFavorites')}
             >
               <Star 
@@ -299,7 +299,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
                   "transition-all",
                   product.is_quick_key 
                     ? "text-amber-500 fill-amber-500" 
-                    : "text-gray-400 dark:text-slate-500 group-hover/fav:text-amber-400"
+                    : "text-gray-400 dark:text-zinc-500 group-hover/fav:text-amber-400"
                 )}
               />
             </button>
@@ -319,12 +319,12 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
                 style={{ backgroundColor: product.quick_key_color }} 
               />
             )}
-            <h3 className="font-semibold text-gray-900 dark:text-white mb-1 line-clamp-2 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors relative z-10 pr-6">{product.name}</h3>
-            <p className="text-blue-600 dark:text-blue-400 font-mono text-lg font-bold mb-2 group-hover:text-blue-700 dark:group-hover:text-blue-300 relative z-10">
+            <h3 className="font-semibold text-gray-900 dark:text-white mb-1 line-clamp-2 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors relative z-10 pr-6 text-sm">{product.name}</h3>
+            <p className="text-blue-600 dark:text-blue-400 font-mono tabular-nums text-base font-bold mb-1.5 relative z-10">
               {formatMoney(product.sale_price)}
             </p>
-            <div className="flex items-center justify-between text-sm relative z-10">
-              <span className="text-gray-500 dark:text-slate-400">{t('pos.stock')}:</span>
+            <div className="flex items-center justify-between text-xs relative z-10">
+              <span className="text-gray-500 dark:text-zinc-400">{t('pos.stock')}:</span>
               <span className={clsx("font-semibold", getStockColor(stockQty, product.min_stock_level))}>
                 {typeof product.stock_quantity === 'number' ? product.stock_quantity : (
                   <span className="text-amber-600 dark:text-amber-400">No Stock</span>
@@ -332,7 +332,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
               </span>
             </div>
             {product.barcode && (
-              <p className="text-xs text-gray-400 dark:text-slate-500 mt-2 font-mono relative z-10">{product.barcode}</p>
+              <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1 font-mono tabular-nums relative z-10">{product.barcode}</p>
             )}
           </button>
           );
@@ -341,7 +341,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
 
       {filteredProducts.length === 0 && (
         <div className="flex-1 flex items-center justify-center">
-          <p className="text-gray-400 dark:text-slate-500 text-lg">{t('pos.noProducts')}</p>
+          <p className="text-gray-400 dark:text-zinc-500 text-lg">{t('pos.noProducts')}</p>
         </div>
       )}
     </div>

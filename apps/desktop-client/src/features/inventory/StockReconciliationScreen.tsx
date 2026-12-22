@@ -99,7 +99,7 @@ export function StockReconciliationScreen() {
       {activeRecon && (
         <div className="space-y-4">
           {/* Progress */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm text-gray-500">Progress: {activeRecon.counted_products}/{activeRecon.total_products} counted</span>
               <div className="flex gap-2">
@@ -113,7 +113,7 @@ export function StockReconciliationScreen() {
                 </button>
               </div>
             </div>
-            <div className="w-full bg-gray-200 dark:bg-slate-600 rounded-full h-2">
+            <div className="w-full bg-gray-200 dark:bg-zinc-600 rounded-full h-2">
               <div
                 className="bg-blue-600 h-2 rounded-full transition-all"
                 style={{ width: `${activeRecon.total_products > 0 ? (activeRecon.counted_products / activeRecon.total_products) * 100 : 0}%` }}
@@ -129,14 +129,14 @@ export function StockReconciliationScreen() {
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder="Search products..."
-            className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
+            className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
           />
 
           {/* Count Table */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-700">
+                <tr className="border-b border-gray-200 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-700">
                   <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Product</th>
                   <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-gray-400">System Qty</th>
                   <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Counted Qty</th>
@@ -145,7 +145,7 @@ export function StockReconciliationScreen() {
               </thead>
               <tbody>
                 {filteredCounts.map(c => (
-                  <tr key={c.id} className="border-b border-gray-100 dark:border-slate-700">
+                  <tr key={c.id} className="border-b border-gray-100 dark:border-zinc-700">
                     <td className="py-2 px-3">{c.product_name}</td>
                     <td className="py-2 px-3 text-right text-gray-500">{c.system_quantity}</td>
                     <td className="py-2 px-3 text-right">
@@ -153,7 +153,7 @@ export function StockReconciliationScreen() {
                         type="number"
                         value={c.counted_quantity}
                         onChange={(e) => handleUpdateCount(c.id, parseInt(e.target.value) || 0)}
-                        className="w-20 text-right px-2 py-1 border border-gray-200 dark:border-slate-600 rounded bg-white dark:bg-slate-700"
+                        className="w-20 text-right px-2 py-1 border border-gray-200 dark:border-zinc-600 rounded bg-white dark:bg-zinc-700"
                       />
                     </td>
                     <td className={clsx('py-2 px-3 text-right font-medium', c.variance !== 0 ? 'text-red-600' : 'text-gray-500')}>
@@ -169,11 +169,11 @@ export function StockReconciliationScreen() {
 
       {/* History */}
       {!activeRecon && reconciliations.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
           <h3 className="font-medium mb-3">Reconciliation History</h3>
           <div className="space-y-2">
             {reconciliations.map(r => (
-              <div key={r.id} className="flex items-center justify-between py-2 px-3 bg-gray-50 dark:bg-slate-700 rounded-lg text-sm">
+              <div key={r.id} className="flex items-center justify-between py-2 px-3 bg-gray-50 dark:bg-zinc-700 rounded-lg text-sm">
                 <div>
                   <span className="font-medium">{r.started_at ? new Date(r.started_at).toLocaleDateString() : 'Unknown'}</span>
                   <span className={clsx('ml-2 px-2 py-0.5 rounded-full text-xs',

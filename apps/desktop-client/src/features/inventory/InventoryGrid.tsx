@@ -144,43 +144,43 @@ export const InventoryGrid: React.FC = () => {
       {/* Table */}
       <div className="flex-1 overflow-auto rounded-xl">
         <table className="w-full">
-          <thead className="sticky top-0 bg-gradient-to-r from-gray-50 to-blue-50/30 dark:from-slate-900 dark:to-blue-950/30 z-10 backdrop-blur-sm">
-            <tr className="border-b border-gray-200 dark:border-slate-700">
+          <thead className="sticky top-0 bg-gradient-to-r from-gray-50 to-blue-50/30 dark:from-zinc-900 dark:to-blue-950/30 z-10 backdrop-blur-sm">
+            <tr className="border-b border-gray-200 dark:border-zinc-700">
               <th 
                 onClick={() => handleSort('name')}
-                className="text-left p-3 text-sm font-semibold text-gray-600 dark:text-slate-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="text-left p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 {t('inventory.table.name')} {sortField === 'name' && (sortDirection === 'asc' ? '↑' : '↓')}
               </th>
               <th 
                 onClick={() => handleSort('barcode')}
-                className="text-left p-3 text-sm font-semibold text-gray-600 dark:text-slate-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="text-left p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 {t('inventory.table.barcode')} {sortField === 'barcode' && (sortDirection === 'asc' ? '↑' : '↓')}
               </th>
 
               <th 
                 onClick={() => handleSort('stock_quantity')}
-                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-slate-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 {t('inventory.table.stock')} {sortField === 'stock_quantity' && (sortDirection === 'asc' ? '↑' : '↓')}
               </th>
               <th 
                 onClick={() => handleSort('cost_price')}
-                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-slate-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 {t('inventory.table.cost')} {sortField === 'cost_price' && (sortDirection === 'asc' ? '↑' : '↓')}
               </th>
               <th 
                 onClick={() => handleSort('sale_price')}
-                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-slate-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 {t('inventory.table.price')} {sortField === 'sale_price' && (sortDirection === 'asc' ? '↑' : '↓')}
               </th>
-              <th className="text-center p-3 text-sm font-semibold text-gray-600 dark:text-slate-300">
+              <th className="text-center p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300">
                 {t('inventory.table.status')}
               </th>
-              <th className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-slate-300">
+              <th className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300">
                 {t('inventory.table.actions')}
               </th>
             </tr>
@@ -190,15 +190,15 @@ export const InventoryGrid: React.FC = () => {
               const stockQty = product.stock_quantity ?? 0;
               const status = getStockStatus(stockQty, product.min_stock_level);
               return (
-                <tr key={product.id} className="border-b border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/30 transition-colors">
+                <tr key={product.id} className="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/30 transition-colors">
                   <td className="p-3 text-gray-900 dark:text-white font-medium">{product.name}</td>
-                  <td className="p-3 text-gray-500 dark:text-slate-400 font-mono text-sm">{product.barcode || '-'}</td>
+                  <td className="p-3 text-gray-500 dark:text-zinc-400 font-mono text-sm">{product.barcode || '-'}</td>
                   <td className="p-3 text-right font-mono text-gray-900 dark:text-white">
                     {typeof product.stock_quantity === 'number' ? product.stock_quantity : (
                       <span className="text-amber-600 dark:text-amber-400">Stok Yok</span>
                     )}
                   </td>
-                  <td className="p-3 text-right font-mono text-gray-500 dark:text-slate-400">{product.cost_price.toFixed(2)}</td>
+                  <td className="p-3 text-right font-mono text-gray-500 dark:text-zinc-400">{product.cost_price.toFixed(2)}</td>
                   <td className="p-3 text-right font-mono text-blue-600 dark:text-blue-400 font-semibold">{product.sale_price.toFixed(2)}</td>
                   <td className="p-3 text-center">
                     <span className={clsx('px-2 py-1 rounded-lg text-xs font-medium', status.color)}>
@@ -213,21 +213,21 @@ export const InventoryGrid: React.FC = () => {
                           setIsAdjustmentModalOpen(true);
                         }}
                         title="Adjust Stock"
-                        className="p-2 text-gray-400 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                        className="p-2 text-gray-400 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
                       >
                         <PackageMinus size={16} />
                       </button>
                       <button 
                         onClick={() => handleEdit(product)}
                         title="Edit Product"
-                        className="p-2 text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                        className="p-2 text-gray-400 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                       >
                         <Edit2 size={16} />
                       </button>
                       <button 
                         onClick={() => handleDelete(product.id)}
                         title="Delete Product"
-                        className="p-2 text-gray-400 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                        className="p-2 text-gray-400 dark:text-zinc-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
                       >
                         <Trash2 size={16} />
                       </button>
@@ -241,8 +241,8 @@ export const InventoryGrid: React.FC = () => {
 
         {products.length === 0 && (
           <div className="text-center py-12">
-            <p className="text-gray-400 dark:text-slate-500 text-lg">{t('inventory.empty.title')}</p>
-            <p className="text-gray-500 dark:text-slate-600 text-sm mt-2">{t('inventory.empty.subtitle')}</p>
+            <p className="text-gray-400 dark:text-zinc-500 text-lg">{t('inventory.empty.title')}</p>
+            <p className="text-gray-500 dark:text-zinc-600 text-sm mt-2">{t('inventory.empty.subtitle')}</p>
           </div>
         )}
       </div>

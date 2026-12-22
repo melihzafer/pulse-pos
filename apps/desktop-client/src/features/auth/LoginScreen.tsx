@@ -98,35 +98,35 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-zinc-900 p-4">
       <div className="w-full max-w-md">
-        <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-lg p-8 rounded-2xl shadow-2xl border border-white/20 dark:border-slate-700/50">
+        <div className="bg-white dark:bg-zinc-800 p-8 rounded-xl shadow-lg border border-gray-200 dark:border-zinc-700">
           {/* Logo */}
           <div className="flex justify-center mb-8">
-            <div className="w-20 h-20 bg-gradient-to-br from-blue-600 via-cyan-500 to-blue-700 rounded-2xl shadow-lg flex items-center justify-center">
-              <Lock className="w-10 h-10 text-white" />
+            <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center">
+              <Lock className="w-8 h-8 text-white" />
             </div>
           </div>
 
           {/* Header */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-blue-900 to-cyan-900 dark:from-white dark:via-blue-100 dark:to-cyan-100 bg-clip-text text-transparent mb-2">
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
               {t('auth.welcome', 'Welcome to Pulse POS')}
             </h1>
-            <p className="text-gray-600 dark:text-slate-400">
+            <p className="text-gray-500 dark:text-zinc-400 text-sm">
               {t('auth.loginPrompt', 'Sign in to continue')}
             </p>
           </div>
 
           {/* Login Mode Toggle */}
-          <div className="flex mb-6 bg-gray-100 dark:bg-slate-700 rounded-lg p-1">
+          <div className="flex mb-4 bg-gray-100 dark:bg-zinc-700 rounded-lg p-1">
             <button
               type="button"
               onClick={() => setLoginMode('pin')}
-              className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all ${
+              className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
                 loginMode === 'pin'
-                  ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm'
-                  : 'text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-zinc-600 text-blue-600 dark:text-blue-400 shadow-sm'
+                  : 'text-gray-600 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200'
               }`}
             >
               <KeyRound className="w-4 h-4 inline-block mr-2" />
@@ -135,10 +135,10 @@ export const LoginScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setLoginMode('password')}
-              className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all ${
+              className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
                 loginMode === 'password'
-                  ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm'
-                  : 'text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200'
+                  ? 'bg-white dark:bg-zinc-600 text-blue-600 dark:text-blue-400 shadow-sm'
+                  : 'text-gray-600 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200'
               }`}
             >
               <Lock className="w-4 h-4 inline-block mr-2" />
@@ -147,10 +147,10 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {/* Username Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
                 {t('auth.username', 'Username')}
               </label>
               <div className="relative">
@@ -171,7 +171,7 @@ export const LoginScreen: React.FC = () => {
                       else passwordInputRef.current?.focus();
                     }
                   }}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400"
+                  className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400"
                   placeholder={t('auth.enterUsername', 'Enter your username')}
                   autoComplete="username"
                   autoFocus
@@ -183,7 +183,7 @@ export const LoginScreen: React.FC = () => {
             {/* PIN Input (conditional) */}
             {loginMode === 'pin' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
                   {t('auth.pin', 'PIN Code')}
                 </label>
                 <div className="relative">
@@ -195,7 +195,7 @@ export const LoginScreen: React.FC = () => {
                     type="password"
                     value={pin}
                     onChange={handlePinChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 text-2xl tracking-widest text-center"
+                    className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 text-2xl tracking-widest text-center"
                     placeholder="••••••"
                     maxLength={6}
                     inputMode="numeric"
@@ -203,7 +203,7 @@ export const LoginScreen: React.FC = () => {
                     disabled={isLoading}
                   />
                 </div>
-                <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
                   {t('auth.pinHelp', '4-6 digit PIN code')}
                 </p>
               </div>
@@ -212,7 +212,7 @@ export const LoginScreen: React.FC = () => {
             {/* Password Input (conditional) */}
             {loginMode === 'password' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
                   {t('auth.password', 'Password')}
                 </label>
                 <div className="relative">
@@ -227,7 +227,7 @@ export const LoginScreen: React.FC = () => {
                       setPassword(e.target.value);
                       setError('');
                     }}
-                    className="block w-full pl-10 pr-12 py-3 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400"
+                    className="block w-full pl-10 pr-12 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400"
                     placeholder={t('auth.enterPassword', 'Enter your password')}
                     autoComplete="current-password"
                     disabled={isLoading}
@@ -235,7 +235,7 @@ export const LoginScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300"
                   >
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
@@ -255,7 +255,7 @@ export const LoginScreen: React.FC = () => {
             <button
               type="submit"
               disabled={isLoading || !username || (loginMode === 'pin' ? !pin : !password)}
-              className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-500 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold rounded-lg shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isLoading ? (
                 <span className="flex items-center justify-center gap-2">
@@ -281,7 +281,7 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           {/* Footer */}
-          <div className="mt-6 text-center text-sm text-gray-500 dark:text-slate-400">
+          <div className="mt-4 text-center text-sm text-gray-500 dark:text-zinc-400">
             {t('auth.contactAdmin', 'Need help? Contact your administrator')}
           </div>
         </div>

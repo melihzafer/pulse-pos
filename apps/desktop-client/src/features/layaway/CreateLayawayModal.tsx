@@ -202,43 +202,43 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Create Layaway Order</h2>
-            <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+            <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
               Step {step === 'customer' ? '1' : step === 'products' ? '2' : '3'} of 3
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Progress Bar */}
-        <div className="flex items-center px-6 py-3 bg-gray-50 dark:bg-slate-900/50">
+        <div className="flex items-center px-6 py-3 bg-gray-50 dark:bg-zinc-900/50">
           <div className={clsx(
             'flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition-all',
-            step === 'customer' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-slate-400'
+            step === 'customer' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
           )}>
             <User size={16} />
             Customer
           </div>
-          <div className="flex-1 h-px bg-gray-300 dark:bg-slate-600 mx-2" />
+          <div className="flex-1 h-px bg-gray-300 dark:bg-zinc-600 mx-2" />
           <div className={clsx(
             'flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition-all',
-            step === 'products' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-slate-400'
+            step === 'products' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
           )}>
             Products
           </div>
-          <div className="flex-1 h-px bg-gray-300 dark:bg-slate-600 mx-2" />
+          <div className="flex-1 h-px bg-gray-300 dark:bg-zinc-600 mx-2" />
           <div className={clsx(
             'flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition-all',
-            step === 'payment' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-slate-400'
+            step === 'payment' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
           )}>
             Payment
           </div>
@@ -249,7 +249,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
           {step === 'customer' && (
             <div>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Search Customer
                 </label>
                 <div className="relative">
@@ -259,7 +259,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                     value={customerSearch}
                     onChange={(e) => setCustomerSearch(e.target.value)}
                     placeholder="Search by name, email, or phone..."
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     autoFocus
                   />
                 </div>
@@ -270,10 +270,10 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                   <button
                     key={customer.id}
                     onClick={() => handleSelectCustomer(customer)}
-                    className="w-full p-4 text-left border border-gray-200 dark:border-slate-600 rounded-lg hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all"
+                    className="w-full p-4 text-left border border-gray-200 dark:border-zinc-600 rounded-lg hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all"
                   >
                     <div className="font-medium text-gray-900 dark:text-white">{customer.name}</div>
-                    <div className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+                    <div className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
                       {customer.email && <span>{customer.email}</span>}
                       {customer.email && customer.phone && <span className="mx-2">•</span>}
                       {customer.phone && <span>{customer.phone}</span>}
@@ -286,7 +286,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                   </button>
                 ))}
                 {filteredCustomers.length === 0 && (
-                  <div className="text-center py-8 text-gray-400 dark:text-slate-500">
+                  <div className="text-center py-8 text-gray-400 dark:text-zinc-500">
                     No customers found
                   </div>
                 )}
@@ -299,7 +299,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
               {/* Product Search */}
               <div>
                 <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                     Search Products
                   </label>
                   <div className="relative">
@@ -309,7 +309,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
                       placeholder="Search products..."
-                      className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>
@@ -319,12 +319,12 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                     <button
                       key={product.id}
                       onClick={() => handleAddProduct(product)}
-                      className="w-full p-3 text-left border border-gray-200 dark:border-slate-600 rounded-lg hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all"
+                      className="w-full p-3 text-left border border-gray-200 dark:border-zinc-600 rounded-lg hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
                           <div className="font-medium text-gray-900 dark:text-white">{product.name}</div>
-                          <div className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+                          <div className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
                             Stock: {product.stock_quantity || 0} • {formatMoney(product.sale_price)}
                           </div>
                         </div>
@@ -333,7 +333,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                     </button>
                   ))}
                   {filteredProducts.length === 0 && (
-                    <div className="text-center py-8 text-gray-400 dark:text-slate-500">
+                    <div className="text-center py-8 text-gray-400 dark:text-zinc-500">
                       No products found
                     </div>
                   )}
@@ -342,11 +342,11 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
 
               {/* Selected Items */}
               <div>
-                <h3 className="text-sm font-medium text-gray-700 dark:text-slate-300 mb-4">
+                <h3 className="text-sm font-medium text-gray-700 dark:text-zinc-300 mb-4">
                   Selected Items ({layawayItems.length})
                 </h3>
                 {layawayItems.length === 0 ? (
-                  <div className="text-center py-8 text-gray-400 dark:text-slate-500">
+                  <div className="text-center py-8 text-gray-400 dark:text-zinc-500">
                     No items added yet
                   </div>
                 ) : (
@@ -354,14 +354,14 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                     {layawayItems.map((item) => (
                       <div
                         key={item.product.id}
-                        className="p-3 border border-gray-200 dark:border-slate-600 rounded-lg"
+                        className="p-3 border border-gray-200 dark:border-zinc-600 rounded-lg"
                       >
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex-1">
                             <div className="font-medium text-gray-900 dark:text-white text-sm">
                               {item.product.name}
                             </div>
-                            <div className="text-xs text-gray-600 dark:text-slate-400 mt-1">
+                            <div className="text-xs text-gray-600 dark:text-zinc-400 mt-1">
                               {formatMoney(item.unitPrice)} each
                             </div>
                           </div>
@@ -375,7 +375,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => handleUpdateQuantity(item.product.id, item.quantity - 1)}
-                            className="w-8 h-8 flex items-center justify-center border border-gray-300 dark:border-slate-600 rounded text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+                            className="w-8 h-8 flex items-center justify-center border border-gray-300 dark:border-zinc-600 rounded text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
                           >
                             -
                           </button>
@@ -385,13 +385,13 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                             onChange={(e) =>
                               handleUpdateQuantity(item.product.id, parseInt(e.target.value) || 1)
                             }
-                            className="w-16 px-2 py-1 text-center border border-gray-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-gray-900 dark:text-white"
+                            className="w-16 px-2 py-1 text-center border border-gray-300 dark:border-zinc-600 rounded bg-white dark:bg-zinc-700 text-gray-900 dark:text-white"
                             min="1"
                             max={item.product.stock_quantity || 0}
                           />
                           <button
                             onClick={() => handleUpdateQuantity(item.product.id, item.quantity + 1)}
-                            className="w-8 h-8 flex items-center justify-center border border-gray-300 dark:border-slate-600 rounded text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+                            className="w-8 h-8 flex items-center justify-center border border-gray-300 dark:border-zinc-600 rounded text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
                           >
                             +
                           </button>
@@ -410,20 +410,20 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
           {step === 'payment' && (
             <div className="max-w-md mx-auto space-y-6">
               {/* Summary */}
-              <div className="bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4">
-                <h3 className="text-sm font-medium text-gray-700 dark:text-slate-300 mb-3">
+              <div className="bg-gray-50 dark:bg-zinc-900/50 rounded-lg p-4">
+                <h3 className="text-sm font-medium text-gray-700 dark:text-zinc-300 mb-3">
                   Order Summary
                 </h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-600 dark:text-slate-400">Subtotal</span>
+                    <span className="text-gray-600 dark:text-zinc-400">Subtotal</span>
                     <span className="text-gray-900 dark:text-white">{formatMoney(calculateSubtotal())}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-600 dark:text-slate-400">Tax (20%)</span>
+                    <span className="text-gray-600 dark:text-zinc-400">Tax (20%)</span>
                     <span className="text-gray-900 dark:text-white">{formatMoney(calculateTax())}</span>
                   </div>
-                  <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-slate-700 font-medium">
+                  <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-zinc-700 font-medium">
                     <span className="text-gray-900 dark:text-white">Total</span>
                     <span className="text-gray-900 dark:text-white">{formatMoney(calculateTotal())}</span>
                   </div>
@@ -432,7 +432,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
 
               {/* Deposit */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Deposit Percentage (min 20%)
                 </label>
                 <input
@@ -441,9 +441,9 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                   onChange={(e) => setDepositPercentage(Math.max(20, parseInt(e.target.value) || 20))}
                   min="20"
                   max="100"
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <p className="text-sm text-gray-600 dark:text-slate-400 mt-2">
+                <p className="text-sm text-gray-600 dark:text-zinc-400 mt-2">
                   Deposit Amount: <span className="font-medium">{formatMoney(depositAmount)}</span>
                 </p>
                 <p className="text-sm text-amber-600 dark:text-amber-400 mt-1">
@@ -453,7 +453,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
 
               {/* Notes */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                   Notes (Optional)
                 </label>
                 <textarea
@@ -461,7 +461,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Add any special instructions or notes..."
                   rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
             </div>
@@ -469,7 +469,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between p-6 border-t border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900/50">
+        <div className="flex items-center justify-between p-6 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-900/50">
           <button
             onClick={() => {
               if (step === 'customer') {
@@ -480,7 +480,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
                 setStep('products');
               }
             }}
-            className="px-6 py-2 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            className="px-6 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors"
           >
             {step === 'customer' ? 'Cancel' : 'Back'}
           </button>

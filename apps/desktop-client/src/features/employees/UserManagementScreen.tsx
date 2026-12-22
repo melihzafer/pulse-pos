@@ -214,9 +214,9 @@ export const UserManagementScreen: React.FC = () => {
 
   return (
     <RequirePermission permission="admin.users" showAccessDenied>
-      <div className="flex flex-col h-full bg-gray-50 dark:bg-slate-900">
+      <div className="flex flex-col h-full bg-gray-50 dark:bg-zinc-900">
         {/* Header */}
-        <div className="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+        <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg shadow-blue-500/20">
@@ -224,7 +224,7 @@ export const UserManagementScreen: React.FC = () => {
               </div>
               <div>
                 <h1 className="text-xl font-bold text-gray-900 dark:text-white">User Management</h1>
-                <p className="text-sm text-gray-600 dark:text-slate-400">
+                <p className="text-sm text-gray-600 dark:text-zinc-400">
                   Manage employees and access control
                 </p>
               </div>
@@ -248,7 +248,7 @@ export const UserManagementScreen: React.FC = () => {
               placeholder="Search users by name or email..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-slate-700 border-0 rounded-xl text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border-0 rounded-xl text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-zinc-400 focus:ring-2 focus:ring-blue-500"
             />
           </div>
         </div>
@@ -277,11 +277,11 @@ export const UserManagementScreen: React.FC = () => {
             </div>
           ) : filteredUsers.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-center">
-              <Users className="w-16 h-16 text-gray-300 dark:text-slate-600 mb-4" />
+              <Users className="w-16 h-16 text-gray-300 dark:text-zinc-600 mb-4" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                 {searchTerm ? 'No users found' : 'No users yet'}
               </h3>
-              <p className="text-gray-600 dark:text-slate-400 mb-4">
+              <p className="text-gray-600 dark:text-zinc-400 mb-4">
                 {searchTerm ? 'Try adjusting your search term' : 'Add your first user to get started'}
               </p>
               {!searchTerm && canEdit && (
@@ -349,9 +349,9 @@ const UserCard: React.FC<UserCardProps> = ({
   const initials = `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase();
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-2xl border ${
+    <div className={`bg-white dark:bg-zinc-800 rounded-2xl border ${
       user.is_active 
-        ? 'border-gray-200 dark:border-slate-700' 
+        ? 'border-gray-200 dark:border-zinc-700' 
         : 'border-red-200 dark:border-red-800/50'
     } p-4 hover:shadow-lg transition-shadow`}>
       <div className="flex items-center gap-4">
@@ -359,7 +359,7 @@ const UserCard: React.FC<UserCardProps> = ({
         <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-bold ${
           user.is_active 
             ? 'bg-gradient-to-br from-blue-500 to-purple-500 text-white'
-            : 'bg-gray-200 dark:bg-slate-700 text-gray-500 dark:text-slate-400'
+            : 'bg-gray-200 dark:bg-zinc-700 text-gray-500 dark:text-zinc-400'
         }`}>
           {initials}
         </div>
@@ -376,20 +376,20 @@ const UserCard: React.FC<UserCardProps> = ({
               </span>
             )}
           </div>
-          <p className="text-sm text-gray-600 dark:text-slate-400 truncate">{user.email}</p>
+          <p className="text-sm text-gray-600 dark:text-zinc-400 truncate">{user.email}</p>
           <div className="flex items-center gap-3 mt-1.5">
-            <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-slate-500">
+            <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-zinc-500">
               <Shield className="w-3.5 h-3.5" />
               {roleName}
             </span>
             {user.pin_code && (
-              <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-slate-500">
+              <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-zinc-500">
                 <Key className="w-3.5 h-3.5" />
                 PIN Set
               </span>
             )}
             {user.hourly_rate && (
-              <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-slate-500">
+              <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-zinc-500">
                 <Clock className="w-3.5 h-3.5" />
                 ${user.hourly_rate}/hr
               </span>
@@ -516,13 +516,13 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">{title}</h2>
           <button
             onClick={onClose}
-            className="p-2 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -534,14 +534,14 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                     First Name *
                   </label>
                   <input
                     type="text"
                     value={formData.first_name}
                     onChange={(e) => setFormData(prev => ({ ...prev, first_name: e.target.value }))}
-                    className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border ${
+                    className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border ${
                       errors.first_name ? 'border-red-500' : 'border-transparent'
                     } rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500`}
                     placeholder="John"
@@ -551,14 +551,14 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                     Last Name *
                   </label>
                   <input
                     type="text"
                     value={formData.last_name}
                     onChange={(e) => setFormData(prev => ({ ...prev, last_name: e.target.value }))}
-                    className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border ${
+                    className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border ${
                       errors.last_name ? 'border-red-500' : 'border-transparent'
                     } rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500`}
                     placeholder="Doe"
@@ -570,14 +570,14 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   Email *
                 </label>
                 <input
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                  className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border ${
+                  className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border ${
                     errors.email ? 'border-red-500' : 'border-transparent'
                   } rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500`}
                   placeholder="john@example.com"
@@ -589,13 +589,13 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                     Role
                   </label>
                   <select
                     value={formData.role_id}
                     onChange={(e) => setFormData(prev => ({ ...prev, role_id: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border-transparent rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border-transparent rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">No Role</option>
                     {roles.map(role => (
@@ -604,7 +604,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                     PIN Code (4 digits)
                   </label>
                   <input
@@ -614,7 +614,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
                       const val = e.target.value.replace(/\D/g, '').slice(0, 4);
                       setFormData(prev => ({ ...prev, pin_code: val }));
                     }}
-                    className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border ${
+                    className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border ${
                       errors.pin_code ? 'border-red-500' : 'border-transparent'
                     } rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500`}
                     placeholder="1234"
@@ -627,7 +627,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   Hourly Rate ($)
                 </label>
                 <input
@@ -635,7 +635,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
                   step="0.01"
                   value={formData.hourly_rate}
                   onChange={(e) => setFormData(prev => ({ ...prev, hourly_rate: e.target.value }))}
-                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border-transparent rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border-transparent rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                   placeholder="15.00"
                 />
               </div>
@@ -645,7 +645,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
           {(mode === 'create' || isPasswordMode) && (
             <>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   Password *
                 </label>
                 <div className="relative">
@@ -653,7 +653,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                    className={`w-full px-4 py-2.5 pr-12 bg-gray-100 dark:bg-slate-700 border ${
+                    className={`w-full px-4 py-2.5 pr-12 bg-gray-100 dark:bg-zinc-700 border ${
                       errors.password ? 'border-red-500' : 'border-transparent'
                     } rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500`}
                     placeholder="••••••••"
@@ -661,7 +661,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200"
                   >
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
@@ -672,14 +672,14 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   Confirm Password *
                 </label>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={formData.confirmPassword}
                   onChange={(e) => setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                  className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-slate-700 border ${
+                  className={`w-full px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border ${
                     errors.confirmPassword ? 'border-red-500' : 'border-transparent'
                   } rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500`}
                   placeholder="••••••••"
@@ -696,7 +696,7 @@ const UserModal: React.FC<UserModalProps> = ({ mode, user, roles, onClose, onSav
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2.5 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors font-medium"
+              className="flex-1 px-4 py-2.5 bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 rounded-xl hover:bg-gray-200 dark:hover:bg-zinc-600 transition-colors font-medium"
             >
               Cancel
             </button>

@@ -261,7 +261,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+      <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl shadow-lg shadow-purple-500/20">
@@ -269,7 +269,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">Receipt Designer</h1>
-              <p className="text-sm text-gray-600 dark:text-slate-400">
+              <p className="text-sm text-gray-600 dark:text-zinc-400">
                 Customize your receipt templates
               </p>
             </div>
@@ -281,7 +281,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
               className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
                 showPreview 
                   ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400'
-                  : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400'
+                  : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400'
               }`}
             >
               <Eye className="w-4 h-4" />
@@ -307,11 +307,11 @@ export const ReceiptDesignerScreen: React.FC = () => {
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar - Templates & Components */}
-        <div className="w-72 bg-gray-50 dark:bg-slate-900 border-r border-gray-200 dark:border-slate-700 flex flex-col overflow-hidden">
+        <div className="w-72 bg-gray-50 dark:bg-zinc-900 border-r border-gray-200 dark:border-zinc-700 flex flex-col overflow-hidden">
           {/* Template Selector */}
-          <div className="p-4 border-b border-gray-200 dark:border-slate-700">
+          <div className="p-4 border-b border-gray-200 dark:border-zinc-700">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300">Templates</h3>
+              <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300">Templates</h3>
               <button
                 onClick={handleCreateTemplate}
                 className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors"
@@ -330,7 +330,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
                   setSelectedComponentId(null);
                 }
               }}
-              className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+              className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
             >
               {templates.map(template => (
                 <option key={template.id} value={template.id}>
@@ -343,7 +343,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
               <div className="flex items-center gap-1 mt-2">
                 <button
                   onClick={handleDuplicateTemplate}
-                  className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded transition-colors"
+                  className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded transition-colors"
                 >
                   <Copy className="w-3 h-3" />
                   Duplicate
@@ -351,7 +351,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
                 <button
                   onClick={handleSetDefault}
                   disabled={activeTemplate.isDefault}
-                  className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded transition-colors disabled:opacity-50"
+                  className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded transition-colors disabled:opacity-50"
                 >
                   <Check className="w-3 h-3" />
                   Set Default
@@ -368,29 +368,29 @@ export const ReceiptDesignerScreen: React.FC = () => {
 
           {/* Template Settings */}
           {activeTemplate && (
-            <div className="p-4 border-b border-gray-200 dark:border-slate-700">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-3 flex items-center gap-2">
+            <div className="p-4 border-b border-gray-200 dark:border-zinc-700">
+              <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-3 flex items-center gap-2">
                 <Settings className="w-4 h-4" />
                 Settings
               </h3>
               
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-slate-400 mb-1">Template Name</label>
+                  <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Template Name</label>
                   <input
                     type="text"
                     value={activeTemplate.name}
                     onChange={(e) => setActiveTemplate({ ...activeTemplate, name: e.target.value })}
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded"
+                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded"
                   />
                 </div>
                 
                 <div>
-                  <label className="block text-xs text-gray-500 dark:text-slate-400 mb-1">Paper Width</label>
+                  <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Paper Width</label>
                   <select
                     value={activeTemplate.paperWidth}
                     onChange={(e) => setActiveTemplate({ ...activeTemplate, paperWidth: e.target.value as '58mm' | '80mm' })}
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded"
+                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded"
                   >
                     <option value="58mm">58mm (Narrow)</option>
                     <option value="80mm">80mm (Standard)</option>
@@ -403,7 +403,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
           {/* Components List */}
           <div className="flex-1 overflow-y-auto p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300">Components</h3>
+              <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300">Components</h3>
               <div className="relative">
                 <button
                   onClick={() => setShowAddComponent(!showAddComponent)}
@@ -413,12 +413,12 @@ export const ReceiptDesignerScreen: React.FC = () => {
                 </button>
                 
                 {showAddComponent && (
-                  <div className="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 py-1 z-10">
+                  <div className="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-gray-200 dark:border-zinc-700 py-1 z-10">
                     {COMPONENT_TYPES.map(({ type, label, icon: Icon }) => (
                       <button
                         key={type}
                         onClick={() => handleAddComponent(type)}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700"
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
                       >
                         <Icon className="w-4 h-4" />
                         {label}
@@ -437,7 +437,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
                   className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-colors ${
                     selectedComponentId === component.id
                       ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-slate-300'
+                      : 'hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-300'
                   }`}
                 >
                   <GripVertical className="w-3 h-3 text-gray-400" />
@@ -469,7 +469,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
         </div>
 
         {/* Center - Component Editor */}
-        <div className="flex-1 bg-white dark:bg-slate-800 overflow-y-auto p-6">
+        <div className="flex-1 bg-white dark:bg-zinc-800 overflow-y-auto p-6">
           {selectedComponent ? (
             <ComponentEditor
               component={selectedComponent}
@@ -477,7 +477,7 @@ export const ReceiptDesignerScreen: React.FC = () => {
               onDelete={() => handleDeleteComponent(selectedComponent.id)}
             />
           ) : (
-            <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-slate-500">
+            <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-zinc-500">
               <FileText className="w-16 h-16 mb-4 opacity-20" />
               <p className="text-lg">Select a component to edit</p>
               <p className="text-sm">or add a new one from the sidebar</p>
@@ -487,8 +487,8 @@ export const ReceiptDesignerScreen: React.FC = () => {
 
         {/* Right - Live Preview */}
         {showPreview && activeTemplate && (
-          <div className="w-96 bg-gray-100 dark:bg-slate-900 border-l border-gray-200 dark:border-slate-700 p-6 overflow-y-auto">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Live Preview</h3>
+          <div className="w-96 bg-gray-100 dark:bg-zinc-900 border-l border-gray-200 dark:border-zinc-700 p-6 overflow-y-auto">
+            <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-4">Live Preview</h3>
             <div className="flex justify-center">
               <ReceiptPreview template={activeTemplate} scale={0.85} />
             </div>
@@ -521,7 +521,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
               {componentTypeInfo?.label || 'Component'}
             </h2>
-            <p className="text-sm text-gray-500 dark:text-slate-400">
+            <p className="text-sm text-gray-500 dark:text-zinc-400">
               Edit component properties
             </p>
           </div>
@@ -538,14 +538,14 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
         {/* Text Content */}
         {component.type === 'text' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
               Text Content
             </label>
             <textarea
               value={component.content || ''}
               onChange={(e) => onUpdate({ content: e.target.value })}
               rows={3}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
               placeholder="Enter text..."
             />
           </div>
@@ -554,13 +554,13 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
         {/* Dynamic Field Selector */}
         {component.type === 'field' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
               Field
             </label>
             <select
               value={component.field || ''}
               onChange={(e) => onUpdate({ field: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
             >
               {Object.entries(
                 DYNAMIC_FIELDS.reduce((acc, field) => {
@@ -582,7 +582,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
         {/* Spacer Height */}
         {component.type === 'spacer' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
               Height (px)
             </label>
             <input
@@ -591,7 +591,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
               onChange={(e) => onUpdate({ height: parseInt(e.target.value) || 10 })}
               min={5}
               max={50}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
             />
           </div>
         )}
@@ -599,7 +599,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
         {/* Alignment */}
         {!['divider', 'items', 'totals'].includes(component.type) && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
               Alignment
             </label>
             <div className="flex gap-2">
@@ -610,7 +610,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
                   className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
                     component.alignment === align
                       ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                      : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
                   }`}
                 >
                   {align.charAt(0).toUpperCase() + align.slice(1)}
@@ -623,13 +623,13 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
         {/* Font Size */}
         {['text', 'field'].includes(component.type) && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
               Font Size
             </label>
             <select
               value={component.fontSize || 'normal'}
               onChange={(e) => onUpdate({ fontSize: e.target.value as ReceiptComponent['fontSize'] })}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
             >
               <option value="small">Small</option>
               <option value="normal">Normal</option>
@@ -642,7 +642,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
         {/* Text Style */}
         {['text', 'field'].includes(component.type) && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
               Style
             </label>
             <div className="flex gap-2">
@@ -651,7 +651,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
                 className={`flex-1 py-2 px-3 rounded-lg text-sm font-bold transition-colors ${
                   component.bold
                     ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300'
+                    : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
                 }`}
               >
                 Bold
@@ -661,7 +661,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
                 className={`flex-1 py-2 px-3 rounded-lg text-sm italic transition-colors ${
                   component.italic
                     ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300'
+                    : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
                 }`}
               >
                 Italic
@@ -671,7 +671,7 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
                 className={`flex-1 py-2 px-3 rounded-lg text-sm underline transition-colors ${
                   component.underline
                     ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300'
+                    : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
                 }`}
               >
                 Underline
@@ -682,13 +682,13 @@ const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, 
 
         {/* Conditional Display */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+          <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
             Show When
           </label>
           <select
             value={component.showIf || ''}
             onChange={(e) => onUpdate({ showIf: e.target.value || undefined })}
-            className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm"
+            className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
           >
             {CONDITION_OPTIONS.map(option => (
               <option key={option.value} value={option.value}>{option.label}</option>

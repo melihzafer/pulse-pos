@@ -86,9 +86,9 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   if (loading || !order) {
     return (
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-8">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl p-8">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="text-gray-600 dark:text-slate-400 mt-4 text-center">Loading...</p>
+          <p className="text-gray-600 dark:text-zinc-400 mt-4 text-center">Loading...</p>
         </div>
       </div>
     );
@@ -96,21 +96,21 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl w-full max-w-md">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/30 dark:to-teal-900/30 rounded-lg flex items-center justify-center">
               <DollarSign size={20} className="text-emerald-600 dark:text-emerald-400" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">Record Payment</h2>
-              <p className="text-sm text-gray-600 dark:text-slate-400">{order.order_number}</p>
+              <p className="text-sm text-gray-600 dark:text-zinc-400">{order.order_number}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
           >
             <X size={20} />
           </button>
@@ -130,7 +130,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
           {/* Amount Input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
               Payment Amount (EUR)
             </label>
             <input
@@ -141,7 +141,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               min="0.01"
               max={order.balance_due}
               placeholder="Enter amount..."
-              className="w-full px-4 py-3 text-lg border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-4 py-3 text-lg border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               autoFocus
               required
             />
@@ -149,28 +149,28 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
           {/* Quick Amount Buttons */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
               Quick Amounts
             </label>
             <div className="grid grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => setQuickAmount(25)}
-                className="px-3 py-2 text-sm bg-gray-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 text-gray-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg transition-colors font-medium"
+                className="px-3 py-2 text-sm bg-gray-100 dark:bg-zinc-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 text-gray-700 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg transition-colors font-medium"
               >
                 25%
               </button>
               <button
                 type="button"
                 onClick={() => setQuickAmount(50)}
-                className="px-3 py-2 text-sm bg-gray-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 text-gray-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg transition-colors font-medium"
+                className="px-3 py-2 text-sm bg-gray-100 dark:bg-zinc-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 text-gray-700 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg transition-colors font-medium"
               >
                 50%
               </button>
               <button
                 type="button"
                 onClick={() => setQuickAmount(75)}
-                className="px-3 py-2 text-sm bg-gray-100 dark:bg-slate-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 text-gray-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg transition-colors font-medium"
+                className="px-3 py-2 text-sm bg-gray-100 dark:bg-zinc-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 text-gray-700 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg transition-colors font-medium"
               >
                 75%
               </button>
@@ -186,7 +186,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
           {/* Notes */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
               Notes (Optional)
             </label>
             <textarea
@@ -194,7 +194,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add payment notes..."
               rows={3}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
@@ -220,7 +220,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-6 py-3 text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors font-medium"
+              className="flex-1 px-6 py-3 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors font-medium"
             >
               Cancel
             </button>

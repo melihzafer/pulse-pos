@@ -277,11 +277,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
+        <div className="p-4 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center bg-gray-50 dark:bg-zinc-800/50">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('payment.title')}</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white">
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white">
             <X size={24} />
           </button>
         </div>
@@ -290,7 +290,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
         <div className="p-6 space-y-6 overflow-y-auto scrollbar-thin">
           {/* Total Amount & Currency Toggle */}
           <div className="text-center relative">
-            <p className="text-sm text-gray-500 dark:text-slate-400 mb-1">{t('payment.totalAmount')}</p>
+            <p className="text-sm text-gray-500 dark:text-zinc-400 mb-1">{t('payment.totalAmount')}</p>
 
             <div className="flex flex-col items-center">
               <p className="text-4xl font-bold text-blue-600 dark:text-blue-400 font-mono">
@@ -299,7 +299,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
 
               {enableDualCurrencyDisplay && (
                 <div className="flex items-center gap-2 mt-1 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-full">
-                  <span className="text-lg font-semibold text-gray-600 dark:text-slate-300 font-mono">
+                  <span className="text-lg font-semibold text-gray-600 dark:text-zinc-300 font-mono">
                     {formatAmount(totalInBgn, 'BGN')}
                   </span>
                   <span className="text-xs text-gray-400">
@@ -337,7 +337,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
               </div>
               {giftCardRedemptions.map((gc, idx) => (
                 <div key={idx} className="flex justify-between items-center text-sm">
-                  <span className="font-mono text-gray-600 dark:text-slate-400">{gc.cardNumber}</span>
+                  <span className="font-mono text-gray-600 dark:text-zinc-400">{gc.cardNumber}</span>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-purple-700 dark:text-purple-300">-{formatAmount(gc.amount, 'EUR')}</span>
                     <button
@@ -354,7 +354,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                 </div>
               ))}
               <div className="pt-2 border-t border-purple-200 dark:border-purple-800 flex justify-between font-bold">
-                <span className="text-gray-700 dark:text-slate-300">{t('giftCard.totalApplied', 'Total Applied')}</span>
+                <span className="text-gray-700 dark:text-zinc-300">{t('giftCard.totalApplied', 'Total Applied')}</span>
                 <span className="text-purple-700 dark:text-purple-300">-{formatAmount(giftCardTotal, 'EUR')}</span>
               </div>
             </div>
@@ -385,7 +385,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
               </div>
               {storeCreditApplied > 0 && (
                 <div className="flex justify-between items-center text-sm pt-2 border-t border-emerald-200 dark:border-emerald-800">
-                  <span className="text-gray-600 dark:text-slate-400">{t('storeCredit.applied', 'Applied')}</span>
+                  <span className="text-gray-600 dark:text-zinc-400">{t('storeCredit.applied', 'Applied')}</span>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-emerald-700 dark:text-emerald-300">
                       -{formatAmount(storeCreditApplied, 'EUR')}
@@ -422,7 +422,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                 "p-3 rounded-xl border-2 flex flex-col items-center gap-2 transition-all",
                 method === 'cash'
                   ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                  : "border-gray-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-slate-600 text-gray-600 dark:text-slate-400"
+                  : "border-gray-200 dark:border-zinc-700 hover:border-blue-300 dark:hover:border-slate-600 text-gray-600 dark:text-zinc-400"
               )}
             >
               <Banknote size={24} />
@@ -434,7 +434,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                 "p-3 rounded-xl border-2 flex flex-col items-center gap-2 transition-all",
                 method === 'card'
                   ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                  : "border-gray-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-slate-600 text-gray-600 dark:text-slate-400"
+                  : "border-gray-200 dark:border-zinc-700 hover:border-blue-300 dark:hover:border-slate-600 text-gray-600 dark:text-zinc-400"
               )}
             >
               <CreditCard size={24} />
@@ -446,7 +446,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                 "p-3 rounded-xl border-2 flex flex-col items-center gap-2 transition-all",
                 method === 'split'
                   ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                  : "border-gray-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-slate-600 text-gray-600 dark:text-slate-400"
+                  : "border-gray-200 dark:border-zinc-700 hover:border-blue-300 dark:hover:border-slate-600 text-gray-600 dark:text-zinc-400"
               )}
             >
               <PieChart size={24} />
@@ -458,7 +458,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
           {method === 'cash' && (
             <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   {t('payment.amountTendered')} (EUR)
                 </label>
                 <div className="relative">
@@ -468,16 +468,16 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                     value={amountTendered}
                     onChange={(e) => setAmountTendered(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    className="w-full pl-4 pr-4 py-3 text-lg bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none dark:text-white font-mono"
+                    className="w-full pl-4 pr-4 py-3 text-lg bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none dark:text-white font-mono"
                     placeholder="0.00"
                     step="0.01"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-between items-center p-4 bg-gray-50 dark:bg-slate-800 rounded-xl relative overflow-hidden">
+              <div className="flex justify-between items-center p-4 bg-gray-50 dark:bg-zinc-800 rounded-xl relative overflow-hidden">
                 <div className="flex items-center gap-2 z-10">
-                  <span className="text-gray-600 dark:text-slate-400 font-medium">{t('payment.change')}</span>
+                  <span className="text-gray-600 dark:text-zinc-400 font-medium">{t('payment.change')}</span>
                 </div>
                 <div className="flex flex-col items-end z-10">
                   <span className={clsx(
@@ -488,7 +488,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                   </span>
 
                   {enableDualCurrencyDisplay && changeInEur > 0 && (
-                    <span className="text-sm font-mono text-gray-500 dark:text-slate-500">
+                    <span className="text-sm font-mono text-gray-500 dark:text-zinc-500">
                       ~ {formatAmount(changeInBgn, 'BGN')}
                     </span>
                   )}
@@ -501,7 +501,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
           {method === 'split' && (
             <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="flex justify-between items-center p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
-                <span className="font-medium text-gray-700 dark:text-slate-300">{t('payment.remaining')}</span>
+                <span className="font-medium text-gray-700 dark:text-zinc-300">{t('payment.remaining')}</span>
                 <span className={clsx("font-bold font-mono text-xl", remainingAmount > 0.01 ? "text-blue-600 dark:text-blue-400" : "text-green-600 dark:text-green-400")}>
                   {formatAmount(remainingAmount, 'EUR')}
                 </span>
@@ -510,8 +510,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
               {/* List of payments */}
               <div className="space-y-2 max-h-40 overflow-y-auto">
                 {splitPayments.map((p, i) => (
-                  <div key={i} className="flex justify-between items-center p-2 border border-gray-200 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/50">
-                    <div className="flex items-center gap-2 text-gray-700 dark:text-slate-300">
+                  <div key={i} className="flex justify-between items-center p-2 border border-gray-200 dark:border-zinc-700 rounded-lg bg-gray-50 dark:bg-zinc-800/50">
+                    <div className="flex items-center gap-2 text-gray-700 dark:text-zinc-300">
                       {p.method === 'cash' ? <Banknote size={16} /> : <CreditCard size={16} />}
                       <span className="capitalize">{t(`payment.${p.method}`)}</span>
                     </div>
@@ -531,7 +531,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                   <select 
                     value={splitMethod} 
                     onChange={(e) => setSplitMethod(e.target.value as PaymentMethod)}
-                    className="p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
+                    className="p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="cash">{t('payment.cash')}</option>
                     <option value="card">{t('payment.card')}</option>
@@ -541,7 +541,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
                     type="number"
                     value={splitAmount}
                     onChange={(e) => setSplitAmount(e.target.value)}
-                    className="flex-1 p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                    className="flex-1 p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 font-mono"
                     placeholder={remainingAmount.toFixed(2)}
                     step="0.01"
                   />
@@ -559,14 +559,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50">
+        <div className="p-4 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50">
           <button
             onClick={handleComplete}
             disabled={!canComplete || isProcessing}
             className={clsx(
               "w-full py-3 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all",
               !canComplete || isProcessing
-                ? "bg-gray-300 dark:bg-slate-700 text-gray-500 dark:text-slate-500 cursor-not-allowed"
+                ? "bg-gray-300 dark:bg-zinc-700 text-gray-500 dark:text-zinc-500 cursor-not-allowed"
                 : "bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white shadow-lg hover:shadow-xl"
             )}
           >

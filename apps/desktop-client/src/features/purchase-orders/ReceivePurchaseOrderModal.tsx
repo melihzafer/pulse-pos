@@ -115,9 +115,9 @@ export function ReceivePurchaseOrderModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
         {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+        <div className="sticky top-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
           <div className="flex items-center space-x-3">
             <div className="p-2 bg-green-100 dark:bg-green-900/20 rounded-lg">
               <Package className="w-5 h-5 text-green-600 dark:text-green-400" />
@@ -126,7 +126,7 @@ export function ReceivePurchaseOrderModal({
               <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
                 Receive Items - {purchaseOrder.po_number}
               </h2>
-              <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+              <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
                 Scan or enter quantities as items are received
               </p>
             </div>
@@ -142,8 +142,8 @@ export function ReceivePurchaseOrderModal({
           ) : (
             <>
               {/* Quick Actions */}
-              <div className="flex items-center justify-between bg-gray-50 dark:bg-slate-900/50 rounded-lg p-4">
-                <div className="text-sm text-gray-600 dark:text-slate-400">
+              <div className="flex items-center justify-between bg-gray-50 dark:bg-zinc-900/50 rounded-lg p-4">
+                <div className="text-sm text-gray-600 dark:text-zinc-400">
                   Total items to receive: <span className="font-semibold text-gray-900 dark:text-white">{totalToReceive}</span>
                 </div>
                 <button
@@ -175,28 +175,28 @@ export function ReceivePurchaseOrderModal({
                 <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
                   Items to Receive
                 </h3>
-                <div className="border border-gray-200 dark:border-slate-700 rounded-lg overflow-hidden">
+                <div className="border border-gray-200 dark:border-zinc-700 rounded-lg overflow-hidden">
                   <table className="w-full">
-                    <thead className="bg-gray-50 dark:bg-slate-900/50">
+                    <thead className="bg-gray-50 dark:bg-zinc-900/50">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400">
                           Product
                         </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
                           Ordered
                         </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
                           Already Received
                         </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
                           Remaining
                         </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
                           Receive Now
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
+                    <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
                       {items.map((item) => {
                         const remaining = item.quantityOrdered - item.quantityReceived;
                         return (
@@ -227,7 +227,7 @@ export function ReceivePurchaseOrderModal({
                                 min="0"
                                 max={remaining}
                                 disabled={remaining === 0}
-                                className="w-20 px-2 py-1 text-center border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-20 px-2 py-1 text-center border border-gray-300 dark:border-zinc-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                               />
                             </td>
                           </tr>
@@ -240,24 +240,24 @@ export function ReceivePurchaseOrderModal({
 
               {/* Notes */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   Receiving Notes
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                   placeholder="Any notes about this delivery (damage, delays, quality issues, etc.)"
                 />
               </div>
 
               {/* Actions */}
-              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-slate-700">
+              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                  className="px-4 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                 >
                   Cancel
                 </button>

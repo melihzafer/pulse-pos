@@ -67,15 +67,15 @@ export const Alert: React.FC<AlertProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
-        className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full border-2 border-gray-200 dark:border-slate-700 animate-in zoom-in duration-200"
+        className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl max-w-md w-full border-2 border-gray-200 dark:border-zinc-700 animate-in zoom-in duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">{title}</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-slate-700"
+            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-zinc-700"
           >
             <X size={24} />
           </button>
@@ -94,12 +94,12 @@ export const Alert: React.FC<AlertProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex gap-3 p-6 border-t border-gray-200 dark:border-slate-700">
+        <div className="flex gap-3 p-6 border-t border-gray-200 dark:border-zinc-700">
           {type === 'confirm' || onConfirm ? (
             <>
               <button
                 onClick={onClose}
-                className="flex-1 px-4 py-3 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 rounded-xl font-medium transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                className="flex-1 px-4 py-3 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-zinc-700 hover:bg-gray-200 dark:hover:bg-zinc-600 rounded-xl font-medium transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
               >
                 {cancelText || t('common.cancel')}
               </button>

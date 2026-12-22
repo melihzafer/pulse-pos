@@ -4,6 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { Package, TrendingUp, DollarSign } from 'lucide-react';
 import { db, formatCurrency } from '@pulse/core-logic';
 import { isWithinInterval } from 'date-fns';
+import { getChartColors } from '../../../lib/chartColors';
 
 interface TopProductsChartProps {
   dateRange: { start: Date; end: Date };
@@ -24,7 +25,10 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('revenue');
 
-  const loadData = React.useCallback(async () => {
+  const isDark = document.documentElement.classList.contains('dark');
+  const colors = getChartColors(isDark);
+
+  const loadData= React.useCallback(async () => {
     setLoading(true);
     try {
       // Get all sales within date range
@@ -90,10 +94,10 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded w-1/3" />
-          <div className="h-96 bg-gray-200 dark:bg-slate-700 rounded" />
+          <div className="h-8 bg-gray-200 dark:bg-zinc-700 rounded w-1/3" />
+          <div className="h-96 bg-gray-200 dark:bg-zinc-700 rounded" />
         </div>
       </div>
     );
@@ -129,7 +133,7 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+    <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -147,7 +151,7 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
               viewMode === 'quantity'
                 ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
             }`}
           >
             {t('analytics.topProducts.volume')}
@@ -157,7 +161,7 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
               viewMode === 'revenue'
                 ? 'bg-green-600 text-white'
-                : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
             }`}
           >
             {t('analytics.topProducts.revenue')}
@@ -167,7 +171,7 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
             className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
               viewMode === 'profit'
                 ? 'bg-purple-600 text-white'
-                : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
             }`}
           >
             {t('analytics.topProducts.profit')}
@@ -187,10 +191,10 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
         <div className="h-96">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={getChartData()} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" stroke={colors.gridLine} />
               <XAxis
                 type="number"
-                stroke="#6b7280"
+                stroke={colors.muted}
                 style={{ fontSize: '12px' }}
                 tickFormatter={(value: number) => viewMode === 'quantity' ? String(value) : formatCurrency(value)}
               />
@@ -198,20 +202,20 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
                 dataKey="name"
                 type="category"
                 width={150}
-                stroke="#6b7280"
+                stroke={colors.muted}
                 style={{ fontSize: '12px' }}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#fff',
-                  border: '1px solid #e5e7eb',
+                  backgroundColor: colors.background,
+                  border: `1px solid ${colors.border}`,
                   borderRadius: '8px',
                 }}
                 formatter={(value: number) => [getValueFormatter(value), '']}
               />
               <Bar
                 dataKey="value"
-                fill={viewMode === 'quantity' ? '#3b82f6' : viewMode === 'revenue' ? '#10b981' : '#8b5cf6'}
+                fill={viewMode === 'quantity' ? colors.primary : viewMode === 'revenue' ? colors.success : colors.series[6]}
                 radius={[0, 8, 8, 0]}
               />
             </BarChart>
@@ -221,10 +225,10 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
 
       {/* Data Table */}
       {data.length > 0 && (
-        <div className="mt-6 pt-6 border-t border-gray-200 dark:border-slate-700 overflow-x-auto">
+        <div className="mt-6 pt-6 border-t border-gray-200 dark:border-zinc-700 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-slate-700">
+              <tr className="text-left text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-zinc-700">
                 <th className="pb-3 font-semibold">{t('analytics.topProducts.product')}</th>
                 <th className="pb-3 font-semibold text-right">{t('analytics.topProducts.qtySold')}</th>
                 <th className="pb-3 font-semibold text-right">{t('analytics.topProducts.revenue')}</th>
@@ -236,7 +240,7 @@ export const TopProductsChart: React.FC<TopProductsChartProps> = ({ dateRange })
               {data.map((product, index) => (
                 <tr
                   key={index}
-                  className="border-b border-gray-100 dark:border-slate-700 last:border-0"
+                  className="border-b border-gray-100 dark:border-zinc-700 last:border-0"
                 >
                   <td className="py-3 text-gray-900 dark:text-white font-medium">
                     {product.name}

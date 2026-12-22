@@ -45,7 +45,7 @@ export const AnalyticsScreen: React.FC = () => {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex gap-2 mb-6 border-b border-gray-200 dark:border-slate-700">
+      <div className="flex gap-2 mb-6 border-b border-gray-200 dark:border-zinc-700">
         {tabs.map((tab) => (
           <button
             key={tab.id}

@@ -136,9 +136,9 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
         {/* Header */}
-        <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20">
+        <div className="p-4 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20">
           <div className="flex items-center gap-2">
             <Gift className="text-purple-600 dark:text-purple-400" size={24} />
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">
@@ -147,7 +147,7 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white"
+            className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white"
           >
             <X size={24} />
           </button>
@@ -157,7 +157,7 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
         <div className="p-6 space-y-4">
           {/* Card Number Input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
               {t('giftCard.cardNumber', 'Gift Card Number')}
             </label>
             <div className="flex gap-2">
@@ -168,7 +168,7 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
                 onChange={(e) => setCardNumber(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="GC1234567890"
-                className="flex-1 px-4 py-3 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none dark:text-white font-mono"
+                className="flex-1 px-4 py-3 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none dark:text-white font-mono"
                 disabled={checking}
               />
               <button
@@ -177,7 +177,7 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
                 className={clsx(
                   "px-4 py-3 rounded-xl font-medium transition-colors flex items-center gap-2",
                   checking || !cardNumber.trim()
-                    ? "bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed"
+                    ? "bg-gray-200 dark:bg-zinc-700 text-gray-400 dark:text-zinc-500 cursor-not-allowed"
                     : "bg-purple-600 hover:bg-purple-700 text-white"
                 )}
               >
@@ -225,7 +225,7 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
           {/* Amount Input */}
           {cardFound && cardActive && cardBalance !== null && cardBalance > 0 && (
             <div className="animate-in fade-in slide-in-from-top-2 duration-200">
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                 {t('giftCard.amountToRedeem', 'Amount to Redeem')}
               </label>
               <div className="relative">
@@ -237,13 +237,13 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
                   placeholder="0.00"
                   step="0.01"
                   max={Math.min(cardBalance, maxAmount)}
-                  className="w-full px-4 py-3 pr-12 text-lg bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none dark:text-white font-mono"
+                  className="w-full px-4 py-3 pr-12 text-lg bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none dark:text-white font-mono"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400 font-medium">
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-zinc-400 font-medium">
                   BGN
                 </span>
               </div>
-              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
                 {t('giftCard.maxRedeemable', {
                   defaultValue: 'Max: {{max}} BGN',
                   max: Math.min(cardBalance, maxAmount).toFixed(2),
@@ -262,10 +262,10 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50 flex gap-3">
+        <div className="p-4 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50 flex gap-3">
           <button
             onClick={onClose}
-            className="flex-1 py-3 px-4 border-2 border-gray-300 dark:border-slate-600 rounded-xl font-semibold text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
+            className="flex-1 py-3 px-4 border-2 border-gray-300 dark:border-zinc-600 rounded-xl font-semibold text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 transition-colors"
           >
             {t('common.cancel', 'Cancel')}
           </button>
@@ -277,7 +277,7 @@ export const GiftCardRedeemModal: React.FC<GiftCardRedeemModalProps> = ({
             className={clsx(
               "flex-1 py-3 px-4 rounded-xl font-semibold transition-colors",
               !cardFound || !cardActive || cardBalance === null || cardBalance <= 0 || !amount || parseFloat(amount) <= 0
-                ? "bg-gray-300 dark:bg-slate-700 text-gray-500 dark:text-slate-500 cursor-not-allowed"
+                ? "bg-gray-300 dark:bg-zinc-700 text-gray-500 dark:text-zinc-500 cursor-not-allowed"
                 : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white shadow-lg"
             )}
           >

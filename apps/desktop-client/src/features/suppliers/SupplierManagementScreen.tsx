@@ -72,9 +72,9 @@ export function SupplierManagementScreen() {
   const activeSuppliers = filteredSuppliers.filter((s) => s.is_active);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900">
+    <div className="min-h-screen bg-gray-50 dark:bg-zinc-900">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
@@ -85,7 +85,7 @@ export function SupplierManagementScreen() {
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
                   {t('Supplier Management')}
                 </h1>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+                <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
                   Manage suppliers and purchase orders
                 </p>
               </div>
@@ -111,22 +111,22 @@ export function SupplierManagementScreen() {
                 placeholder="Search suppliers by name, contact, email, or phone..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
+                className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
               />
             </div>
           </div>
 
           {/* Stats */}
           <div className="mt-4 flex items-center space-x-4 text-sm">
-            <span className="text-gray-600 dark:text-slate-400">
+            <span className="text-gray-600 dark:text-zinc-400">
               Total Suppliers: <span className="font-semibold text-gray-900 dark:text-white">{suppliers.length}</span>
             </span>
             <span className="text-gray-400">|</span>
-            <span className="text-gray-600 dark:text-slate-400">
+            <span className="text-gray-600 dark:text-zinc-400">
               Active: <span className="font-semibold text-green-600">{activeSuppliers.length}</span>
             </span>
             <span className="text-gray-400">|</span>
-            <span className="text-gray-600 dark:text-slate-400">
+            <span className="text-gray-600 dark:text-zinc-400">
               Inactive: <span className="font-semibold text-red-600">{suppliers.length - activeSuppliers.length}</span>
             </span>
           </div>
@@ -141,11 +141,11 @@ export function SupplierManagementScreen() {
           </div>
         ) : activeSuppliers.length === 0 ? (
           <div className="text-center py-12">
-            <Truck className="w-16 h-16 mx-auto text-gray-400 dark:text-slate-600 mb-4" />
+            <Truck className="w-16 h-16 mx-auto text-gray-400 dark:text-zinc-600 mb-4" />
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
               {searchQuery ? 'No suppliers found' : 'No suppliers yet'}
             </h3>
-            <p className="text-gray-600 dark:text-slate-400 mb-4">
+            <p className="text-gray-600 dark:text-zinc-400 mb-4">
               {searchQuery ? 'Try a different search query' : 'Get started by adding your first supplier'}
             </p>
             {!searchQuery && (
@@ -170,17 +170,17 @@ export function SupplierManagementScreen() {
               return (
                 <div
                   key={supplier.id}
-                  className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 hover:shadow-lg transition-shadow"
+                  className="bg-white dark:bg-zinc-800 rounded-lg border border-gray-200 dark:border-zinc-700 hover:shadow-lg transition-shadow"
                 >
                   {/* Card Header */}
-                  <div className="p-6 border-b border-gray-200 dark:border-slate-700">
+                  <div className="p-6 border-b border-gray-200 dark:border-zinc-700">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
                           {supplier.name}
                         </h3>
                         {supplier.contact_person && (
-                          <p className="text-sm text-gray-600 dark:text-slate-400">
+                          <p className="text-sm text-gray-600 dark:text-zinc-400">
                             {supplier.contact_person}
                           </p>
                         )}
@@ -191,10 +191,10 @@ export function SupplierManagementScreen() {
                             setSelectedSupplier(supplier);
                             setIsAddModalOpen(true);
                           }}
-                          className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                          className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                           title="Edit"
                         >
-                          <Edit2 className="w-4 h-4 text-gray-600 dark:text-slate-400" />
+                          <Edit2 className="w-4 h-4 text-gray-600 dark:text-zinc-400" />
                         </button>
                         <button
                           onClick={() => handleDeleteSupplier(supplier.id)}
@@ -208,23 +208,23 @@ export function SupplierManagementScreen() {
                   </div>
 
                   {/* Contact Info */}
-                  <div className="p-6 space-y-3 border-b border-gray-200 dark:border-slate-700">
+                  <div className="p-6 space-y-3 border-b border-gray-200 dark:border-zinc-700">
                     {supplier.email && (
                       <div className="flex items-center space-x-3 text-sm">
                         <Mail className="w-4 h-4 text-gray-400" />
-                        <span className="text-gray-700 dark:text-slate-300">{supplier.email}</span>
+                        <span className="text-gray-700 dark:text-zinc-300">{supplier.email}</span>
                       </div>
                     )}
                     {supplier.phone && (
                       <div className="flex items-center space-x-3 text-sm">
                         <Phone className="w-4 h-4 text-gray-400" />
-                        <span className="text-gray-700 dark:text-slate-300">{supplier.phone}</span>
+                        <span className="text-gray-700 dark:text-zinc-300">{supplier.phone}</span>
                       </div>
                     )}
                     {supplier.address && (
                       <div className="flex items-start space-x-3 text-sm">
                         <MapPin className="w-4 h-4 text-gray-400 mt-0.5" />
-                        <span className="text-gray-700 dark:text-slate-300 flex-1">{supplier.address}</span>
+                        <span className="text-gray-700 dark:text-zinc-300 flex-1">{supplier.address}</span>
                       </div>
                     )}
                   </div>
@@ -238,7 +238,7 @@ export function SupplierManagementScreen() {
                       <div className="text-2xl font-bold text-gray-900 dark:text-white">
                         {stats.totalProducts}
                       </div>
-                      <div className="text-xs text-gray-600 dark:text-slate-400 mt-1">Products</div>
+                      <div className="text-xs text-gray-600 dark:text-zinc-400 mt-1">Products</div>
                     </div>
                     <div className="text-center">
                       <div className="flex items-center justify-center w-10 h-10 mx-auto bg-purple-100 dark:bg-purple-900/20 rounded-lg mb-2">
@@ -247,7 +247,7 @@ export function SupplierManagementScreen() {
                       <div className="text-2xl font-bold text-gray-900 dark:text-white">
                         {stats.totalPurchaseOrders}
                       </div>
-                      <div className="text-xs text-gray-600 dark:text-slate-400 mt-1">Orders</div>
+                      <div className="text-xs text-gray-600 dark:text-zinc-400 mt-1">Orders</div>
                     </div>
                     <div className="text-center">
                       <div className="flex items-center justify-center w-10 h-10 mx-auto bg-green-100 dark:bg-green-900/20 rounded-lg mb-2">
@@ -256,18 +256,18 @@ export function SupplierManagementScreen() {
                       <div className="text-2xl font-bold text-gray-900 dark:text-white">
                         {stats.totalSpend.toFixed(0)}
                       </div>
-                      <div className="text-xs text-gray-600 dark:text-slate-400 mt-1">Spend</div>
+                      <div className="text-xs text-gray-600 dark:text-zinc-400 mt-1">Spend</div>
                     </div>
                   </div>
 
                   {/* Footer */}
-                  <div className="px-6 py-3 bg-gray-50 dark:bg-slate-900/50 rounded-b-lg">
+                  <div className="px-6 py-3 bg-gray-50 dark:bg-zinc-900/50 rounded-b-lg">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-gray-600 dark:text-slate-400">
+                      <span className="text-gray-600 dark:text-zinc-400">
                         Payment: <span className="font-medium text-gray-900 dark:text-white">{supplier.payment_terms || 'N/A'}</span>
                       </span>
                       {supplier.lead_time_days != null && (
-                        <span className="text-gray-600 dark:text-slate-400">
+                        <span className="text-gray-600 dark:text-zinc-400">
                           Lead: <span className="font-medium text-gray-900 dark:text-white">{supplier.lead_time_days}d</span>
                         </span>
                       )}
@@ -356,9 +356,9 @@ function SupplierModal({ supplier, onClose, onSave }: SupplierModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
         {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+        <div className="sticky top-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
             {supplier ? 'Edit Supplier' : 'Add Supplier'}
           </h2>
@@ -368,66 +368,66 @@ function SupplierModal({ supplier, onClose, onSave }: SupplierModalProps) {
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Supplier Name *
               </label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 placeholder="ABC Supplies Inc."
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Contact Person
               </label>
               <input
                 type="text"
                 value={formData.contact_person}
                 onChange={(e) => setFormData({ ...formData, contact_person: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 placeholder="John Doe"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Email
               </label>
               <input
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 placeholder="contact@supplier.com"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Phone
               </label>
               <input
                 type="tel"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 placeholder="+359 888 123 456"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Payment Terms
               </label>
               <select
                 value={formData.payment_terms}
                 onChange={(e) => setFormData({ ...formData, payment_terms: e.target.value as 'cash' | 'net15' | 'net30' | 'net60' })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
               >
                 <option value="cash">Cash</option>
                 <option value="net15">Net 15</option>
@@ -437,52 +437,52 @@ function SupplierModal({ supplier, onClose, onSave }: SupplierModalProps) {
             </div>
 
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Address
               </label>
               <input
                 type="text"
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 placeholder="123 Main St, Sofia, Bulgaria"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Lead Time (days)
               </label>
               <input
                 type="number"
                 value={formData.lead_time_days}
                 onChange={(e) => setFormData({ ...formData, lead_time_days: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 placeholder="7"
                 min="0"
               />
             </div>
 
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 Notes
               </label>
               <textarea
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-900 dark:text-white"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
                 placeholder="Additional notes about this supplier..."
               />
             </div>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-slate-700">
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+              className="px-4 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
             >
               Cancel
             </button>

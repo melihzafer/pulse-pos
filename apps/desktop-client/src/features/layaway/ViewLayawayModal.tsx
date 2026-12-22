@@ -112,9 +112,9 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
   if (loading || !order) {
     return (
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-8">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl p-8">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="text-gray-600 dark:text-slate-400 mt-4 text-center">Loading...</p>
+          <p className="text-gray-600 dark:text-zinc-400 mt-4 text-center">Loading...</p>
         </div>
       </div>
     );
@@ -125,15 +125,15 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
           <div className="flex items-center gap-4">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
                 Layaway Order {order.order_number}
               </h2>
-              <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+              <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
                 Created {formatDate(order.created_at)}
               </p>
             </div>
@@ -141,7 +141,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
           >
             <X size={20} />
           </button>
@@ -158,10 +158,10 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
               </div>
               <p className="text-base font-medium text-gray-900 dark:text-white">{customer.name}</p>
               {customer.email && (
-                <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">{customer.email}</p>
+                <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">{customer.email}</p>
               )}
               {customer.phone && (
-                <p className="text-sm text-gray-600 dark:text-slate-400">{customer.phone}</p>
+                <p className="text-sm text-gray-600 dark:text-zinc-400">{customer.phone}</p>
               )}
             </div>
           )}
@@ -173,27 +173,27 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
             </h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-slate-400">Total Amount</span>
+                <span className="text-gray-600 dark:text-zinc-400">Total Amount</span>
                 <span className="font-medium text-gray-900 dark:text-white">{formatMoney(order.total)}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-slate-400">Paid</span>
+                <span className="text-gray-600 dark:text-zinc-400">Paid</span>
                 <span className="font-medium text-emerald-600 dark:text-emerald-400">
                   {formatMoney(totalPaid)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-slate-400">Balance Due</span>
+                <span className="text-gray-600 dark:text-zinc-400">Balance Due</span>
                 <span className="font-medium text-amber-600 dark:text-amber-400">
                   {formatMoney(order.balance_due)}
                 </span>
               </div>
               <div className="pt-2">
-                <div className="flex items-center justify-between text-xs text-gray-600 dark:text-slate-400 mb-1">
+                <div className="flex items-center justify-between text-xs text-gray-600 dark:text-zinc-400 mb-1">
                   <span>{progress.toFixed(0)}% Complete</span>
                   <span>{(100 - progress).toFixed(0)}% Remaining</span>
                 </div>
-                <div className="w-full h-3 bg-gray-200 dark:bg-slate-600 rounded-full overflow-hidden">
+                <div className="w-full h-3 bg-gray-200 dark:bg-zinc-600 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-emerald-600 to-teal-600 rounded-full transition-all duration-300"
                     style={{ width: `${progress}%` }}
@@ -206,37 +206,37 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
           {/* Items */}
           <div>
             <div className="flex items-center gap-2 mb-3">
-              <Package size={18} className="text-gray-600 dark:text-slate-400" />
+              <Package size={18} className="text-gray-600 dark:text-zinc-400" />
               <h3 className="text-sm font-medium text-gray-900 dark:text-white">Items</h3>
             </div>
-            <div className="bg-gray-50 dark:bg-slate-900/50 rounded-lg overflow-hidden">
+            <div className="bg-gray-50 dark:bg-zinc-900/50 rounded-lg overflow-hidden">
               <table className="w-full">
-                <thead className="bg-gray-100 dark:bg-slate-800">
+                <thead className="bg-gray-100 dark:bg-zinc-800">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 dark:text-slate-400">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 dark:text-zinc-400">
                       Product
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-slate-400">
+                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-zinc-400">
                       Qty
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-slate-400">
+                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-zinc-400">
                       Unit Price
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-slate-400">
+                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-zinc-400">
                       Subtotal
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
+                <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
                   {items.map(({ item }) => (
                     <tr key={item.id}>
                       <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
                         {item.product_name}
                       </td>
-                      <td className="px-4 py-3 text-sm text-right text-gray-600 dark:text-slate-400">
+                      <td className="px-4 py-3 text-sm text-right text-gray-600 dark:text-zinc-400">
                         {item.quantity}
                       </td>
-                      <td className="px-4 py-3 text-sm text-right text-gray-600 dark:text-slate-400">
+                      <td className="px-4 py-3 text-sm text-right text-gray-600 dark:text-zinc-400">
                         {formatMoney(item.unit_price)}
                       </td>
                       <td className="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-white">
@@ -245,9 +245,9 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-gray-100 dark:bg-slate-800">
+                <tfoot className="bg-gray-100 dark:bg-zinc-800">
                   <tr>
-                    <td colSpan={3} className="px-4 py-2 text-sm text-right font-medium text-gray-700 dark:text-slate-300">
+                    <td colSpan={3} className="px-4 py-2 text-sm text-right font-medium text-gray-700 dark:text-zinc-300">
                       Subtotal
                     </td>
                     <td className="px-4 py-2 text-sm text-right font-medium text-gray-900 dark:text-white">
@@ -255,7 +255,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
                     </td>
                   </tr>
                   <tr>
-                    <td colSpan={3} className="px-4 py-2 text-sm text-right font-medium text-gray-700 dark:text-slate-300">
+                    <td colSpan={3} className="px-4 py-2 text-sm text-right font-medium text-gray-700 dark:text-zinc-300">
                       Tax (20%)
                     </td>
                     <td className="px-4 py-2 text-sm text-right font-medium text-gray-900 dark:text-white">
@@ -278,11 +278,11 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
           {/* Payment History */}
           <div>
             <div className="flex items-center gap-2 mb-3">
-              <Calendar size={18} className="text-gray-600 dark:text-slate-400" />
+              <Calendar size={18} className="text-gray-600 dark:text-zinc-400" />
               <h3 className="text-sm font-medium text-gray-900 dark:text-white">Payment History</h3>
             </div>
             {payments.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-slate-400 text-center py-4">
+              <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-4">
                 No payments recorded yet
               </p>
             ) : (
@@ -290,7 +290,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
                 {payments.map((payment, index) => (
                   <div
                     key={payment.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-slate-900/50 rounded-lg"
+                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-900/50 rounded-lg"
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-xs font-medium">
@@ -300,11 +300,11 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
                         <div className="text-sm font-medium text-gray-900 dark:text-white">
                           {formatMoney(payment.amount)}
                         </div>
-                        <div className="text-xs text-gray-600 dark:text-slate-400">
+                        <div className="text-xs text-gray-600 dark:text-zinc-400">
                           {formatDate(payment.payment_date)}
                         </div>
                         {payment.notes && (
-                          <div className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                          <div className="text-xs text-gray-500 dark:text-zinc-500 mt-1">
                             {payment.notes}
                           </div>
                         )}
@@ -319,14 +319,14 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
           {order.notes && (
             <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-4 border border-amber-100 dark:border-amber-800">
               <h3 className="text-sm font-medium text-amber-900 dark:text-amber-100 mb-2">Notes</h3>
-              <p className="text-sm text-gray-700 dark:text-slate-300">{order.notes}</p>
+              <p className="text-sm text-gray-700 dark:text-zinc-300">{order.notes}</p>
             </div>
           )}
         </div>
 
         {/* Footer Actions */}
         {order.status === 'active' && (
-          <div className="flex items-center justify-between p-6 border-t border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900/50">
+          <div className="flex items-center justify-between p-6 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-900/50">
             <button
               onClick={handleCancel}
               className="px-6 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors font-medium"

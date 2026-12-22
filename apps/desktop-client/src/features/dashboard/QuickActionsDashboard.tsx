@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ShoppingCart,
@@ -113,7 +113,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.newSale', 'New Sale'),
       icon: <ShoppingCart className="w-8 h-8" />,
       tabId: 'pos',
-      color: 'from-green-500 to-emerald-600',
+      color: 'bg-green-600',
       category: 'sales',
     },
     {
@@ -121,7 +121,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.quickRefund', 'Refund'),
       icon: <RefreshCw className="w-8 h-8" />,
       tabId: 'pos',
-      color: 'from-red-500 to-rose-600',
+      color: 'bg-red-600',
       category: 'sales',
     },
     {
@@ -129,7 +129,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.giftCards', 'Gift Cards'),
       icon: <Gift className="w-8 h-8" />,
       tabId: 'promotions',
-      color: 'from-purple-500 to-violet-600',
+      color: 'bg-purple-600',
       category: 'sales',
     },
     {
@@ -137,7 +137,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.layaway', 'Layaway'),
       icon: <Layers className="w-8 h-8" />,
       tabId: 'layaway',
-      color: 'from-amber-500 to-orange-600',
+      color: 'bg-amber-600',
       category: 'sales',
     },
     {
@@ -145,7 +145,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.customers', 'Customers'),
       icon: <Users className="w-8 h-8" />,
       tabId: 'pos',
-      color: 'from-blue-500 to-indigo-600',
+      color: 'bg-blue-600',
       category: 'customers',
     },
     {
@@ -153,7 +153,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.addCustomer', 'New Customer'),
       icon: <UserPlus className="w-8 h-8" />,
       tabId: 'pos',
-      color: 'from-cyan-500 to-blue-600',
+      color: 'bg-cyan-600',
       category: 'customers',
     },
     {
@@ -161,7 +161,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.inventory', 'Inventory'),
       icon: <Package className="w-8 h-8" />,
       tabId: 'inventory',
-      color: 'from-teal-500 to-cyan-600',
+      color: 'bg-teal-600',
       category: 'inventory',
     },
     {
@@ -169,7 +169,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.stockAdjust', 'Stock Adjust'),
       icon: <PackageMinus className="w-8 h-8" />,
       tabId: 'inventory',
-      color: 'from-orange-500 to-red-600',
+      color: 'bg-orange-600',
       category: 'inventory',
     },
     {
@@ -177,7 +177,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.purchaseOrders', 'Purchase Orders'),
       icon: <Truck className="w-8 h-8" />,
       tabId: 'purchase-orders',
-      color: 'from-indigo-500 to-purple-600',
+      color: 'bg-indigo-600',
       category: 'inventory',
     },
     {
@@ -185,7 +185,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.analytics', 'Analytics'),
       icon: <BarChart3 className="w-8 h-8" />,
       tabId: 'analytics',
-      color: 'from-pink-500 to-rose-600',
+      color: 'bg-pink-600',
       category: 'reports',
     },
     {
@@ -193,7 +193,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.dailyReport', 'Daily Report'),
       icon: <FileText className="w-8 h-8" />,
       tabId: 'analytics',
-      color: 'from-slate-500 to-gray-600',
+      color: 'bg-gray-600',
       category: 'reports',
     },
     {
@@ -201,7 +201,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.cashDrawer', 'Cash Drawer'),
       icon: <Wallet className="w-8 h-8" />,
       action: handleOpenCashDrawer,
-      color: 'from-emerald-500 to-green-600',
+      color: 'bg-emerald-600',
       category: 'sales',
     },
     {
@@ -209,7 +209,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.calculator', 'Calculator'),
       icon: <Calculator className="w-8 h-8" />,
       action: () => setShowCalculator(true),
-      color: 'from-gray-500 to-slate-600',
+      color: 'bg-gray-500',
       category: 'sales',
     },
     {
@@ -217,10 +217,27 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       label: t('dashboard.settings', 'Settings'),
       icon: <Settings className="w-8 h-8" />,
       tabId: 'settings',
-      color: 'from-zinc-500 to-neutral-600',
+      color: 'bg-zinc-600',
       category: 'settings',
     },
   ];
+
+  const categoryOrder = [
+    { key: 'sales', label: 'Sales & Register' },
+    { key: 'customers', label: 'Customers' },
+    { key: 'inventory', label: 'Inventory' },
+    { key: 'reports', label: 'Reports' },
+    { key: 'settings', label: 'Settings' },
+  ];
+
+  const groupedActions = useMemo(() => {
+    return categoryOrder
+      .map((cat) => ({
+        ...cat,
+        actions: quickActions.filter((a) => a.category === cat.key),
+      }))
+      .filter((group) => group.actions.length > 0);
+  }, [quickActions]);
 
   // Handle barcode scan
   const handleBarcodeScanned = useCallback(
@@ -464,14 +481,11 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
   };
 
   return (
-    <div className="h-full overflow-auto scrollbar-thin bg-gradient-to-br from-gray-50 to-gray-100 dark:from-slate-900 dark:to-slate-800 p-6">
+    <div className="h-full overflow-auto scrollbar-thin bg-gray-50 dark:bg-zinc-900 p-4">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-            {t('dashboard.welcome', 'Welcome to Pulse POS')}
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-sm text-gray-500 dark:text-zinc-400">
             {format(currentTime, 'EEEE, MMMM d, yyyy • HH:mm:ss')}
           </p>
         </div>
@@ -485,10 +499,10 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('dashboard.searchOrScan', 'Search products or scan barcode...')}
-              className="pl-10 pr-4 py-3 w-80 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-800 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+              className="pl-10 pr-4 py-2.5 w-80 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
             />
             {barcodeBuffer && (
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2 text-sm text-indigo-500">
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2 text-sm text-blue-500">
                 <Barcode className="w-4 h-4 animate-pulse" />
                 {barcodeBuffer}
               </div>
@@ -498,10 +512,10 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
           <button
             onClick={() => setScannerMode(!scannerMode)}
             className={clsx(
-              'p-3 rounded-xl transition-all',
+              'p-2.5 rounded-lg transition-colors',
               scannerMode
-                ? 'bg-green-500 text-white shadow-lg shadow-green-500/30'
-                : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
+                ? 'bg-green-600 text-white'
+                : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400'
             )}
             title={scannerMode ? 'Scanner Active' : 'Scanner Disabled'}
           >
@@ -511,10 +525,10 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className={clsx(
-              'p-3 rounded-xl transition-all',
+              'p-2.5 rounded-lg transition-colors',
               soundEnabled
-                ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/30'
-                : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
+                ? 'bg-blue-600 text-white'
+                : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400'
             )}
             title={soundEnabled ? 'Sound On' : 'Sound Off'}
           >
@@ -524,46 +538,46 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-lg border border-gray-100 dark:border-slate-700">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl p-4 border border-gray-200 dark:border-zinc-700">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-gray-500 dark:text-zinc-400">
                 {t('dashboard.todaySales', "Today's Sales")}
               </p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1 tabular-nums font-mono">
                 {formatMoney(stats.todaySales)}
               </p>
             </div>
-            <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl flex items-center justify-center">
-              <DollarSign className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center">
+              <DollarSign className="w-5 h-5 text-white" />
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-lg border border-gray-100 dark:border-slate-700">
+        <div className="bg-white dark:bg-zinc-800 rounded-xl p-4 border border-gray-200 dark:border-zinc-700">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-gray-500 dark:text-zinc-400">
                 {t('dashboard.transactions', 'Transactions')}
               </p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1 tabular-nums font-mono">
                 {stats.todayTransactions}
               </p>
             </div>
-            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
-              <Receipt className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+              <Receipt className="w-5 h-5 text-white" />
             </div>
           </div>
         </div>
 
         <div
-          className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-lg border border-gray-100 dark:border-slate-700 cursor-pointer hover:shadow-xl transition-shadow"
+          className="bg-white dark:bg-zinc-800 rounded-xl p-4 border border-gray-200 dark:border-zinc-700 cursor-pointer hover:border-gray-300 dark:hover:border-zinc-600 transition-colors"
           onClick={() => navigateTo('inventory')}
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-gray-500 dark:text-zinc-400">
                 {t('dashboard.lowStock', 'Low Stock')}
               </p>
               <p
@@ -577,64 +591,71 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
             </div>
             <div
               className={clsx(
-                'w-12 h-12 rounded-xl flex items-center justify-center',
+                'w-10 h-10 rounded-lg flex items-center justify-center',
                 stats.lowStockCount > 0
-                  ? 'bg-gradient-to-br from-red-500 to-rose-600'
-                  : 'bg-gradient-to-br from-gray-400 to-gray-500'
+                  ? 'bg-red-600'
+                  : 'bg-gray-400'
               )}
             >
-              <AlertTriangle className="w-6 h-6 text-white" />
+              <AlertTriangle className="w-5 h-5 text-white" />
             </div>
           </div>
         </div>
 
         <div
-          className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-lg border border-gray-100 dark:border-slate-700 cursor-pointer hover:shadow-xl transition-shadow"
+          className="bg-white dark:bg-zinc-800 rounded-xl p-4 border border-gray-200 dark:border-zinc-700 cursor-pointer hover:border-gray-300 dark:hover:border-zinc-600 transition-colors"
           onClick={() => navigateTo('purchase-orders')}
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-gray-500 dark:text-zinc-400">
                 {t('dashboard.pendingOrders', 'Pending POs')}
               </p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{stats.pendingOrders}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1 tabular-nums font-mono">{stats.pendingOrders}</p>
             </div>
-            <div className="w-12 h-12 bg-gradient-to-br from-amber-500 to-orange-600 rounded-xl flex items-center justify-center">
-              <Truck className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 bg-amber-600 rounded-lg flex items-center justify-center">
+              <Truck className="w-5 h-5 text-white" />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {/* Quick Actions Grid */}
         <div className="xl:col-span-2">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-gray-100 dark:border-slate-700 p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                 <Grid3X3 className="w-5 h-5" />
                 {t('dashboard.quickActions', 'Quick Actions')}
               </h2>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-              {quickActions.map((action) => (
-                <button
-                  key={action.id}
-                  onClick={() => handleQuickAction(action)}
-                  className={`group p-4 rounded-xl bg-gradient-to-br ${action.color} text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200 flex flex-col items-center gap-2`}
-                >
-                  <div className="transform group-hover:scale-110 transition-transform">{action.icon}</div>
-                  <span className="text-xs font-medium text-center leading-tight">{action.label}</span>
-                </button>
-              ))}
-            </div>
+            {groupedActions.map((group) => (
+              <div key={group.key} className="mb-4">
+                <h4 className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500 mb-2 px-1">
+                  {group.label}
+                </h4>
+                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  {group.actions.map((action) => (
+                    <button
+                      key={action.id}
+                      onClick={() => handleQuickAction(action)}
+                      className={`group p-3 rounded-lg ${action.color} text-white hover:brightness-110 transition-all flex flex-col items-center gap-1.5`}
+                    >
+                      <div className="transform group-hover:scale-105 transition-transform">{action.icon}</div>
+                      <span className="text-xs font-medium text-center leading-tight">{action.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* Favorite Products */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-gray-100 dark:border-slate-700 p-6 mt-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 mt-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                 <Star className="w-5 h-5 text-amber-500" />
                 {t('dashboard.favoriteProducts', 'Quick Add - Top Products')}
               </h2>
@@ -642,7 +663,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
             </div>
 
             {favoriteProducts.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-6 text-gray-500">
                 <TrendingUp className="w-12 h-12 mx-auto mb-2 opacity-30" />
                 <p>{t('dashboard.noFavorites', 'No sales data yet. Start selling to see top products!')}</p>
               </div>
@@ -652,13 +673,13 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
                   <button
                     key={product.id}
                     onClick={() => handleProductClick(product)}
-                    className="group p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 border-2 border-transparent hover:border-indigo-500 transition-all text-left"
+                    className="group p-3 rounded-lg bg-gray-50 dark:bg-zinc-700/50 hover:bg-blue-50 dark:hover:bg-blue-900/30 border border-transparent hover:border-blue-500 transition-colors text-left"
                   >
-                    <p className="font-medium text-gray-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                    <p className="font-medium text-gray-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 text-sm">
                       {product.name}
                     </p>
                     <div className="flex items-center justify-between mt-2">
-                      <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">
+                      <span className="text-base font-bold text-blue-600 dark:text-blue-400 tabular-nums font-mono">
                         {product.sale_price.toFixed(2)}
                       </span>
                       <span
@@ -688,11 +709,11 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
         </div>
 
         {/* Right Sidebar */}
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Shift Info */}
-          <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold flex items-center gap-2">
+          <div className="bg-blue-600 rounded-xl p-4 text-white">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold flex items-center gap-2 text-sm">
                 <Clock className="w-5 h-5" />
                 {t('dashboard.quickInfo', 'Quick Info')}
               </h3>
@@ -717,13 +738,13 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
           </div>
 
           {/* Recent Transactions */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-gray-100 dark:border-slate-700 p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
                 <History className="w-5 h-5" />
                 {t('dashboard.recentTransactions', 'Recent Sales')}
               </h3>
-              <button onClick={() => navigateTo('analytics')} className="text-sm text-indigo-500 hover:text-indigo-600">
+              <button onClick={() => navigateTo('analytics')} className="text-sm text-blue-500 hover:text-blue-600">
                 {t('dashboard.viewAll', 'View All')}
               </button>
             </div>
@@ -737,7 +758,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
                 recentSales.map((sale) => (
                   <div
                     key={sale.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-700/50 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition-colors"
+                    className="flex items-center justify-between p-2.5 rounded-lg bg-gray-50 dark:bg-zinc-700/50 hover:bg-gray-100 dark:hover:bg-zinc-700 cursor-pointer transition-colors"
                   >
                     <div>
                       <p className="font-medium text-gray-900 dark:text-white">{sale.receipt_number}</p>
@@ -745,7 +766,7 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
                         {format(new Date(sale.created_at), 'HH:mm')} • {sale.items_count} items
                       </p>
                     </div>
-                    <span className="font-bold text-green-600 dark:text-green-400">+{sale.total.toFixed(2)}</span>
+                    <span className="font-bold text-green-600 dark:text-green-400 tabular-nums font-mono">+{sale.total.toFixed(2)}</span>
                   </div>
                 ))
               )}
@@ -753,31 +774,31 @@ export const QuickActionsDashboard: React.FC<QuickActionsDashboardProps> = ({ on
           </div>
 
           {/* Keyboard Shortcuts */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-gray-100 dark:border-slate-700 p-6">
-            <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 mb-4">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
+            <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 mb-3 text-sm">
               <Keyboard className="w-5 h-5" />
               {t('dashboard.shortcuts', 'Keyboard Shortcuts')}
             </h3>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-600 dark:text-gray-400">New Sale</span>
-                <kbd className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-mono">F1</kbd>
+                <span className="text-gray-600 dark:text-zinc-400">New Sale</span>
+                <kbd className="px-2 py-1 bg-gray-100 dark:bg-zinc-700 rounded text-xs font-mono">F1</kbd>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600 dark:text-gray-400">Payment</span>
-                <kbd className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-mono">F2</kbd>
+                <span className="text-gray-600 dark:text-zinc-400">Payment</span>
+                <kbd className="px-2 py-1 bg-gray-100 dark:bg-zinc-700 rounded text-xs font-mono">F2</kbd>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600 dark:text-gray-400">Search</span>
-                <kbd className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-mono">Ctrl+F</kbd>
+                <span className="text-gray-600 dark:text-zinc-400">Search</span>
+                <kbd className="px-2 py-1 bg-gray-100 dark:bg-zinc-700 rounded text-xs font-mono">Ctrl+F</kbd>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600 dark:text-gray-400">Inventory</span>
-                <kbd className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-mono">F5</kbd>
+                <span className="text-gray-600 dark:text-zinc-400">Inventory</span>
+                <kbd className="px-2 py-1 bg-gray-100 dark:bg-zinc-700 rounded text-xs font-mono">F5</kbd>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600 dark:text-gray-400">Barcode</span>
-                <kbd className="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs font-mono">Scan</kbd>
+                <span className="text-gray-600 dark:text-zinc-400">Barcode</span>
+                <kbd className="px-2 py-1 bg-gray-100 dark:bg-zinc-700 rounded text-xs font-mono">Scan</kbd>
               </div>
             </div>
           </div>
@@ -851,32 +872,32 @@ const CalculatorModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   ];
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 w-80" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-lg p-4 w-80" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
             <Calculator className="w-5 h-5" />
             Calculator
           </h3>
-          <button onClick={onClose} className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
+          <button onClick={onClose} className="p-1 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg">
             <X className="w-5 h-5 text-gray-500" />
           </button>
         </div>
-        <div className="mb-4">
-          <div className="text-right text-3xl font-mono font-bold text-gray-900 dark:text-white p-4 bg-gray-100 dark:bg-gray-700 rounded-xl overflow-hidden">
+        <div className="mb-3">
+          <div className="text-right text-3xl font-mono font-bold text-gray-900 dark:text-white p-3 bg-gray-100 dark:bg-zinc-700 rounded-lg overflow-hidden tabular-nums">
             {display.length > 12 ? parseFloat(display).toExponential(6) : display}
           </div>
         </div>
         <div className="grid grid-cols-4 gap-2">
           <button
             onClick={handleClear}
-            className="col-span-2 p-4 text-xl font-bold bg-red-500 text-white rounded-xl hover:bg-red-600 transition-colors"
+            className="col-span-2 p-3 text-xl font-bold bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
           >
             C
           </button>
           <button
             onClick={() => setDisplay(display.slice(0, -1) || '0')}
-            className="col-span-2 p-4 text-xl font-bold bg-gray-300 dark:bg-gray-600 text-gray-900 dark:text-white rounded-xl hover:bg-gray-400 dark:hover:bg-gray-500 transition-colors"
+            className="col-span-2 p-3 text-xl font-bold bg-gray-300 dark:bg-zinc-600 text-gray-900 dark:text-white rounded-lg hover:bg-gray-400 dark:hover:bg-zinc-500 transition-colors"
           >
             ⌫
           </button>
@@ -890,12 +911,12 @@ const CalculatorModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                   else handleNumber(btn);
                 }}
                 className={clsx(
-                  'p-4 text-xl font-bold rounded-xl transition-colors',
+                  'p-3 text-xl font-bold rounded-lg transition-colors',
                   ['+', '-', '*', '/'].includes(btn)
-                    ? 'bg-indigo-500 text-white hover:bg-indigo-600'
+                    ? 'bg-blue-600 text-white hover:bg-blue-700'
                     : btn === '='
-                      ? 'bg-green-500 text-white hover:bg-green-600'
-                      : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-gray-600'
+                      ? 'bg-green-600 text-white hover:bg-green-700'
+                      : 'bg-gray-200 dark:bg-zinc-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-zinc-600'
                 )}
               >
                 {btn}

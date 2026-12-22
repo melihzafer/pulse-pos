@@ -16,6 +16,7 @@ import {
   Cell,
 } from 'recharts';
 import { Building2, TrendingUp, Package, DollarSign } from 'lucide-react';
+import { getChartColors } from '../../lib/chartColors';
 
 interface LocationStats {
   location: Location;
@@ -25,13 +26,14 @@ interface LocationStats {
   stockValue: number;
 }
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
-
 export const MultiLocationDashboard: React.FC = () => {
   const { t } = useTranslation();
   const [stats, setStats] = useState<LocationStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState<'today' | 'week' | 'month'>('today');
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const colors = getChartColors(isDark);
 
   useEffect(() => {
     loadDashboardData();
@@ -110,7 +112,7 @@ export const MultiLocationDashboard: React.FC = () => {
           </p>
         </div>
         
-        <div className="bg-white dark:bg-slate-800 p-1 rounded-lg border border-gray-200 dark:border-slate-700 flex shadow-sm">
+        <div className="bg-white dark:bg-zinc-800 p-1 rounded-lg border border-gray-200 dark:border-zinc-700 flex shadow-sm">
           {(['today', 'week', 'month'] as const).map((range) => (
             <button
               key={range}
@@ -118,7 +120,7 @@ export const MultiLocationDashboard: React.FC = () => {
               className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
                 dateRange === range
                   ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-700'
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-zinc-700'
               }`}
             >
               {t(`common.${range}`, range.charAt(0).toUpperCase() + range.slice(1))}
@@ -129,7 +131,7 @@ export const MultiLocationDashboard: React.FC = () => {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 relative overflow-hidden group">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 relative overflow-hidden group">
           <div className="absolute right-0 top-0 w-24 h-24 bg-blue-500/10 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110" />
           <div className="flex items-center gap-4 mb-4">
             <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
@@ -148,7 +150,7 @@ export const MultiLocationDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 relative overflow-hidden group">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 relative overflow-hidden group">
           <div className="absolute right-0 top-0 w-24 h-24 bg-emerald-500/10 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110" />
           <div className="flex items-center gap-4 mb-4">
             <div className="p-3 bg-emerald-100 dark:bg-emerald-900/30 rounded-xl text-emerald-600 dark:text-emerald-400">
@@ -164,7 +166,7 @@ export const MultiLocationDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 relative overflow-hidden group">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 relative overflow-hidden group">
           <div className="absolute right-0 top-0 w-24 h-24 bg-purple-500/10 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110" />
           <div className="flex items-center gap-4 mb-4">
             <div className="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-xl text-purple-600 dark:text-purple-400">
@@ -180,7 +182,7 @@ export const MultiLocationDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 relative overflow-hidden group">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 relative overflow-hidden group">
           <div className="absolute right-0 top-0 w-24 h-24 bg-amber-500/10 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110" />
           <div className="flex items-center gap-4 mb-4">
             <div className="p-3 bg-amber-100 dark:bg-amber-900/30 rounded-xl text-amber-600 dark:text-amber-400">
@@ -202,27 +204,27 @@ export const MultiLocationDashboard: React.FC = () => {
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-[400px]">
         {/* Sales by Location Chart */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 flex flex-col">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">{t('locations.salesByLocation', 'Sales by Location')}</h3>
           <div className="flex-1 w-full min-h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={salesByLocation} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.1} />
-                <XAxis dataKey="name" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value: number) => `${value} ${MAIN_CURRENCY}`} />
+                <CartesianGrid strokeDasharray="3 3" stroke={colors.gridLine} opacity={0.1} />
+                <XAxis dataKey="name" stroke={colors.muted} fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke={colors.muted} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value: number) => `${value} ${MAIN_CURRENCY}`} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }}
-                  itemStyle={{ color: '#fff' }}
+                  contentStyle={{ backgroundColor: colors.background, border: `1px solid ${colors.border}`, borderRadius: '8px', color: colors.text }}
+                  itemStyle={{ color: colors.text }}
                   formatter={(value: number) => [`${value.toFixed(2)} ${MAIN_CURRENCY}`, 'Sales']}
                 />
-                <Bar dataKey="sales" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={40} />
+                <Bar dataKey="sales" fill={colors.primary} radius={[4, 4, 0, 0]} barSize={40} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* Stock Value Distribution */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col">
+        <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 flex flex-col">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">{t('locations.stockValueByLocation', 'Stock Value Distribution')}</h3>
           <div className="flex-1 w-full min-h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -237,12 +239,12 @@ export const MultiLocationDashboard: React.FC = () => {
                   dataKey="value"
                 >
                   {stockByLocation.map((_entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    <Cell key={`cell-${index}`} fill={colors.series[index % colors.series.length]} />
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }}
-                  itemStyle={{ color: '#fff' }}
+                  contentStyle={{ backgroundColor: colors.background, border: `1px solid ${colors.border}`, borderRadius: '8px', color: colors.text }}
+                  itemStyle={{ color: colors.text }}
                   formatter={(value: number) => [`${value.toFixed(2)} ${MAIN_CURRENCY}`, 'Value']}
                 />
                 <Legend verticalAlign="bottom" height={36} iconType="circle" />
@@ -253,13 +255,13 @@ export const MultiLocationDashboard: React.FC = () => {
       </div>
 
       {/* Location Details Table */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-700 overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-gray-100 dark:border-zinc-700 overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200 dark:border-zinc-700">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white">{t('locations.locationDetails', 'Location Details')}</h3>
         </div>
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-700">
-            <thead className="bg-gray-50 dark:bg-slate-700/50">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-zinc-700">
+            <thead className="bg-gray-50 dark:bg-zinc-700/50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   {t('locations.location', 'Location')}
@@ -281,12 +283,12 @@ export const MultiLocationDashboard: React.FC = () => {
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
+            <tbody className="bg-white dark:bg-zinc-800 divide-y divide-gray-200 dark:divide-zinc-700">
               {stats.map((stat) => (
-                <tr key={stat.location.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
+                <tr key={stat.location.id} className="hover:bg-gray-50 dark:hover:bg-zinc-700/50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
-                      <div className="p-2 bg-gray-100 dark:bg-slate-700 rounded-lg mr-3">
+                      <div className="p-2 bg-gray-100 dark:bg-zinc-700 rounded-lg mr-3">
                         <Building2 className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                       </div>
                       <div>
@@ -314,7 +316,7 @@ export const MultiLocationDashboard: React.FC = () => {
                   </td>
                 </tr>
               ))}
-              <tr className="bg-gray-50 dark:bg-slate-700/50 font-semibold">
+              <tr className="bg-gray-50 dark:bg-zinc-700/50 font-semibold">
                 <td className="px-6 py-4 whitespace-nowrap text-gray-900 dark:text-white">{t('common.total', 'Total')}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 dark:text-white">
                   {formatMoney(totalSales)}

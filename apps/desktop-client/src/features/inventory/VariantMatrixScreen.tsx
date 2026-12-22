@@ -85,12 +85,12 @@ export function VariantMatrixScreen() {
   return (
     <div className="space-y-6">
       {/* Product Selector */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-6">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-6">
         <h2 className="text-lg font-semibold mb-4">Product Variants</h2>
         <select
           value={selectedProduct}
           onChange={(e) => setSelectedProduct(e.target.value)}
-          className="w-full max-w-md px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100"
+          className="w-full max-w-md px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-gray-100"
         >
           <option value="">Select a product...</option>
           {products.map(p => (
@@ -102,11 +102,11 @@ export function VariantMatrixScreen() {
       {selectedProduct && (
         <>
           {/* Attribute Configuration */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-6">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-6">
             <h3 className="text-md font-semibold mb-4">Variant Attributes</h3>
             
             {attributes.map((attr, i) => (
-              <div key={i} className="flex items-center gap-3 mb-2 p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+              <div key={i} className="flex items-center gap-3 mb-2 p-3 bg-gray-50 dark:bg-zinc-700 rounded-lg">
                 <span className="font-medium min-w-[100px]">{attr.name}</span>
                 <div className="flex gap-1 flex-wrap flex-1">
                   {attr.values.map((v, vi) => (
@@ -126,13 +126,13 @@ export function VariantMatrixScreen() {
                 value={newAttrName}
                 onChange={(e) => setNewAttrName(e.target.value)}
                 placeholder="Attribute name (e.g., Size)"
-                className="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
+                className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
               />
               <input
                 value={newAttrValues}
                 onChange={(e) => setNewAttrValues(e.target.value)}
                 placeholder="Values (comma-separated: S, M, L, XL)"
-                className="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"
+                className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
               />
               <button onClick={handleAddAttribute} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
                 <Plus className="w-4 h-4" />
@@ -151,12 +151,12 @@ export function VariantMatrixScreen() {
 
           {/* Variant Table */}
           {variants.length > 0 && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-6">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-6">
               <h3 className="text-md font-semibold mb-4">Variants ({variants.length})</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-gray-200 dark:border-slate-600">
+                    <tr className="border-b border-gray-200 dark:border-zinc-600">
                       <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Variant</th>
                       <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">SKU</th>
                       <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Price</th>
@@ -166,7 +166,7 @@ export function VariantMatrixScreen() {
                   </thead>
                   <tbody>
                     {variants.map(v => (
-                      <tr key={v.id} className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50">
+                      <tr key={v.id} className="border-b border-gray-100 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-700/50">
                         <td className="py-2 px-3 font-medium">{v.name}</td>
                         <td className="py-2 px-3 text-gray-500">{v.sku || '-'}</td>
                         <td className="py-2 px-3 text-right">
@@ -174,7 +174,7 @@ export function VariantMatrixScreen() {
                             type="number"
                             value={v.sale_price}
                             onChange={(e) => handleUpdateVariantPrice(v.id, parseFloat(e.target.value) || 0)}
-                            className="w-20 text-right px-2 py-1 border border-gray-200 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-sm"
+                            className="w-20 text-right px-2 py-1 border border-gray-200 dark:border-zinc-600 rounded bg-white dark:bg-zinc-700 text-sm"
                           />
                         </td>
                         <td className="py-2 px-3 text-right">
@@ -182,7 +182,7 @@ export function VariantMatrixScreen() {
                             type="number"
                             value={v.stock_quantity}
                             onChange={(e) => handleUpdateVariantStock(v.id, parseInt(e.target.value) || 0)}
-                            className="w-20 text-right px-2 py-1 border border-gray-200 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-sm"
+                            className="w-20 text-right px-2 py-1 border border-gray-200 dark:border-zinc-600 rounded bg-white dark:bg-zinc-700 text-sm"
                           />
                         </td>
                         <td className="py-2 px-3 text-center">

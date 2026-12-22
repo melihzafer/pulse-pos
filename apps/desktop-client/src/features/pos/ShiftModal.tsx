@@ -211,13 +211,13 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="p-4 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center bg-gray-50 dark:bg-zinc-800/50">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
             {currentShift ? <Unlock className="text-green-500" /> : <Lock className="text-red-500" />}
             {currentShift ? t('shift.management') : t('shift.start')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white">
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white">
             <X size={24} />
           </button>
         </div>
@@ -235,7 +235,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                     type="number"
                     value={startCash}
                     onChange={(e) => setStartCash(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-lg font-mono"
+                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-lg font-mono"
                     placeholder="0.00"
                     autoFocus
                   />
@@ -251,14 +251,14 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
           ) : (
             <div className="space-y-6">
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-gray-50 dark:bg-slate-800 p-3 rounded-xl">
-                  <p className="text-sm text-gray-500 dark:text-slate-400">{t('shift.startTime')}</p>
+                <div className="bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl">
+                  <p className="text-sm text-gray-500 dark:text-zinc-400">{t('shift.startTime')}</p>
                   <p className="font-mono font-bold text-gray-900 dark:text-white">
                     {new Date(currentShift.start_time).toLocaleTimeString()}
                   </p>
                 </div>
-                <div className="bg-gray-50 dark:bg-slate-800 p-3 rounded-xl">
-                  <p className="text-sm text-gray-500 dark:text-slate-400">{t('shift.startCash')}</p>
+                <div className="bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl">
+                  <p className="text-sm text-gray-500 dark:text-zinc-400">{t('shift.startCash')}</p>
                   <p className="font-mono font-bold text-gray-900 dark:text-white">
                     {formatCurrency(currentShift.start_cash)}
                   </p>
@@ -283,7 +283,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
 
               {/* Pay In/Out Form */}
               {showPayInOut && (
-                <div className="bg-gray-50 dark:bg-slate-800 p-4 rounded-xl animate-in slide-in-from-top-2">
+                <div className="bg-gray-50 dark:bg-zinc-800 p-4 rounded-xl animate-in slide-in-from-top-2">
                   <h3 className="font-bold mb-3 text-gray-900 dark:text-white">
                     {showPayInOut === 'in' ? t('shift.payIn') : t('shift.payOut')}
                   </h3>
@@ -293,7 +293,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                       value={payInOutAmount}
                       onChange={(e) => setPayInOutAmount(e.target.value)}
                       placeholder={t('common.amount')}
-                      className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                      className="w-full p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900"
                       autoFocus
                     />
                     <input
@@ -301,12 +301,12 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                       value={payInOutReason}
                       onChange={(e) => setPayInOutReason(e.target.value)}
                       placeholder={t('common.reason')}
-                      className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                      className="w-full p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900"
                     />
                     <div className="flex gap-2">
                       <button
                         onClick={() => setShowPayInOut(null)}
-                        className="flex-1 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg"
+                        className="flex-1 py-2 bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg"
                       >
                         {t('common.cancel')}
                       </button>
@@ -330,7 +330,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                   </h3>
                   <div className="space-y-2 max-h-40 overflow-y-auto">
                     {transactions.map((tx) => (
-                      <div key={tx.id} className="flex justify-between items-center p-2 bg-gray-50 dark:bg-slate-800 rounded-lg text-sm">
+                      <div key={tx.id} className="flex justify-between items-center p-2 bg-gray-50 dark:bg-zinc-800 rounded-lg text-sm">
                         <div>
                           <span className={clsx(
                             "font-bold mr-2",
@@ -338,7 +338,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                           )}>
                             {tx.type === 'pay_in' ? '+' : '-'}{formatCurrency(tx.amount)}
                           </span>
-                          <span className="text-gray-500 dark:text-slate-400">{tx.reason || t('common.noReason')}</span>
+                          <span className="text-gray-500 dark:text-zinc-400">{tx.reason || t('common.noReason')}</span>
                         </div>
                         <span className="text-gray-400 text-xs">
                           {new Date(tx.created_at).toLocaleTimeString()}
@@ -349,7 +349,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                 </div>
               )}
 
-              <hr className="border-gray-200 dark:border-slate-700" />
+              <hr className="border-gray-200 dark:border-zinc-700" />
 
               {/* Close Shift */}
               <div>
@@ -365,7 +365,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                       type="number"
                       value={endCash}
                       onChange={(e) => setEndCash(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-lg font-mono"
+                      className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-lg font-mono"
                       placeholder="0.00"
                     />
                   </div>

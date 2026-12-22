@@ -64,17 +64,17 @@ export const LowStockAlerts: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded w-1/3" />
-          <div className="h-32 bg-gray-200 dark:bg-slate-700 rounded" />
+          <div className="h-8 bg-gray-200 dark:bg-zinc-700 rounded w-1/3" />
+          <div className="h-32 bg-gray-200 dark:bg-zinc-700 rounded" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+    <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
       {/* Header */}
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">

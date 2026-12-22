@@ -183,7 +183,7 @@ export const CashierManagement: React.FC = () => {
       case 'manager':
         return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300';
       default:
-        return 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-slate-300';
+        return 'bg-gray-100 text-gray-800 dark:bg-zinc-700 dark:text-zinc-300';
     }
   };
 
@@ -214,7 +214,7 @@ export const CashierManagement: React.FC = () => {
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
             {t('cashiers.title', 'Cashier Management')}
           </h2>
-          <p className="text-gray-600 dark:text-slate-400 mt-1">
+          <p className="text-gray-600 dark:text-zinc-400 mt-1">
             {t('cashiers.subtitle', 'Manage cashier accounts and permissions')}
           </p>
         </div>
@@ -230,7 +230,7 @@ export const CashierManagement: React.FC = () => {
       {/* Cashier List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {cashiers.length === 0 ? (
-          <div className="col-span-full flex flex-col items-center justify-center py-12 text-gray-400 dark:text-slate-500">
+          <div className="col-span-full flex flex-col items-center justify-center py-12 text-gray-400 dark:text-zinc-500">
             <UserIcon size={48} className="mb-4" />
             <p>{t('cashiers.noCashiers', 'No cashiers found')}</p>
             <p className="text-sm mt-2">{t('cashiers.addFirstCashier', 'Add your first cashier to get started')}</p>
@@ -250,7 +250,7 @@ export const CashierManagement: React.FC = () => {
                     <h3 className="font-semibold text-gray-900 dark:text-white">
                       {cashier.full_name}
                     </h3>
-                    <p className="text-sm text-gray-500 dark:text-slate-400">
+                    <p className="text-sm text-gray-500 dark:text-zinc-400">
                       @{cashier.username}
                     </p>
                   </div>
@@ -258,14 +258,14 @@ export const CashierManagement: React.FC = () => {
                 <div className="flex gap-1">
                   <button
                     onClick={() => handleOpenModal(cashier)}
-                    className="p-2 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                    className="p-2 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                     title={t('common.edit', 'Edit')}
                   >
                     <Edit2 size={16} />
                   </button>
                   <button
                     onClick={() => handleDelete(cashier)}
-                    className="p-2 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                    className="p-2 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                     title={t('common.delete', 'Delete')}
                   >
                     <Trash2 size={16} />
@@ -281,7 +281,7 @@ export const CashierManagement: React.FC = () => {
                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                   cashier.is_active
                     ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                    : 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-slate-300'
+                    : 'bg-gray-100 text-gray-800 dark:bg-zinc-700 dark:text-zinc-300'
                 }`}>
                   {cashier.is_active ? t('cashiers.active', 'Active') : t('cashiers.inactive', 'Inactive')}
                 </span>
@@ -302,9 +302,9 @@ export const CashierManagement: React.FC = () => {
           
           {/* Modal Content */}
           <div className="flex min-h-full items-center justify-center p-4">
-            <div className="relative w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-slate-800 shadow-2xl transition-all">
+            <div className="relative w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-zinc-800 shadow-2xl transition-all">
               {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-slate-700">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-zinc-700">
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                   {editingCashier
                     ? t('cashiers.editCashier', 'Edit Cashier')
@@ -312,7 +312,7 @@ export const CashierManagement: React.FC = () => {
                 </h3>
                 <button
                   onClick={handleCloseModal}
-                  className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                  className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                 >
                   <X size={20} />
                 </button>
@@ -322,14 +322,14 @@ export const CashierManagement: React.FC = () => {
               <form onSubmit={handleSubmit} className="p-6 space-y-5">
                 {/* Username */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                     {t('cashiers.username', 'Username')} <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={formData.username}
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                    className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 transition-all"
+                    className="w-full px-4 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 transition-all"
                     placeholder={t('cashiers.usernamePlaceholder', 'Enter username')}
                     autoFocus
                   />
@@ -337,7 +337,7 @@ export const CashierManagement: React.FC = () => {
 
                 {/* PIN Code */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                     {t('cashiers.pinCode', 'PIN Code')} {!editingCashier && <span className="text-red-500">*</span>}
                   </label>
                   <input
@@ -349,33 +349,33 @@ export const CashierManagement: React.FC = () => {
                         setFormData({ ...formData, pin_code: value });
                       }
                     }}
-                    className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 transition-all"
+                    className="w-full px-4 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 transition-all"
                     placeholder={editingCashier ? t('cashiers.leaveEmptyToKeep', 'Leave empty to keep current') : '••••••'}
                     maxLength={6}
                     inputMode="numeric"
                   />
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-slate-400">
+                  <p className="mt-1.5 text-xs text-gray-500 dark:text-zinc-400">
                     {t('cashiers.pinHelp', '4-6 digit PIN code')}
                   </p>
                 </div>
 
                 {/* Full Name */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                     {t('cashiers.fullName', 'Full Name')} <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={formData.full_name}
                     onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                    className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 transition-all"
+                    className="w-full px-4 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 transition-all"
                     placeholder={t('cashiers.fullNamePlaceholder', 'Enter full name')}
                   />
                 </div>
 
                 {/* Role */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
                     {t('cashiers.roleLabel', 'Role')} <span className="text-red-500">*</span>
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -390,14 +390,14 @@ export const CashierManagement: React.FC = () => {
                               ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
                               : role === 'manager'
                               ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                              : 'border-gray-500 bg-gray-50 dark:bg-slate-700'
-                            : 'border-gray-200 dark:border-slate-600 hover:border-gray-300 dark:hover:border-slate-500'
+                              : 'border-gray-500 bg-gray-50 dark:bg-zinc-700'
+                            : 'border-gray-200 dark:border-zinc-600 hover:border-gray-300 dark:hover:border-slate-500'
                         }`}
                       >
                         {role === 'admin' ? (
                           <Shield className={`w-5 h-5 ${formData.role === role ? 'text-purple-600 dark:text-purple-400' : 'text-gray-400'}`} />
                         ) : (
-                          <UserIcon className={`w-5 h-5 ${formData.role === role ? (role === 'manager' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-slate-300') : 'text-gray-400'}`} />
+                          <UserIcon className={`w-5 h-5 ${formData.role === role ? (role === 'manager' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-zinc-300') : 'text-gray-400'}`} />
                         )}
                         <span className={`text-xs font-medium ${
                           formData.role === role
@@ -405,8 +405,8 @@ export const CashierManagement: React.FC = () => {
                               ? 'text-purple-700 dark:text-purple-300'
                               : role === 'manager'
                               ? 'text-blue-700 dark:text-blue-300'
-                              : 'text-gray-700 dark:text-slate-200'
-                            : 'text-gray-500 dark:text-slate-400'
+                              : 'text-gray-700 dark:text-zinc-200'
+                            : 'text-gray-500 dark:text-zinc-400'
                         }`}>
                           {t(`cashiers.roles.${role}`, role.charAt(0).toUpperCase() + role.slice(1))}
                         </span>
@@ -416,7 +416,7 @@ export const CashierManagement: React.FC = () => {
                 </div>
 
                 {/* Active Status */}
-                <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-slate-900 rounded-xl">
+                <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-zinc-900 rounded-xl">
                   <input
                     type="checkbox"
                     id="is_active"
@@ -424,7 +424,7 @@ export const CashierManagement: React.FC = () => {
                     onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                     className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
                   />
-                  <label htmlFor="is_active" className="text-sm text-gray-700 dark:text-slate-300 cursor-pointer select-none">
+                  <label htmlFor="is_active" className="text-sm text-gray-700 dark:text-zinc-300 cursor-pointer select-none">
                     {t('cashiers.activeStatus', 'Active (can log in)')}
                   </label>
                 </div>
@@ -434,7 +434,7 @@ export const CashierManagement: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleCloseModal}
-                    className="flex-1 px-4 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors font-medium"
+                    className="flex-1 px-4 py-2.5 border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-zinc-300 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-700 transition-colors font-medium"
                   >
                     {t('common.cancel', 'Cancel')}
                   </button>

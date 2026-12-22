@@ -76,7 +76,7 @@ export const DashboardScreen: React.FC = () => {
             <ShoppingBag size={32} />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-slate-400">{t('dashboard.totalSales')}</p>
+            <p className="text-sm text-gray-500 dark:text-zinc-400">{t('dashboard.totalSales')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.totalSales}</p>
           </div>
         </div>
@@ -86,7 +86,7 @@ export const DashboardScreen: React.FC = () => {
             <DollarSign size={32} />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-slate-400">{t('dashboard.revenue')}</p>
+            <p className="text-sm text-gray-500 dark:text-zinc-400">{t('dashboard.revenue')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{formatCurrency(stats.revenue)}</p>
           </div>
         </div>
@@ -96,7 +96,7 @@ export const DashboardScreen: React.FC = () => {
             <AlertTriangle size={32} />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-slate-400">{t('dashboard.lowStock')}</p>
+            <p className="text-sm text-gray-500 dark:text-zinc-400">{t('dashboard.lowStock')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.lowStockCount}</p>
           </div>
         </div>
@@ -114,23 +114,23 @@ export const DashboardScreen: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="text-left border-b border-gray-200 dark:border-slate-700">
-                <th className="pb-3 text-sm font-medium text-gray-500 dark:text-slate-400">ID</th>
-                <th className="pb-3 text-sm font-medium text-gray-500 dark:text-slate-400">{t('common.status')}</th>
-                <th className="pb-3 text-right text-sm font-medium text-gray-500 dark:text-slate-400">{t('cart.total')}</th>
+              <tr className="text-left border-b border-gray-200 dark:border-zinc-700">
+                <th className="pb-3 text-sm font-medium text-gray-500 dark:text-zinc-400">ID</th>
+                <th className="pb-3 text-sm font-medium text-gray-500 dark:text-zinc-400">{t('common.status')}</th>
+                <th className="pb-3 text-right text-sm font-medium text-gray-500 dark:text-zinc-400">{t('cart.total')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
               {recentSales.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="py-4 text-center text-gray-500 dark:text-slate-400">
+                  <td colSpan={3} className="py-4 text-center text-gray-500 dark:text-zinc-400">
                     {t('dashboard.noSales')}
                   </td>
                 </tr>
               ) : (
                 recentSales.map((sale) => (
                   <tr key={sale.id}>
-                    <td className="py-3 text-sm font-mono text-gray-600 dark:text-slate-300">
+                    <td className="py-3 text-sm font-mono text-gray-600 dark:text-zinc-300">
                       {sale.id.slice(0, 8)}...
                     </td>
                     <td className="py-3">

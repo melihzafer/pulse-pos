@@ -166,25 +166,25 @@ export const TimeClockScreen: React.FC = () => {
 
   if (!userId) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-gray-50 dark:bg-slate-900 p-8">
-        <User className="w-16 h-16 text-gray-300 dark:text-slate-600 mb-4" />
+      <div className="flex flex-col items-center justify-center h-full bg-gray-50 dark:bg-zinc-900 p-8">
+        <User className="w-16 h-16 text-gray-300 dark:text-zinc-600 mb-4" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Not Logged In</h2>
-        <p className="text-gray-600 dark:text-slate-400">Please log in to access the time clock.</p>
+        <p className="text-gray-600 dark:text-zinc-400">Please log in to access the time clock.</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-slate-900">
+    <div className="flex flex-col h-full bg-gray-50 dark:bg-zinc-900">
       {/* Header */}
-      <div className="flex-shrink-0 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 px-6 py-4">
+      <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl shadow-lg shadow-green-500/20">
             <Clock className="w-6 h-6 text-white" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">Time Clock</h1>
-            <p className="text-sm text-gray-600 dark:text-slate-400">
+            <p className="text-sm text-gray-600 dark:text-zinc-400">
               Track your work hours
             </p>
           </div>
@@ -216,14 +216,14 @@ export const TimeClockScreen: React.FC = () => {
         ) : (
           <div className="space-y-6">
             {/* Clock In/Out Card */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+            <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
               {/* Current Time Display */}
               <div className="text-center mb-6">
-                <p className="text-sm text-gray-500 dark:text-slate-400 mb-1">Current Time</p>
+                <p className="text-sm text-gray-500 dark:text-zinc-400 mb-1">Current Time</p>
                 <p className="text-4xl font-bold text-gray-900 dark:text-white font-mono">
                   {currentTime.toLocaleTimeString()}
                 </p>
-                <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1">
                   {currentTime.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 </p>
               </div>
@@ -242,18 +242,18 @@ export const TimeClockScreen: React.FC = () => {
 
               {/* User Info */}
               <div className="text-center mb-6">
-                <p className="text-sm text-gray-500 dark:text-slate-400">Logged in as</p>
+                <p className="text-sm text-gray-500 dark:text-zinc-400">Logged in as</p>
                 <p className="text-lg font-semibold text-gray-900 dark:text-white">{userName}</p>
               </div>
 
               {/* Clock In Time (if clocked in) */}
               {status.isClockedIn && status.currentEntry && (
-                <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4 mb-6 text-center">
-                  <p className="text-sm text-gray-500 dark:text-slate-400 mb-1">Clocked in at</p>
+                <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 mb-6 text-center">
+                  <p className="text-sm text-gray-500 dark:text-zinc-400 mb-1">Clocked in at</p>
                   <p className="text-xl font-bold text-gray-900 dark:text-white">
                     {new Date(status.currentEntry.clock_in).toLocaleTimeString()}
                   </p>
-                  <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">
+                  <p className="text-sm text-gray-500 dark:text-zinc-400 mt-2">
                     Duration: {formatDuration(new Date(status.currentEntry.clock_in), new Date())}
                   </p>
                 </div>
@@ -296,7 +296,7 @@ export const TimeClockScreen: React.FC = () => {
             </div>
 
             {/* Weekly Summary */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+            <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
               {/* Week Navigation */}
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
@@ -306,7 +306,7 @@ export const TimeClockScreen: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={goToPreviousWeek}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
@@ -318,7 +318,7 @@ export const TimeClockScreen: React.FC = () => {
                   </button>
                   <button
                     onClick={goToNextWeek}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -326,33 +326,33 @@ export const TimeClockScreen: React.FC = () => {
               </div>
 
               {/* Week Range */}
-              <p className="text-sm text-gray-500 dark:text-slate-400 text-center mb-4">
+              <p className="text-sm text-gray-500 dark:text-zinc-400 text-center mb-4">
                 {getWeekStart(selectedDate).toLocaleDateString()} - {getWeekEnd(selectedDate).toLocaleDateString()}
               </p>
 
               {/* Stats */}
               {shiftSummary && (
                 <div className="grid grid-cols-3 gap-4 mb-6">
-                  <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4 text-center">
+                  <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 text-center">
                     <Timer className="w-6 h-6 text-green-500 mx-auto mb-2" />
                     <p className="text-2xl font-bold text-gray-900 dark:text-white">
                       {shiftSummary.netHours.toFixed(1)}h
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Net Hours</p>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400">Net Hours</p>
                   </div>
-                  <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4 text-center">
+                  <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 text-center">
                     <Coffee className="w-6 h-6 text-amber-500 mx-auto mb-2" />
                     <p className="text-2xl font-bold text-gray-900 dark:text-white">
                       {shiftSummary.totalBreakMinutes}m
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Break Time</p>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400">Break Time</p>
                   </div>
-                  <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4 text-center">
+                  <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 text-center">
                     <TrendingUp className="w-6 h-6 text-blue-500 mx-auto mb-2" />
                     <p className="text-2xl font-bold text-gray-900 dark:text-white">
                       {shiftSummary.entriesCount}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Shifts</p>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400">Shifts</p>
                   </div>
                 </div>
               )}
@@ -361,23 +361,23 @@ export const TimeClockScreen: React.FC = () => {
               <div className="space-y-3">
                 {entries.length === 0 ? (
                   <div className="text-center py-8">
-                    <Clock className="w-12 h-12 text-gray-300 dark:text-slate-600 mx-auto mb-3" />
-                    <p className="text-gray-500 dark:text-slate-400">No entries for this week</p>
+                    <Clock className="w-12 h-12 text-gray-300 dark:text-zinc-600 mx-auto mb-3" />
+                    <p className="text-gray-500 dark:text-zinc-400">No entries for this week</p>
                   </div>
                 ) : (
                   entries.map(entry => (
                     <div
                       key={entry.id}
-                      className="flex items-center gap-4 p-3 bg-gray-50 dark:bg-slate-700/50 rounded-xl"
+                      className="flex items-center gap-4 p-3 bg-gray-50 dark:bg-zinc-700/50 rounded-xl"
                     >
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                         entry.clock_out
-                          ? 'bg-gray-200 dark:bg-slate-600'
+                          ? 'bg-gray-200 dark:bg-zinc-600'
                           : 'bg-green-100 dark:bg-green-900/30'
                       }`}>
                         <Clock className={`w-5 h-5 ${
                           entry.clock_out
-                            ? 'text-gray-500 dark:text-slate-400'
+                            ? 'text-gray-500 dark:text-zinc-400'
                             : 'text-green-600 dark:text-green-400'
                         }`} />
                       </div>
@@ -385,7 +385,7 @@ export const TimeClockScreen: React.FC = () => {
                         <p className="text-sm font-medium text-gray-900 dark:text-white">
                           {new Date(entry.clock_in).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-slate-400">
+                        <p className="text-xs text-gray-500 dark:text-zinc-400">
                           {new Date(entry.clock_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           {' - '}
                           {entry.clock_out 

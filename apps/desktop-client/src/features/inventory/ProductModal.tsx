@@ -179,13 +179,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
+        <div className="p-4 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center bg-gray-50 dark:bg-zinc-800/50">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white">
             {product ? t('inventory.form.editTitle') : t('inventory.form.addTitle')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white">
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white">
             <X size={24} />
           </button>
         </div>
@@ -195,7 +195,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Name */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 {t('inventory.form.name')}
               </label>
               <input
@@ -203,38 +203,38 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
+                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
               />
             </div>
 
             {/* Barcode */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 {t('inventory.form.barcode')}
               </label>
               <input
                 type="text"
                 value={formData.barcode || ''}
                 onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
+                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
               />
             </div>
 
             {/* SKU */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 {t('inventory.form.sku')}
               </label>
               <input
                 type="text"
                 value={formData.sku || ''}
                 onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
+                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
               />
             </div>
 
             {/* Enhanced Pricing Section */}
-            <div className="md:col-span-2 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-slate-800/50 dark:to-indigo-900/20 rounded-xl p-4 border border-blue-100 dark:border-indigo-800/50">
+            <div className="md:col-span-2 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-zinc-800/50 dark:to-indigo-900/20 rounded-xl p-4 border border-blue-100 dark:border-indigo-800/50">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                   <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -242,14 +242,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                 </h3>
                 
                 {/* Mode Toggle */}
-                <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg p-1 border border-gray-200 dark:border-slate-600">
+                <div className="flex items-center bg-white dark:bg-zinc-800 rounded-lg p-1 border border-gray-200 dark:border-zinc-600">
                   <button
                     type="button"
                     onClick={() => setPricingMode('margin')}
                     className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
                       pricingMode === 'margin'
                         ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+                        : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
                     }`}
                   >
                     Cost → Sale
@@ -260,7 +260,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                     className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
                       pricingMode === 'markup'
                         ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+                        : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
                     }`}
                   >
                     Sale → Cost
@@ -270,7 +270,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
               {/* Margin Presets */}
               <div className="flex items-center gap-2 mb-4">
-                <span className="text-xs text-gray-500 dark:text-slate-400">Quick margins:</span>
+                <span className="text-xs text-gray-500 dark:text-zinc-400">Quick margins:</span>
                 {MARGIN_PRESETS.map((preset) => (
                   <button
                     key={preset.value}
@@ -279,7 +279,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                     className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all ${
                       marginPercent === preset.value
                         ? 'bg-green-600 text-white shadow-sm'
-                        : 'bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-300 hover:bg-green-50 dark:hover:bg-green-900/30 border border-gray-200 dark:border-slate-600'
+                        : 'bg-white dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-green-50 dark:hover:bg-green-900/30 border border-gray-200 dark:border-zinc-600'
                     }`}
                   >
                     {preset.label}
@@ -291,7 +291,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
               <div className="grid grid-cols-3 gap-4">
                 {/* Cost Price */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">
                     {t('inventory.form.costPrice')}
                   </label>
                   <div className="relative">
@@ -303,10 +303,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                       required
                       value={formData.cost_price || ''}
                       onChange={(e) => handleCostChange(parseFloat(e.target.value) || 0)}
-                      className={`w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm ${
+                      className={`w-full pl-9 pr-4 py-2.5 bg-white dark:bg-zinc-800 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm ${
                         pricingMode === 'margin' 
                           ? 'border-blue-300 dark:border-blue-600 dark:text-white' 
-                          : 'border-gray-300 dark:border-slate-600 text-gray-500 dark:text-slate-400'
+                          : 'border-gray-300 dark:border-zinc-600 text-gray-500 dark:text-zinc-400'
                       }`}
                       placeholder="0.00"
                     />
@@ -320,7 +320,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
                 {/* Margin Input */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">
                     Profit Margin %
                   </label>
                   <div className="relative">
@@ -332,7 +332,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                       max="99"
                       value={marginPercent}
                       onChange={(e) => handleMarginChange(parseFloat(e.target.value) || 0)}
-                      className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-green-300 dark:border-green-600 rounded-lg focus:ring-2 focus:ring-green-500 outline-none dark:text-white font-mono text-sm"
+                      className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-zinc-800 border border-green-300 dark:border-green-600 rounded-lg focus:ring-2 focus:ring-green-500 outline-none dark:text-white font-mono text-sm"
                       placeholder="30"
                     />
                     <ArrowRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-green-500" />
@@ -341,7 +341,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
                 {/* Sale Price */}
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">
                     {t('inventory.form.salePrice')}
                   </label>
                   <div className="relative">
@@ -353,10 +353,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                       required
                       value={formData.sale_price || ''}
                       onChange={(e) => handleSaleChange(parseFloat(e.target.value) || 0)}
-                      className={`w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm ${
+                      className={`w-full pl-9 pr-4 py-2.5 bg-white dark:bg-zinc-800 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm ${
                         pricingMode === 'markup' 
                           ? 'border-blue-300 dark:border-blue-600 dark:text-white' 
-                          : 'border-gray-300 dark:border-slate-600 text-gray-500 dark:text-slate-400'
+                          : 'border-gray-300 dark:border-zinc-600 text-gray-500 dark:text-zinc-400'
                       }`}
                       placeholder="0.00"
                     />
@@ -377,7 +377,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                     <div className="flex items-center gap-2">
                       <TrendingUp className={`w-4 h-4 ${profitMetrics.profit >= 0 ? 'text-green-500' : 'text-red-500'}`} />
                       <div>
-                        <span className="text-xs text-gray-500 dark:text-slate-400">Profit:</span>
+                        <span className="text-xs text-gray-500 dark:text-zinc-400">Profit:</span>
                         <span className={`ml-1.5 font-bold font-mono ${
                           profitMetrics.profit >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
                         }`}>
@@ -388,7 +388,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
                     {/* Actual Margin */}
                     <div>
-                      <span className="text-xs text-gray-500 dark:text-slate-400">Actual Margin:</span>
+                      <span className="text-xs text-gray-500 dark:text-zinc-400">Actual Margin:</span>
                       <span className={`ml-1.5 font-bold font-mono ${
                         profitMetrics.marginPct >= 20 ? 'text-green-600 dark:text-green-400' : 
                         profitMetrics.marginPct >= 10 ? 'text-yellow-600 dark:text-yellow-400' : 
@@ -400,7 +400,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
                     {/* Markup */}
                     <div>
-                      <span className="text-xs text-gray-500 dark:text-slate-400">Markup:</span>
+                      <span className="text-xs text-gray-500 dark:text-zinc-400">Markup:</span>
                       <span className="ml-1.5 font-bold font-mono text-blue-600 dark:text-blue-400">
                         {profitMetrics.markupPct.toFixed(1)}%
                       </span>
@@ -409,7 +409,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
                   {/* Visual Margin Bar */}
                   <div className="w-32">
-                    <div className="h-2 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div className="h-2 bg-gray-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                       <div 
                         className={`h-full rounded-full transition-all duration-300 ${
                           profitMetrics.marginPct >= 30 ? 'bg-green-500' :
@@ -426,7 +426,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
             {/* Stock Quantity */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 {t('inventory.form.stock')}
               </label>
               <input
@@ -435,13 +435,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                 required
                 value={formData.stock_quantity ?? 0}
                 onChange={(e) => setFormData({ ...formData, stock_quantity: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
+                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
               />
             </div>
 
             {/* Min Stock Level */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                 {t('inventory.form.minStock')}
               </label>
               <input
@@ -449,7 +449,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                 min="0"
                 value={formData.min_stock_level}
                 onChange={(e) => setFormData({ ...formData, min_stock_level: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
+                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
               />
             </div>
 
@@ -462,14 +462,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                 onChange={(e) => setFormData({ ...formData, age_restricted: e.target.checked })}
                 className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
               />
-              <label htmlFor="age_restricted" className="text-sm font-medium text-gray-700 dark:text-slate-300">
+              <label htmlFor="age_restricted" className="text-sm font-medium text-gray-700 dark:text-zinc-300">
                 Age Restricted (18+)
               </label>
             </div>
 
             {/* Multi-Unit Barcodes */}
             {product && (
-              <div className="md:col-span-2 border-t border-gray-200 dark:border-slate-700 pt-4">
+              <div className="md:col-span-2 border-t border-gray-200 dark:border-zinc-700 pt-4">
                 <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Additional Barcodes (Multi-Packs)</h3>
                 
                 <div className="flex gap-2 mb-3">
@@ -478,14 +478,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
                     placeholder="Barcode"
                     value={newBarcode}
                     onChange={(e) => setNewBarcode(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg"
+                    className="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg"
                   />
                   <input
                     type="number"
                     placeholder="Qty"
                     value={newMultiplier}
                     onChange={(e) => setNewMultiplier(parseFloat(e.target.value) || 1)}
-                    className="w-20 px-3 py-1.5 text-sm bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg"
+                    className="w-20 px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg"
                   />
                   <button
                     type="button"
@@ -498,7 +498,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
 
                 <div className="space-y-2">
                   {additionalBarcodes.map(b => (
-                    <div key={b.id} className="flex items-center justify-between bg-gray-50 dark:bg-slate-800/50 px-3 py-2 rounded-lg">
+                    <div key={b.id} className="flex items-center justify-between bg-gray-50 dark:bg-zinc-800/50 px-3 py-2 rounded-lg">
                       <div className="text-sm">
                         <span className="font-mono text-gray-600 dark:text-gray-400">{b.barcode}</span>
                         <span className="mx-2 text-gray-400">→</span>
@@ -519,11 +519,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, pro
           </div>
 
           {/* Footer */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-slate-700">
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 rounded-lg border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+              className="px-6 py-2 rounded-lg border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
             >
               {t('inventory.form.cancel')}
             </button>

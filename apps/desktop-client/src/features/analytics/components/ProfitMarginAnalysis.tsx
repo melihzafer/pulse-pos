@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recha
 import { TrendingDown, AlertCircle } from 'lucide-react';
 import { db, formatCurrency } from '@pulse/core-logic';
 import { isWithinInterval } from 'date-fns';
+import { getChartColors } from '../../../lib/chartColors';
 
 interface ProfitMarginAnalysisProps {
   dateRange: { start: Date; end: Date };
@@ -16,8 +17,6 @@ interface MarginData {
   margin: number;
 }
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
-
 export const ProfitMarginAnalysis: React.FC<ProfitMarginAnalysisProps> = ({ dateRange }) => {
   const { t } = useTranslation();
   const [data, setData] = useState<MarginData[]>([]);
@@ -26,7 +25,10 @@ export const ProfitMarginAnalysis: React.FC<ProfitMarginAnalysisProps> = ({ date
   const [totalRevenue, setTotalRevenue] = useState(0);
   const [lowMarginProducts, setLowMarginProducts] = useState<string[]>([]);
 
-  const loadData = React.useCallback(async () => {
+  const isDark = document.documentElement.classList.contains('dark');
+  const colors = getChartColors(isDark);
+
+  const loadData= React.useCallback(async () => {
     setLoading(true);
     try {
       // Get all sales within date range
@@ -108,10 +110,10 @@ export const ProfitMarginAnalysis: React.FC<ProfitMarginAnalysisProps> = ({ date
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded w-1/3" />
-          <div className="h-80 bg-gray-200 dark:bg-slate-700 rounded" />
+          <div className="h-8 bg-gray-200 dark:bg-zinc-700 rounded w-1/3" />
+          <div className="h-80 bg-gray-200 dark:bg-zinc-700 rounded" />
         </div>
       </div>
     );
@@ -120,7 +122,7 @@ export const ProfitMarginAnalysis: React.FC<ProfitMarginAnalysisProps> = ({ date
   const overallMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-gray-200 dark:border-slate-700">
+    <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 border border-gray-200 dark:border-zinc-700">
       {/* Header */}
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
@@ -181,7 +183,7 @@ export const ProfitMarginAnalysis: React.FC<ProfitMarginAnalysisProps> = ({ date
                   label={(entry: MarginData) => `${entry.margin.toFixed(1)}%`}
                 >
                   {data.map((_entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    <Cell key={`cell-${index}`} fill={colors.series[index % colors.series.length]} />
                   ))}
                 </Pie>
                 <Tooltip

@@ -50,11 +50,11 @@ export function BatchTrackingScreen() {
       <h2 className="text-lg font-semibold">Batch & Lot Tracking</h2>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 dark:bg-slate-700 rounded-lg p-1 w-fit">
+      <div className="flex gap-1 bg-gray-100 dark:bg-zinc-700 rounded-lg p-1 w-fit">
         <button
           onClick={() => setActiveTab('all')}
           className={clsx('px-4 py-2 rounded-md text-sm font-medium transition-colors',
-            activeTab === 'all' ? 'bg-white dark:bg-slate-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+            activeTab === 'all' ? 'bg-white dark:bg-zinc-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
           )}
         >
           <Package className="w-4 h-4 inline mr-1" />
@@ -63,7 +63,7 @@ export function BatchTrackingScreen() {
         <button
           onClick={() => setActiveTab('expiring')}
           className={clsx('px-4 py-2 rounded-md text-sm font-medium transition-colors',
-            activeTab === 'expiring' ? 'bg-white dark:bg-slate-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+            activeTab === 'expiring' ? 'bg-white dark:bg-zinc-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
           )}
         >
           <AlertTriangle className="w-4 h-4 inline mr-1" />
@@ -72,10 +72,10 @@ export function BatchTrackingScreen() {
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
+      <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-700">
+            <tr className="border-b border-gray-200 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-700">
               <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Batch #</th>
               <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Lot #</th>
               <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Quantity</th>
@@ -86,7 +86,7 @@ export function BatchTrackingScreen() {
           </thead>
           <tbody>
             {displayBatches.map(batch => (
-              <tr key={batch.id} className="border-b border-gray-100 dark:border-slate-700">
+              <tr key={batch.id} className="border-b border-gray-100 dark:border-zinc-700">
                 <td className="py-2 px-3">{batch.batch_number || '-'}</td>
                 <td className="py-2 px-3">{batch.lot_number || '-'}</td>
                 <td className="py-2 px-3 text-right">{batch.quantity}</td>

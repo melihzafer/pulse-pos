@@ -105,13 +105,13 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({ isOpen, onClose, o
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center bg-gray-50 dark:bg-slate-800/50">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="p-4 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center bg-gray-50 dark:bg-zinc-800/50">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
             <User className="text-blue-500" />
             {isCreating ? t('customer.addNew') : t('customer.select')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white">
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white">
             <X size={24} />
           </button>
         </div>
@@ -126,7 +126,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({ isOpen, onClose, o
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('customer.searchPlaceholder')}
-                  className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                  className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800"
                   autoFocus
                 />
               </div>
@@ -145,18 +145,18 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({ isOpen, onClose, o
                 {customers.map((customer) => (
                   <div
                     key={customer.id}
-                    className="w-full p-3 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-slate-800 rounded-xl transition-colors border border-transparent hover:border-gray-200 dark:hover:border-slate-700"
+                    className="w-full p-3 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-zinc-800 rounded-xl transition-colors border border-transparent hover:border-gray-200 dark:hover:border-slate-700"
                   >
                     <button
                       onClick={() => handleSelectCustomer(customer)}
                       className="flex-1 flex items-center gap-3 text-left"
                     >
-                      <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-gray-500 dark:text-slate-400">
+                      <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-zinc-700 flex items-center justify-center text-gray-500 dark:text-zinc-400">
                         <User size={20} />
                       </div>
                       <div>
                         <p className="font-bold text-gray-900 dark:text-white">{customer.name}</p>
-                        <p className="text-sm text-gray-500 dark:text-slate-400">
+                        <p className="text-sm text-gray-500 dark:text-zinc-400">
                           {customer.phone || customer.email || t('customer.noContact')}
                         </p>
                       </div>
@@ -171,7 +171,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({ isOpen, onClose, o
                             onViewProfile(customer.id);
                             onClose();
                           }}
-                          className="p-2 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-lg text-blue-600 dark:text-blue-400 transition-colors"
+                          className="p-2 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg text-blue-600 dark:text-blue-400 transition-colors"
                           title={t('customer.viewProfile', 'View Profile')}
                         >
                           <Eye size={18} />
@@ -191,43 +191,43 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({ isOpen, onClose, o
           ) : (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   {t('common.name')} *
                 </label>
                 <input
                   type="text"
                   value={newCustomer.name}
                   onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
-                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800"
                   autoFocus
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   {t('customer.phone')}
                 </label>
                 <input
                   type="tel"
                   value={newCustomer.phone}
                   onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
-                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
                   {t('customer.email')}
                 </label>
                 <input
                   type="email"
                   value={newCustomer.email}
                   onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })}
-                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800"
                 />
               </div>
               <div className="flex gap-3 pt-4">
                 <button
                   onClick={() => setIsCreating(false)}
-                  className="flex-1 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg font-medium"
+                  className="flex-1 py-2 bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg font-medium"
                 >
                   {t('common.cancel')}
                 </button>

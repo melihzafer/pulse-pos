@@ -149,7 +149,7 @@ function App() {
 
   return (
     <Provider db={db}>
-      <div className="flex h-screen bg-gray-50 text-gray-900 dark:bg-slate-900 dark:text-gray-100 font-sans overflow-hidden">
+      <div className="flex h-screen bg-gray-50 text-gray-900 dark:bg-zinc-900 dark:text-gray-100 font-sans overflow-hidden">
         <Toaster position="top-center" richColors />
         <Sidebar 
           activeTab={activeTab} 
@@ -159,51 +159,44 @@ function App() {
           onLogout={logout}
         />
         
-        <main className="flex-1 relative overflow-hidden">
-          <div className="absolute inset-0 p-6 overflow-auto">
-            <header className="mb-6">
-              <div className="flex items-center justify-between mb-2">
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-blue-900 to-cyan-900 dark:from-white dark:via-blue-100 dark:to-cyan-100 bg-clip-text text-transparent">{t(`sidebar.${activeTab}`)}</h1>
-              </div>
-          {/*     <p className="text-gray-600 dark:text-gray-400 text-sm">Pulse POS & Inventory Management</p> */}
-            </header>
-
-            <div className="h-[calc(100%-5rem)]">
-              {activeTab === 'home' && (
-                <ErrorBoundary>
-                  <QuickActionsDashboard onNavigate={setActiveTab} />
-                </ErrorBoundary>
-              )}
+        <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          <div className="flex-1 overflow-auto">
+            {activeTab === 'home' && (
               <ErrorBoundary>
-                {activeTab === 'pos' && <POSScreen onNavigate={setActiveTab} />}
+                <QuickActionsDashboard onNavigate={setActiveTab} />
               </ErrorBoundary>
-              {activeTab === 'inventory' && (
-                <div className="glass-panel p-6 rounded-2xl h-full overflow-hidden">
+            )}
+            <ErrorBoundary>
+              {activeTab === 'pos' && <POSScreen onNavigate={setActiveTab} />}
+            </ErrorBoundary>
+            {activeTab === 'inventory' && (
+              <div className="p-4 h-full">
+                <div className="bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl p-4 h-full overflow-hidden">
                   <InventoryGrid />
                 </div>
-              )}
-              {activeTab === 'analytics' && (
-                <div className="h-full overflow-auto pb-6">
-                  <AnalyticsScreen />
-                </div>
-              )}
-              {activeTab === 'promotions' && <PromotionsScreen />}
-              {activeTab === 'suppliers' && <SupplierManagementScreen />}
-              {activeTab === 'purchase-orders' && <PurchaseOrderScreen />}
-              {activeTab === 'layaway' && <LayawayScreen />}
-              {activeTab === 'locations' && <LocationManagementScreen />}
-              {activeTab === 'transfers' && <StockTransferScreen />}
-              {activeTab === 'multi-location-dashboard' && <MultiLocationDashboard />}
-              {activeTab === 'location-pl' && <LocationProfitLossReport />}
-              {activeTab === 'time-clock' && <TimeClockScreen />}
-              {activeTab === 'users' && <UserManagementScreen />}
-              {activeTab === 'roles' && <RoleManagementScreen />}
-              {activeTab === 'activity-log' && <ActivityLogViewer />}
-              {activeTab === 'receipt-designer' && <ReceiptDesignerScreen />}
-              {activeTab === 'z-report' && <ZReportScreen />}
-              {activeTab === 'label-printing' && <LabelPrintingScreen />}
-              {activeTab === 'settings' && <SettingsScreen />}
-            </div>
+              </div>
+            )}
+            {activeTab === 'analytics' && (
+              <div className="h-full overflow-auto p-4">
+                <AnalyticsScreen />
+              </div>
+            )}
+            {activeTab === 'promotions' && <div className="p-4"><PromotionsScreen /></div>}
+            {activeTab === 'suppliers' && <div className="p-4"><SupplierManagementScreen /></div>}
+            {activeTab === 'purchase-orders' && <div className="p-4"><PurchaseOrderScreen /></div>}
+            {activeTab === 'layaway' && <div className="p-4"><LayawayScreen /></div>}
+            {activeTab === 'locations' && <div className="p-4"><LocationManagementScreen /></div>}
+            {activeTab === 'transfers' && <div className="p-4"><StockTransferScreen /></div>}
+            {activeTab === 'multi-location-dashboard' && <div className="p-4"><MultiLocationDashboard /></div>}
+            {activeTab === 'location-pl' && <div className="p-4"><LocationProfitLossReport /></div>}
+            {activeTab === 'time-clock' && <div className="p-4"><TimeClockScreen /></div>}
+            {activeTab === 'users' && <div className="p-4"><UserManagementScreen /></div>}
+            {activeTab === 'roles' && <div className="p-4"><RoleManagementScreen /></div>}
+            {activeTab === 'activity-log' && <div className="p-4"><ActivityLogViewer /></div>}
+            {activeTab === 'receipt-designer' && <div className="p-4"><ReceiptDesignerScreen /></div>}
+            {activeTab === 'z-report' && <div className="p-4"><ZReportScreen /></div>}
+            {activeTab === 'label-printing' && <div className="p-4"><LabelPrintingScreen /></div>}
+            {activeTab === 'settings' && <div className="p-4"><SettingsScreen /></div>}
           </div>
         </main>
       </div>

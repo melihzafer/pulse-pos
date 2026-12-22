@@ -112,12 +112,12 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
   const pointsNeeded = getPointsToNextTier(customer.tier || 'bronze', customer.points || 0);
 
   return (
-    <div className="h-screen bg-gray-50 dark:bg-slate-900 flex flex-col">
+    <div className="h-screen bg-gray-50 dark:bg-zinc-900 flex flex-col">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 p-6">
+      <div className="bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 p-6">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white mb-4"
+          className="flex items-center gap-2 text-gray-600 dark:text-zinc-300 hover:text-gray-900 dark:hover:text-white mb-4"
         >
           <ArrowLeft size={20} />
           <span>{t('common.back', 'Back')}</span>
@@ -135,7 +135,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
                 {(customer.tier || 'bronze').toUpperCase()}
               </span>
             </div>
-            <div className="flex gap-6 text-sm text-gray-600 dark:text-slate-400">
+            <div className="flex gap-6 text-sm text-gray-600 dark:text-zinc-400">
               {customer.phone && <div>📞 {customer.phone}</div>}
               {customer.email && <div>✉️ {customer.email}</div>}
             </div>
@@ -181,7 +181,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
       </div>
 
       {/* Tabs */}
-      <div className="bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700">
+      <div className="bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700">
         <div className="flex gap-1 px-6">
           {[
             { id: 'overview', label: t('customer.overview', 'Overview'), icon: User },
@@ -197,7 +197,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
                 className={`flex items-center gap-2 px-4 py-3 border-b-2 transition-colors ${
                   activeTab === tab.id
                     ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+                    : 'border-transparent text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
                 <Icon size={18} />
@@ -213,24 +213,24 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
         {activeTab === 'overview' && (
           <div className="space-y-6">
             {/* Recent Activity */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <TrendingUp size={20} className="text-blue-500" />
                 {t('customer.recentActivity', 'Recent Activity')}
               </h3>
               {sales.slice(0, 5).length === 0 ? (
-                <p className="text-gray-500 dark:text-slate-400 text-center py-8">{t('customer.noActivity', 'No recent activity')}</p>
+                <p className="text-gray-500 dark:text-zinc-400 text-center py-8">{t('customer.noActivity', 'No recent activity')}</p>
               ) : (
                 <div className="space-y-3">
                   {sales.slice(0, 5).map(sale => (
-                    <div key={sale.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-slate-700/50 rounded-lg">
+                    <div key={sale.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-700/50 rounded-lg">
                       <div>
                         <div className="font-medium text-gray-900 dark:text-white">{new Date(sale.created_at || '').toLocaleDateString()}</div>
-                        <div className="text-sm text-gray-500 dark:text-slate-400">{sale.items?.length || 0} items</div>
+                        <div className="text-sm text-gray-500 dark:text-zinc-400">{sale.items?.length || 0} items</div>
                       </div>
                       <div className="text-right">
                         <div className="font-bold text-gray-900 dark:text-white">{formatCurrency(sale.total_amount)}</div>
-                        <div className="text-xs text-gray-500 dark:text-slate-400">{sale.payment_method}</div>
+                        <div className="text-xs text-gray-500 dark:text-zinc-400">{sale.payment_method}</div>
                       </div>
                     </div>
                   ))}
@@ -240,7 +240,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
 
             {/* Tags */}
             {customer.tags && customer.tags.length > 0 && (
-              <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm">
+              <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                   <Tag size={20} className="text-blue-500" />
                   {t('customer.tags', 'Tags')}
@@ -258,41 +258,41 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
         )}
 
         {activeTab === 'history' && (
-          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm overflow-hidden">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden">
             {sales.length === 0 ? (
               <div className="p-12 text-center">
-                <ShoppingBag size={64} className="mx-auto text-gray-300 dark:text-slate-600 mb-4" />
-                <p className="text-gray-500 dark:text-slate-400 text-lg">{t('customer.noPurchases', 'No purchases yet')}</p>
+                <ShoppingBag size={64} className="mx-auto text-gray-300 dark:text-zinc-600 mb-4" />
+                <p className="text-gray-500 dark:text-zinc-400 text-lg">{t('customer.noPurchases', 'No purchases yet')}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead className="bg-gray-50 dark:bg-slate-700/50">
+                  <thead className="bg-gray-50 dark:bg-zinc-700/50">
                     <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                         {t('customer.date', 'Date')}
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                         {t('customer.receipt', 'Receipt #')}
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                         {t('customer.items', 'Items')}
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                         {t('customer.total', 'Total')}
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                         {t('customer.payment', 'Payment')}
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
+                  <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
                     {sales.map(sale => (
-                      <tr key={sale.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/30 transition-colors">
+                      <tr key={sale.id} className="hover:bg-gray-50 dark:hover:bg-zinc-700/30 transition-colors">
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                           {new Date(sale.created_at || '').toLocaleString()}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600 dark:text-slate-400">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600 dark:text-zinc-400">
                           #{sale.id.slice(0, 8)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
@@ -318,7 +318,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
         {activeTab === 'loyalty' && (
           <div className="space-y-6">
             {/* Tier Progress */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <Award size={20} className="text-blue-500" />
                 {t('customer.tierProgress', 'Tier Progress')}
@@ -326,16 +326,16 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
               <div className="space-y-4">
                 <div>
                   <div className="flex justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700 dark:text-slate-300">
+                    <span className="text-sm font-medium text-gray-700 dark:text-zinc-300">
                       {((customer.tier || 'bronze').charAt(0).toUpperCase() + (customer.tier || 'bronze').slice(1))}
                     </span>
                     {nextTier && (
-                      <span className="text-sm text-gray-500 dark:text-slate-400">
+                      <span className="text-sm text-gray-500 dark:text-zinc-400">
                         {pointsNeeded} points to {nextTier.charAt(0).toUpperCase() + nextTier.slice(1)}
                       </span>
                     )}
                   </div>
-                  <div className="h-4 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div className="h-4 bg-gray-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                     <div
                       className={`h-full ${getTierColor(customer.tier || 'bronze')} transition-all duration-500`}
                       style={{ width: `${tierProgress}%` }}
@@ -356,7 +356,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
             </div>
 
             {/* Tier Benefits */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm">
+            <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <Gift size={20} className="text-blue-500" />
                 {t('customer.tierBenefits', 'Tier Benefits')}
@@ -393,9 +393,9 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
                   </div>
                 )}
                 {(customer.tier || 'bronze') === 'platinum' && (
-                  <div className="p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
-                    <div className="font-medium text-slate-800 dark:text-slate-300">Platinum Benefits</div>
-                    <ul className="text-sm text-slate-700 dark:text-slate-400 mt-2 space-y-1 ml-4 list-disc">
+                  <div className="p-3 bg-slate-50 dark:bg-zinc-700/50 rounded-lg">
+                    <div className="font-medium text-slate-800 dark:text-zinc-300">Platinum Benefits</div>
+                    <ul className="text-sm text-slate-700 dark:text-zinc-400 mt-2 space-y-1 ml-4 list-disc">
                       <li>All Gold benefits</li>
                       <li>15% discount on all purchases</li>
                       <li>Priority customer service</li>
@@ -410,7 +410,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
         )}
 
         {activeTab === 'notes' && (
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm">
+          <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <FileText size={20} className="text-blue-500" />
@@ -430,7 +430,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
                       setNotes(customer.notes || '');
                       setIsEditingNotes(false);
                     }}
-                    className="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600 transition-colors"
+                    className="px-4 py-2 bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg hover:bg-gray-300 dark:hover:bg-zinc-600 transition-colors"
                   >
                     {t('common.cancel', 'Cancel')}
                   </button>
@@ -448,7 +448,7 @@ export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ cu
               onChange={(e) => setNotes(e.target.value)}
               disabled={!isEditingNotes}
               placeholder={t('customer.notesPlaceholder', 'Add notes about customer preferences, allergies, special requests...')}
-              className="w-full h-64 p-4 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-gray-900 dark:text-white resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 dark:disabled:bg-slate-800 disabled:cursor-not-allowed"
+              className="w-full h-64 p-4 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-900 text-gray-900 dark:text-white resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 dark:disabled:bg-slate-800 disabled:cursor-not-allowed"
             />
           </div>
         )}
