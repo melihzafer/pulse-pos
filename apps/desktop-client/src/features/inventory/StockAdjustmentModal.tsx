@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { X, Package, AlertTriangle, History, Plus, Minus, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Product, StockMovement } from '@pulse/core-logic';
-import { useRxCollection } from 'rxdb-hooks';
+import { db, Product, StockMovement, StockService } from '@pulse/core-logic';
 import clsx from 'clsx';
 import { format, isWithinInterval, subDays } from 'date-fns';
 
@@ -39,29 +38,24 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [adjustmentHistory, setAdjustmentHistory] = useState<StockMovement[]>([]);
-  const productsCollection = useRxCollection<Product>('products');
-  const movementsCollection = useRxCollection<StockMovement>('stock_movements');
 
   // Load adjustment history for this product
   const loadHistory = useCallback(async () => {
-    if (!product || !movementsCollection) return;
+    if (!product) return;
     
     try {
       const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-      const movements = await movementsCollection.find({
-        selector: {
-            product_id: product.id,
-            reason: 'correction',
-            created_at: { $gte: thirtyDaysAgo }
-        },
-        sort: [{ created_at: 'desc' }]
-      }).exec();
+      const movements = await db.stock_movements
+        .where('product_id')
+        .equals(product.id)
+        .filter(m => m.reason === 'correction' && (m.created_at ?? '') >= thirtyDaysAgo)
+        .toArray();
       
-      setAdjustmentHistory(movements.map(m => m.toJSON()) as StockMovement[]);
+      setAdjustmentHistory(movements.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')));
     } catch (error) {
       console.error('Failed to load adjustment history:', error);
     }
-  }, [product, movementsCollection]);
+  }, [product]);
 
   useEffect(() => {
     if (isOpen && product) {
@@ -93,30 +87,13 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
         return;
       }
 
-      // Create stock movement record
-      if (movementsCollection) {
-          await movementsCollection.insert({
-            id: crypto.randomUUID(),
-            workspace_id: product.workspace_id,
-            product_id: product.id,
-            quantity_change: quantityChange,
-            reason: 'correction',
-            adjustment_reason: reason,
-            adjustment_notes: notes || undefined,
-            created_at: new Date().toISOString(),
-          });
-      }
-
-      // Update product stock
-      if (productsCollection) {
-          const productDoc = await productsCollection.findOne(product.id).exec();
-          if (productDoc) {
-              await productDoc.patch({
-                stock_quantity: newQuantity,
-                updated_at: new Date().toISOString(),
-              });
-          }
-      }
+      // Movement and product are written together
+      await StockService.adjustStock({
+        productId: product.id,
+        quantityChange,
+        reason,
+        notes: notes || undefined,
+      });
 
       onAdjustmentComplete?.();
       onClose();

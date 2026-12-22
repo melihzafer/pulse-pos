@@ -20,6 +20,8 @@
     "noReason": "Sebep belirtilmedi"
   },
   "sidebar": {
+    "home": "Ana Sayfa",
+    "z-report": "Z Raporu",
     "pos": "Satış",
     "inventory": "Stok",
     "promotions": "Promosyonlar",
@@ -131,6 +133,7 @@
     "parkOrder": "Siparişi Park Et"
   },
   "cart": {
+    "suggestions": "Bunları da beğenebilirsiniz",
     "title": "Sepet",
     "item_one": "ürün",
     "item_other": "ürün",
@@ -457,7 +460,9 @@
     "invalidCredentials": "Geçersiz kullanıcı adı veya PIN",
     "loginError": "Giriş başarısız. Lütfen tekrar deneyin.",
     "loginSuccess": "Giriş başarılı",
-    "contactAdmin": "Yardıma mı ihtiyacınız var? Yöneticinizle iletişime geçin"
+    "contactAdmin": "Yardıma mı ihtiyacınız var? Yöneticinizle iletişime geçin",
+    "changeDefault": "Eski bir varsayılan PIN veya parola kullanıyorsunuz. Kullanıcı yönetiminden hemen değiştirin.",
+    "locked": "Çok fazla başarısız deneme. {{seconds}} saniye sonra tekrar deneyin."
   },
   "cashiers": {
     "title": "Kasiyer Yönetimi",

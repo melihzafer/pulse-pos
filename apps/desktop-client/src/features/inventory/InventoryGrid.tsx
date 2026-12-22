@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Edit2, Trash2, Plus, PackageMinus } from 'lucide-react';
-import { Product } from '@pulse/core-logic';
-import { useRxCollection } from 'rxdb-hooks';
+import { db, Product } from '@pulse/core-logic';
+import { useLiveQuery } from 'dexie-react-hooks';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { ProductModal } from './ProductModal';
@@ -11,33 +11,15 @@ import { useSettingsStore } from '../settings/store';
 export const InventoryGrid: React.FC = () => {
   const { t } = useTranslation();
   const { workspaceId } = useSettingsStore();
-  const collection = useRxCollection<Product>('products');
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const storedProducts = useLiveQuery(() => db.products.toArray());
+  const products: Product[] = storedProducts ?? [];
+  const loading = storedProducts === undefined;
   const [sortField, setSortField] = useState<keyof Product>('name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined);
   const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<Product | undefined>(undefined);
-
-  useEffect(() => {
-    if (collection) {
-        loadProducts();
-    }
-  }, [collection]);
-
-  const loadProducts = async () => {
-    if (!collection) return;
-    try {
-      const allProducts = await collection.find().exec();
-      setProducts(allProducts.map(doc => doc.toJSON()) as Product[]);
-    } catch (error) {
-      console.error('Failed to load products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleAdd = () => {
     setEditingProduct(undefined);
@@ -50,37 +32,34 @@ export const InventoryGrid: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (window.confirm(t('common.deleteConfirm')) && collection) {
-      const product = await collection.findOne(id).exec();
-      if (product) {
-        await product.remove();
-        loadProducts();
-      }
+    if (window.confirm(t('common.deleteConfirm'))) {
+      await db.products.delete(id);
     }
   };
 
   const handleSave = async (productData: Partial<Product>) => {
-    if (!collection) return;
+    const now = new Date().toISOString();
     try {
       if (editingProduct) {
-        const product = await collection.findOne(editingProduct.id).exec();
-        if (product) {
-            await product.patch({
-                ...productData,
-                updated_at: new Date().toISOString()
-            });
-        }
+        await db.products.update(editingProduct.id, { ...productData, updated_at: now, _synced: false, _dirty: true });
       } else {
-        await collection.insert({
+        await db.products.add({
+          cost_price: 0,
+          sale_price: 0,
+          stock_quantity: 0,
+          min_stock_level: 5,
+          is_quick_key: false,
+          age_restricted: false,
+          ...productData,
+          name: productData.name ?? '',
           id: crypto.randomUUID(),
           workspace_id: workspaceId,
-          ...productData,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        } as Product);
+          updated_at: now,
+          _synced: false,
+          _dirty: true,
+        });
       }
       setIsModalOpen(false);
-      loadProducts();
     } catch (error) {
       console.error('Failed to save product:', error);
       alert('Failed to save product');
@@ -261,7 +240,6 @@ export const InventoryGrid: React.FC = () => {
           setAdjustingProduct(undefined);
         }}
         product={adjustingProduct}
-        onAdjustmentComplete={loadProducts}
       />
     </div>
   );

@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { Cashier, db } from '../database';
+import type { Cashier } from '../database';
+import { DEFAULT_WORKSPACE_ID } from '../database/workspace';
 import { AuthService } from '../services/AuthService';
+import { LoginLockedError } from '../services/LoginThrottle';
 import type { User, Role } from '../types';
 
 interface AuthState {
@@ -14,6 +16,9 @@ interface AuthState {
   currentCashier: Cashier | null;
   isAuthenticated: boolean;
   
+  /** The account still uses a credential from the old public defaults. */
+  usesDefaultSecret: boolean;
+
   // Session management
   sessionStartTime: string | null;
   lastActivityTime: string | null;
@@ -31,7 +36,11 @@ interface AuthState {
   isSessionValid: (timeoutMinutes?: number) => boolean;
 }
 
-const DEFAULT_WORKSPACE_ID = 'default-workspace';
+/** Defaults that shipped before first-run setup existed; anyone can look them up. */
+const OLD_DEFAULT_SECRETS = ['1234', '5678', 'admin123'];
+
+/** The session is persisted to localStorage, so credential hashes stay out of it. */
+const withoutSecrets = (user: User): User => ({ ...user, password_hash: '', pin_code: undefined });
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -41,60 +50,40 @@ export const useAuthStore = create<AuthState>()(
       permissions: [],
       currentCashier: null,
       isAuthenticated: false,
+      usesDefaultSecret: false,
       sessionStartTime: null,
       lastActivityTime: null,
 
       login: async (username: string, pinCode: string) => {
         try {
-          console.log('🔐 Attempting login:', { username, pinLength: pinCode.length });
-          
           // Initialize auth system if not done
           await AuthService.initializeAuth(DEFAULT_WORKSPACE_ID);
           
-          // First try new User system with PIN
-          const user = await AuthService.loginWithPin(pinCode, DEFAULT_WORKSPACE_ID);
+          const account = await AuthService.loginWithPin(username, pinCode);
           
-          if (user && user.username.toLowerCase() === username.toLowerCase()) {
+          if (account && 'user' in account) {
+            const { user } = account;
             const role = await AuthService.getUserRole(user.role_id);
             const permissions = role?.permissions || [];
             
             const now = new Date().toISOString();
             set({
-              currentUser: user,
+              currentUser: withoutSecrets(user),
               currentRole: role,
               permissions,
               currentCashier: null,
               isAuthenticated: true,
+              usesDefaultSecret: OLD_DEFAULT_SECRETS.includes(pinCode),
               sessionStartTime: now,
               lastActivityTime: now,
             });
             
-            console.log('✅ User logged in (new system):', user.username);
             return true;
           }
           
-          // Fallback to legacy Cashier system for backward compatibility
-          try {
-            const dbExists = await db.open();
-            console.log('✅ Database opened successfully:', dbExists.name);
-          } catch (dbError) {
-            console.error('❌ Database open failed:', dbError);
-            return false;
-          }
-          
-          const allCashiers = await db.cashiers.toArray();
-          console.log('👥 Total cashiers in DB:', allCashiers.length);
-          
-          const cashier = allCashiers.find(c => 
-            c.username.toLowerCase() === username.toLowerCase() &&
-            c.pin_code === pinCode &&
-            c.is_active &&
-            !c._deleted
-          );
-
-          console.log('✅ Cashier found:', cashier ? cashier.username : 'None');
-
-          if (cashier) {
+          // Older accounts from the cashier table
+          if (account) {
+            const { cashier } = account;
             // Map legacy cashier role to permissions
             const legacyPermissions = getLegacyPermissions(cashier.role);
             const now = new Date().toISOString();
@@ -103,8 +92,9 @@ export const useAuthStore = create<AuthState>()(
               currentUser: null,
               currentRole: null,
               permissions: legacyPermissions,
-              currentCashier: cashier,
+              currentCashier: { ...cashier, pin_code: '' },
               isAuthenticated: true,
+              usesDefaultSecret: OLD_DEFAULT_SECRETS.includes(pinCode),
               sessionStartTime: now,
               lastActivityTime: now,
             });
@@ -113,6 +103,7 @@ export const useAuthStore = create<AuthState>()(
           
           return false;
         } catch (error) {
+          if (error instanceof LoginLockedError) throw error;
           console.error('❌ Login error:', error);
           return false;
         }
@@ -120,8 +111,6 @@ export const useAuthStore = create<AuthState>()(
 
       loginWithPassword: async (username: string, password: string) => {
         try {
-          console.log('🔐 Attempting password login:', { username });
-          
           // Initialize auth system if not done
           await AuthService.initializeAuth(DEFAULT_WORKSPACE_ID);
           
@@ -133,21 +122,22 @@ export const useAuthStore = create<AuthState>()(
             
             const now = new Date().toISOString();
             set({
-              currentUser: user,
+              currentUser: withoutSecrets(user),
               currentRole: role,
               permissions,
               currentCashier: null,
               isAuthenticated: true,
+              usesDefaultSecret: OLD_DEFAULT_SECRETS.includes(password),
               sessionStartTime: now,
               lastActivityTime: now,
             });
             
-            console.log('✅ User logged in with password:', user.username);
             return true;
           }
           
           return false;
         } catch (error) {
+          if (error instanceof LoginLockedError) throw error;
           console.error('❌ Password login error:', error);
           return false;
         }
@@ -174,6 +164,7 @@ export const useAuthStore = create<AuthState>()(
           permissions: [],
           currentCashier: null,
           isAuthenticated: false,
+          usesDefaultSecret: false,
           sessionStartTime: null,
           lastActivityTime: null,
         });
@@ -219,6 +210,9 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'pulse-auth',
+      // v1: older sessions stored credential hashes in localStorage, drop them
+      version: 1,
+      migrate: () => ({}) as AuthState,
       partialize: (state) => ({
         currentUser: state.currentUser,
         currentRole: state.currentRole,

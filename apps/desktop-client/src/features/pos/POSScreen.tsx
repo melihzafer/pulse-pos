@@ -8,9 +8,9 @@ import { CustomerModal } from './CustomerModal';
 import { SellGiftCardModal } from './SellGiftCardModal';
 import { CustomerProfileScreen } from '../customers/CustomerProfileScreen';
 
-import { useCartStore, useAuthStore, Product, PaymentMethod, MarketService, formatCurrency, LoyaltyService } from '@pulse/core-logic';
+import { db, useCartStore, useAuthStore, Product, PaymentMethod, MarketService, SalesService, formatCurrency, LoyaltyService } from '@pulse/core-logic';
 import { useTranslation } from 'react-i18next';
-import { useRxCollection, useRxDB } from 'rxdb-hooks';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
 import { Monitor, Lock, Settings, Gift } from 'lucide-react';
 import { sendNotification } from '../../utils/notifications';
@@ -27,14 +27,15 @@ interface POSScreenProps {
 export const POSScreen: React.FC<POSScreenProps> = ({ onNavigate }) => {
   const { t } = useTranslation();
   const { workspaceId } = useSettingsStore();
-  const db = useRxDB();
-  const productsCollection = useRxCollection<Product>('products');
-  const salesCollection = useRxCollection('sales');
-  
+  const storedProducts = useLiveQuery(
+    () => db.products.where('workspace_id').equals(workspaceId).sortBy('name'),
+    [workspaceId]
+  );
+  const products: Product[] = storedProducts ?? [];
+  const loading = storedProducts === undefined;
+
   const { addToCart, clearCart, getTotal, items, customer } = useCartStore();
-  const { currentCashier } = useAuthStore();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { currentUser, currentCashier } = useAuthStore();
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
@@ -79,32 +80,6 @@ export const POSScreen: React.FC<POSScreenProps> = ({ onNavigate }) => {
     window.addEventListener('pulse-settings-changed', handleSettingsChange);
     return () => window.removeEventListener('pulse-settings-changed', handleSettingsChange);
   }, []);
-
-  const loadProducts = async () => {
-    if (!productsCollection) return;
-    try {
-      const allProducts = await productsCollection.find({
-        selector: {
-          workspace_id: workspaceId
-        }
-      }).exec();
-      setProducts(allProducts.map(doc => doc.toJSON()) as Product[]);
-    } catch (error) {
-      console.error('Failed to load products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (productsCollection) {
-        loadProducts();
-        const sub = productsCollection.$.subscribe(() => {
-            loadProducts();
-        });
-        return () => sub.unsubscribe();
-    }
-  }, [productsCollection, workspaceId]);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -252,107 +227,83 @@ export const POSScreen: React.FC<POSScreenProps> = ({ onNavigate }) => {
     toast.success(t('giftCard.addedToCart', { defaultValue: 'Gift card added to cart' }));
   };
 
-  const handlePaymentComplete = async (method: PaymentMethod, amountTendered: number, change: number, payments?: { method: PaymentMethod, amount: number }[]) => {
+  /** Returns false when the sale was not stored; the cart and payment window then stay open. */
+  const handlePaymentComplete = async (
+    method: PaymentMethod,
+    _amountTendered: number,
+    change: number,
+    payments?: { method: PaymentMethod, amount: number }[],
+    storeCredit?: number
+  ): Promise<boolean> => {
+    let completed: Awaited<ReturnType<typeof SalesService.completeSale>>;
     try {
-      console.log('Processing payment:', { method, amountTendered, change, payments });
-      
-      const currentTotal = getTotal();
-      setLastTotal(currentTotal);
-      setLastChange(change);
-
-      const settingsStr = localStorage.getItem('pulse-settings');
-      const settings = settingsStr ? JSON.parse(settingsStr) : {};
-      const highValueThreshold = settings.notifications?.highValueThreshold || 1000;
-
-      if (currentTotal > highValueThreshold) {
-        sendNotification({
-          title: t('notifications.highValueSale', 'High Value Sale'),
-          message: t('notifications.highValueMessage', 'Sale amount: {{amount}}', { amount: formatCurrency(currentTotal) }),
-          type: 'info',
-          category: 'highValueSale'
-        });
-      }
-
-      const channel = new BroadcastChannel('customer-display');
-      channel.postMessage({
-        type: 'PAYMENT_COMPLETE',
-        payload: {
-          change: change,
-          total: currentTotal,
-        },
+      completed = await SalesService.completeSale({
+        workspaceId,
+        items,
+        paymentMethod: method,
+        payments,
+        userId: currentUser?.id ?? currentCashier?.id,
+        customerId: customer?.id,
+        storeCredit,
       });
-      channel.close();
-
-      const sale = {
-        id: crypto.randomUUID(),
-        workspace_id: workspaceId,
-        total_amount: currentTotal,
-        payment_method: method,
-        payments: payments,
-        status: 'completed' as const,
-        created_at: new Date().toISOString(),
-        customer_id: customer?.id,
-        items: items.map(item => ({
-          id: crypto.randomUUID(),
-          sale_id: '',
-          product_id: item.product.id,
-          product_name_snapshot: item.product.name,
-          cost_snapshot: item.product.cost_price,
-          price_snapshot: item.product.sale_price,
-          quantity: item.quantity,
-          discount: item.discount,
-        })),
-      };
-
-      let saleId = '';
-      if (salesCollection) {
-          const doc = await salesCollection.insert(sale);
-          saleId = doc.id;
-      }
-      setLastSaleId(saleId);
-
-      if (sale.customer_id) {
-        try {
-          await LoyaltyService.processSale(sale);
-        } catch (error) {
-          console.error('Loyalty processing failed:', error);
-        }
-      }
-      
-      if (productsCollection) {
-        for (const item of items) {
-            const productDoc = await productsCollection.findOne(item.product.id).exec();
-            if (productDoc) {
-            const currentQty = productDoc.get('stock_quantity') as number;
-            const newQuantity = currentQty - item.quantity;
-            
-            await productDoc.patch({
-                stock_quantity: newQuantity
-            });
-
-            const lowStockThreshold = settings.notifications?.lowStockThreshold || 5;
-            if (newQuantity <= lowStockThreshold) {
-                sendNotification({
-                title: t('notifications.lowStock', 'Low Stock Alert'),
-                message: t('notifications.lowStockMessage', 'Product {{product}} is low on stock ({{quantity}})', { product: productDoc.get('name'), quantity: newQuantity }),
-                type: 'warning',
-                category: 'lowStock'
-                });
-            }
-            }
-        }
-      }
-
-      setLastSaleItems([...items]);
-      setLastPaymentMethod(method);
-      
-      toast.success(t('payment.success'));
-      setIsPaymentModalOpen(false);
-      setIsReceiptModalOpen(true);
-      clearCart();
     } catch (error) {
-      console.error('Payment failed:', error);
+      console.error('Sale was not stored:', error);
       toast.error(t('payment.error'));
+      return false;
+    }
+
+    // The sale is stored. Nothing below may turn it into a failure.
+    const { sale, stock } = completed;
+    setLastTotal(sale.total_amount);
+    setLastChange(change);
+    setLastSaleId(sale.id);
+    setLastSaleItems([...items]);
+    setLastPaymentMethod(method);
+    toast.success(t('payment.success'));
+    setIsPaymentModalOpen(false);
+    setIsReceiptModalOpen(true);
+    clearCart();
+
+    try {
+      await LoyaltyService.processSale(sale);
+    } catch (error) {
+      console.error('Loyalty processing failed:', error);
+    }
+
+    try {
+      announceSale(sale.total_amount, change, stock);
+    } catch (error) {
+      console.error('Sale notifications failed:', error);
+    }
+    return true;
+  };
+
+  const announceSale = (total: number, change: number, stock: { name: string; quantity: number }[]) => {
+    const channel = new BroadcastChannel('customer-display');
+    channel.postMessage({ type: 'PAYMENT_COMPLETE', payload: { change, total } });
+    channel.close();
+
+    const settingsStr = localStorage.getItem('pulse-settings');
+    const settings = settingsStr ? JSON.parse(settingsStr) : {};
+
+    if (total > (settings.notifications?.highValueThreshold || 1000)) {
+      sendNotification({
+        title: t('notifications.highValueSale', 'High Value Sale'),
+        message: t('notifications.highValueMessage', 'Sale amount: {{amount}}', { amount: formatCurrency(total) }),
+        type: 'info',
+        category: 'highValueSale'
+      });
+    }
+
+    const lowStockThreshold = settings.notifications?.lowStockThreshold || 5;
+    for (const { name, quantity } of stock) {
+      if (quantity > lowStockThreshold) continue;
+      sendNotification({
+        title: t('notifications.lowStock', 'Low Stock Alert'),
+        message: t('notifications.lowStockMessage', 'Product {{product}} is low on stock ({{quantity}})', { product: name, quantity }),
+        type: 'warning',
+        category: 'lowStock'
+      });
     }
   };
 
@@ -380,7 +331,7 @@ export const POSScreen: React.FC<POSScreenProps> = ({ onNavigate }) => {
   }
 
   return (
-    <div className="flex h-screen bg-gradient-to-br from-slate-50 via-blue-50/20 to-orange-50/10 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/20 overflow-hidden">
+    <div className="flex h-full bg-gradient-to-br from-slate-50 via-blue-50/20 to-orange-50/10 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/20 overflow-hidden">
       {/* Left Side: Product Grid */}
       <div className="flex-1 flex flex-col min-w-0 max-w-[calc(100%-480px)]">
         {/* Header Bar - Glass Effect */}
@@ -445,7 +396,6 @@ export const POSScreen: React.FC<POSScreenProps> = ({ onNavigate }) => {
              <ProductGrid 
               products={products} 
               onProductClick={handleProductClick}
-              onProductsChange={loadProducts}
             />
           </div>
         </div>
@@ -478,7 +428,7 @@ export const POSScreen: React.FC<POSScreenProps> = ({ onNavigate }) => {
         items={lastSaleItems}
         saleId={lastSaleId}
         paymentMethod={lastPaymentMethod}
-        cashierName={currentCashier?.full_name}
+        cashierName={currentUser?.full_name ?? currentCashier?.full_name}
         onPrint={() => toast.success(t('receipt.printing'))}
         onEmail={(email) => toast.success(t('receipt.emailSent', { email }))}
       />

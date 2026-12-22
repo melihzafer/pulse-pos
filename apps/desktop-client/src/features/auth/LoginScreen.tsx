@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Lock, User, AlertCircle, KeyRound, Eye, EyeOff } from 'lucide-react';
-import { useAuthStore } from '@pulse/core-logic';
+import { LoginLockedError, useAuthStore } from '@pulse/core-logic';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { LoginDebug } from './LoginDebug';
@@ -23,8 +23,6 @@ export const LoginScreen: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
-    console.log('📝 Login form submitted:', { username, mode: loginMode });
 
     if (!username.trim()) {
       setError(t('auth.usernameRequired', 'Username is required'));
@@ -56,11 +54,9 @@ export const LoginScreen: React.FC = () => {
     setIsLoading(true);
 
     try {
-      console.log('🚀 Calling login function...');
       const success = loginMode === 'pin' 
         ? await login(username, pin)
         : await loginWithPassword(username, password);
-      console.log('🎯 Login result:', success);
       
       if (!success) {
         const errorMsg = loginMode === 'pin' 
@@ -72,8 +68,17 @@ export const LoginScreen: React.FC = () => {
         toast.error(errorMsg);
       } else {
         toast.success(t('auth.loginSuccess', 'Login successful'));
+        if (useAuthStore.getState().usesDefaultSecret) {
+          toast.warning(t('auth.changeDefault', 'You are using an old default PIN or password. Change it now in user management.'), { duration: 20000 });
+        }
       }
     } catch (error) {
+      if (error instanceof LoginLockedError) {
+        setPin('');
+        setPassword('');
+        setError(t('auth.locked', 'Too many failed attempts. Try again in {{seconds}} seconds.', { seconds: error.secondsLeft }));
+        return;
+      }
       console.error('❌ Login error:', error);
       setError(t('auth.loginError', 'Login failed. Please try again.'));
       toast.error(t('auth.loginError', 'Login failed. Please try again.'));
@@ -268,18 +273,6 @@ export const LoginScreen: React.FC = () => {
             </button>
           </form>
 
-          {/* Default Credentials Info (Development only) */}
-          <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-            <p className="text-xs text-blue-700 dark:text-blue-300 font-medium mb-2">
-              {t('auth.defaultCredentials', 'Default Admin Credentials')}:
-            </p>
-            <div className="text-xs text-blue-600 dark:text-blue-400 space-y-1">
-              <p>Username: <span className="font-mono bg-blue-100 dark:bg-blue-800/50 px-1 rounded">admin</span></p>
-              <p>PIN: <span className="font-mono bg-blue-100 dark:bg-blue-800/50 px-1 rounded">1234</span></p>
-              <p>Password: <span className="font-mono bg-blue-100 dark:bg-blue-800/50 px-1 rounded">admin123</span></p>
-            </div>
-          </div>
-
           {/* Footer */}
           <div className="mt-6 text-center text-sm text-gray-500 dark:text-slate-400">
             {t('auth.contactAdmin', 'Need help? Contact your administrator')}
@@ -288,7 +281,7 @@ export const LoginScreen: React.FC = () => {
       </div>
 
       {/* Debug Panel */}
-      <LoginDebug />
+      {import.meta.env.DEV && <LoginDebug />}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, ShoppingCart, Package, Settings, LogOut, Sun, Moon, Tag, BarChart3, Truck, FileText, Clock, MapPin, ArrowLeftRight, Building2, TrendingUp, Menu, ChevronLeft, Users, Shield, Timer, History, Receipt, ClipboardList, Tags } from 'lucide-react';
+import { LayoutDashboard, ShoppingCart, Package, Settings, LogOut, Sun, Moon, Tag, BarChart3, Truck, FileText, Clock, MapPin, ArrowLeftRight, Building2, TrendingUp, Menu, ChevronLeft, Users, Shield, Timer, History, Receipt, ClipboardList, Tags, Layers, Wallet, ClipboardCheck, Boxes, Percent } from 'lucide-react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@pulse/core-logic';
@@ -18,8 +18,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, theme,
   const { hasPermission, isAuthenticated } = useAuthStore();
 
   // Check permissions for showing menu items
-  const canAccessAdmin = isAuthenticated && hasPermission('admin.users');
-  const canAccessRoles = isAuthenticated && hasPermission('admin.roles');
+  const canAccessAdmin = isAuthenticated && hasPermission('settings.users');
+  const canAccessRoles = isAuthenticated && hasPermission('settings.roles');
   const canAccessReports = isAuthenticated && hasPermission('reports.view');
 
   const navItems = [
@@ -39,6 +39,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, theme,
     { id: 'receipt-designer', icon: Receipt, label: t('sidebar.receiptDesigner', 'Receipt Designer') },
     { id: 'z-report', icon: ClipboardList, label: t('sidebar.zReport', 'Z-Report') },
     { id: 'label-printing', icon: Tags, label: t('sidebar.labelPrinting', 'Label Printing') },
+    // Phase 2: Enhanced Inventory & Reports
+    { id: 'variants', icon: Layers, label: t('sidebar.variants', 'Product Variants') },
+    { id: 'customer-debt', icon: Wallet, label: t('sidebar.customerDebt', 'Customer Debt') },
+    { id: 'stock-reconciliation', icon: ClipboardCheck, label: t('sidebar.stockReconciliation', 'Reconciliation') },
+    { id: 'batch-tracking', icon: Boxes, label: t('sidebar.batchTracking', 'Batch Tracking') },
+    { id: 'commission-report', icon: Percent, label: t('sidebar.commissionReport', 'Commissions') },
     // Employee Management section
     { id: 'time-clock', icon: Timer, label: t('sidebar.timeClock', 'Time Clock') },
     ...(canAccessAdmin ? [{ id: 'users', icon: Users, label: t('sidebar.users', 'Users') }] : []),

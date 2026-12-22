@@ -1,10 +1,17 @@
 import Dexie, { Table } from 'dexie';
+import { DEFAULT_WORKSPACE_ID, PLACEHOLDER_WORKSPACE_ID } from './workspace';
 import type { 
   Product, Sale, SaleItem, StockMovement, Workspace, ParkedSale, Shift, CashTransaction, 
   Customer, ProductBarcode, Promotion, Supplier, ProductSupplier, PurchaseOrder, PurchaseOrderItem,
   GiftCard, CreditTransaction, LayawayOrder, LayawayOrderItem, LayawayPayment,
   Location, StockTransfer, StockTransferItem, LocationPricing,
-  User, Role, Permission, TimeClockEntry, ActivityLog
+  User, Role, Permission, TimeClockEntry, ActivityLog,
+  TaxRule, Return, ReturnItem, CashSession, CashMovement, WorkspaceSettings,
+  ProductVariant, VariantAttribute,
+  CustomerDebtAccount, DebtTransaction,
+  StockReconciliation, ReconciliationCount, StockAdjustment,
+  ProductBatch, BatchTransaction,
+  CommissionRate, CommissionEarned, CommissionPayout
 } from '../types';
 
 // Extended types for local storage with sync metadata
@@ -29,6 +36,7 @@ export interface LocalPromotion extends Promotion {
 export interface LocalSale extends Sale {
   _synced?: boolean;
   _dirty?: boolean;
+  synced_at?: string;
   fiscal_receipt_number?: string;
   fiscal_receipt_generated_at?: string;
   tax_amount?: number;
@@ -41,6 +49,7 @@ export interface LocalSaleItem extends SaleItem {
 
 export interface LocalStockMovement extends StockMovement {
   _synced?: boolean;
+  synced_at?: string;
 }
 
 export interface LocalWorkspace extends Workspace {
@@ -76,11 +85,18 @@ export interface PayItForwardItem {
   _dirty?: boolean;
 }
 
+/** Failed login counter per account. Local to the device, never synced. */
+export interface LoginThrottleState {
+  id: string;
+  failures: number;
+  locked_until: number;
+}
+
 export interface Cashier {
   id: string;
   workspace_id: string;
   username: string;
-  pin_code: string; // 4-6 digit PIN
+  pin_code: string; // bcrypt hash of a 4-6 digit PIN (plain digits before migration)
   full_name: string;
   is_active: boolean;
   role: 'admin' | 'manager' | 'cashier';
@@ -188,6 +204,107 @@ export interface LocalActivityLog extends ActivityLog {
   _synced?: boolean;
 }
 
+// Phase 1: Tax, Returns, Cash Management, Setup
+export interface LocalTaxRule extends TaxRule {
+  _synced?: boolean;
+  _dirty?: boolean;
+  _deleted?: boolean;
+}
+
+export interface LocalReturn extends Return {
+  _synced?: boolean;
+  _dirty?: boolean;
+  _deleted?: boolean;
+}
+
+export interface LocalReturnItem extends ReturnItem {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+export interface LocalCashSession extends CashSession {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+export interface LocalCashMovement extends CashMovement {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+export interface LocalWorkspaceSettings extends WorkspaceSettings {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+// Phase 2: Product Variants
+export interface LocalProductVariant extends ProductVariant {
+  _synced?: boolean;
+  _dirty?: boolean;
+  _deleted?: boolean;
+}
+
+export interface LocalVariantAttribute extends VariantAttribute {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+// Phase 2: Customer Debt
+export interface LocalCustomerDebtAccount extends CustomerDebtAccount {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+export interface LocalDebtTransaction extends DebtTransaction {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+// Phase 2: Stock Reconciliation
+export interface LocalStockReconciliation extends StockReconciliation {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+export interface LocalReconciliationCount extends ReconciliationCount {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+export interface LocalStockAdjustment extends StockAdjustment {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+// Phase 2: Batch Tracking
+export interface LocalProductBatch extends ProductBatch {
+  _synced?: boolean;
+  _dirty?: boolean;
+  _deleted?: boolean;
+}
+
+export interface LocalBatchTransaction extends BatchTransaction {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+// Phase 2: Commission
+export interface LocalCommissionRate extends CommissionRate {
+  _synced?: boolean;
+  _dirty?: boolean;
+  _deleted?: boolean;
+}
+
+export interface LocalCommissionEarned extends CommissionEarned {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+export interface LocalCommissionPayout extends CommissionPayout {
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
 export interface SyncMetadata {
   id?: number;
   key: string; // e.g., 'products_last_sync', 'sales_last_sync'
@@ -229,6 +346,27 @@ export class PulseDatabase extends Dexie {
   permissions!: Table<LocalPermission, string>;
   time_clock_entries!: Table<LocalTimeClockEntry, string>;
   activity_logs!: Table<LocalActivityLog, string>;
+  // Phase 1 Fix: Tax, Returns, Cash Management, Setup
+  tax_rules!: Table<LocalTaxRule, string>;
+  returns!: Table<LocalReturn, string>;
+  return_items!: Table<LocalReturnItem, string>;
+  cash_sessions!: Table<LocalCashSession, string>;
+  cash_movements!: Table<LocalCashMovement, string>;
+  workspace_settings!: Table<LocalWorkspaceSettings, string>;
+  // Phase 2: Product Variants, Customer Debt, Stock Reconciliation, Batch Tracking, Commission
+  product_variants!: Table<LocalProductVariant, string>;
+  variant_attributes!: Table<LocalVariantAttribute, string>;
+  customer_debt_accounts!: Table<LocalCustomerDebtAccount, string>;
+  debt_transactions!: Table<LocalDebtTransaction, string>;
+  stock_reconciliations!: Table<LocalStockReconciliation, string>;
+  reconciliation_counts!: Table<LocalReconciliationCount, string>;
+  stock_adjustments!: Table<LocalStockAdjustment, string>;
+  product_batches!: Table<LocalProductBatch, string>;
+  batch_transactions!: Table<LocalBatchTransaction, string>;
+  commission_rates!: Table<LocalCommissionRate, string>;
+  commission_earned!: Table<LocalCommissionEarned, string>;
+  commission_payouts!: Table<LocalCommissionPayout, string>;
+  login_throttle!: Table<LoginThrottleState, string>;
 
   constructor() {
     super('PulseDB');
@@ -377,6 +515,66 @@ export class PulseDatabase extends Dexie {
 
     this.version(16).stores({
       sales: 'id, workspace_id, location_id, user_id, customer_id, created_at, synced_at, *_synced, *_dirty'
+    });
+
+    // Fix: Add synced_at index to stock_movements (was missing in v16)
+    this.version(17).stores({
+      stock_movements: 'id, workspace_id, location_id, product_id, created_at, synced_at, *_synced'
+    });
+
+    // Phase 1 Fix: Tax rules, Returns, Cash Management, Workspace Settings
+    this.version(18).stores({
+      tax_rules: 'id, workspace_id, name, applies_to, is_default, is_active, *_synced, *_dirty',
+      returns: 'id, workspace_id, location_id, original_sale_id, user_id, return_number, status, created_at, *_synced, *_dirty',
+      return_items: 'id, return_id, product_id, original_sale_item_id, *_synced, *_dirty',
+      cash_sessions: 'id, workspace_id, location_id, user_id, status, opened_at, *_synced, *_dirty',
+      cash_movements: 'id, session_id, type, user_id, created_at, *_synced, *_dirty',
+      workspace_settings: 'id, workspace_id, *_synced, *_dirty'
+    });
+
+    // Phase 2: Product Variants
+    this.version(19).stores({
+      product_variants: 'id, workspace_id, product_id, sku, barcode, is_active, *_synced, *_dirty',
+      variant_attributes: 'id, workspace_id, product_id, *_synced, *_dirty'
+    });
+
+    // Phase 2: Customer Debt/Credit Accounts
+    this.version(20).stores({
+      customer_debt_accounts: 'id, workspace_id, customer_id, status, is_active, *_synced, *_dirty',
+      debt_transactions: 'id, workspace_id, account_id, customer_id, type, created_at, *_synced, *_dirty'
+    });
+
+    // Phase 2: Stock Reconciliation
+    this.version(21).stores({
+      stock_reconciliations: 'id, workspace_id, location_id, status, started_at, *_synced, *_dirty',
+      reconciliation_counts: 'id, reconciliation_id, product_id, *_synced, *_dirty',
+      stock_adjustments: 'id, workspace_id, location_id, product_id, reconciliation_id, created_at, *_synced, *_dirty'
+    });
+
+    // Phase 2: Batch/Lot Tracking
+    this.version(22).stores({
+      product_batches: 'id, workspace_id, product_id, location_id, expiry_date, is_expired, is_depleted, *_synced, *_dirty',
+      batch_transactions: 'id, batch_id, type, created_at, *_synced, *_dirty'
+    });
+
+    // Phase 2: Commission Tracking
+    this.version(23).stores({
+      commission_rates: 'id, workspace_id, user_id, is_active, *_synced, *_dirty',
+      commission_earned: 'id, workspace_id, user_id, sale_id, status, created_at, *_synced, *_dirty',
+      commission_payouts: 'id, workspace_id, user_id, status, *_synced, *_dirty'
+    });
+
+    // Login lockout, and one workspace id for all local data (see workspace.ts)
+    this.version(24).stores({
+      login_throttle: 'id'
+    }).upgrade(async tx => {
+      const tables = this.tables.filter(table => 'workspace_id' in table.schema.idxByName);
+      for (const { name } of tables) {
+        await tx.table(name)
+          .where('workspace_id')
+          .equals(PLACEHOLDER_WORKSPACE_ID)
+          .modify({ workspace_id: DEFAULT_WORKSPACE_ID });
+      }
     });
   }
 }

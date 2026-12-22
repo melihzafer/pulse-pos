@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Gift, DollarSign } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { GiftCardService, useAuthStore } from '@pulse/core-logic';
+import { GiftCardService, useAuthStore, useSettingsStore } from '@pulse/core-logic';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-
-const WORKSPACE_ID = '00000000-0000-0000-0000-000000000000'; // TODO: Get from context when multi-workspace support is added
 
 interface SellGiftCardModalProps {
   isOpen: boolean;
@@ -19,7 +17,7 @@ export const SellGiftCardModal: React.FC<SellGiftCardModalProps> = ({
   onSold,
 }) => {
   const { t } = useTranslation();
-  const { currentCashier } = useAuthStore();
+  const { currentUser, currentCashier } = useAuthStore();
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [issuing, setIssuing] = useState(false);
@@ -47,16 +45,17 @@ export const SellGiftCardModal: React.FC<SellGiftCardModalProps> = ({
       return;
     }
 
-    if (!currentCashier?.id) {
+    const userId = currentUser?.id ?? currentCashier?.id;
+    if (!userId) {
       toast.error(t('giftCard.noCashier', 'No cashier logged in'));
       return;
     }
 
     setIssuing(true);
     try {
-      const giftCard = await GiftCardService.issueGiftCard(WORKSPACE_ID, {
+      const giftCard = await GiftCardService.issueGiftCard(useSettingsStore.getState().workspaceId, {
         amount: giftAmount,
-        issuedByUserId: currentCashier.id,
+        issuedByUserId: userId,
         notes: notes.trim() || undefined,
       });
 

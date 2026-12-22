@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Printer, Mail, QrCode, ArrowRight, FileText, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatCurrency, CartItem, PaymentMethod, Product, Sale } from '@pulse/core-logic';
-import { useRxCollection } from 'rxdb-hooks';
+import { db, formatCurrency, CartItem, PaymentMethod, Product } from '@pulse/core-logic';
 import clsx from 'clsx';
 import { toast } from 'sonner';
 import { downloadReceiptPDF } from '../../utils/pdfGenerator';
@@ -29,15 +28,15 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
   const [isInstalling, setIsInstalling] = useState(false);
   const [fiscalReceiptNumber, setFiscalReceiptNumber] = useState<string | null>(null);
   const [dbItems, setDbItems] = useState<CartItem[]>([]);
-  const salesCollection = useRxCollection<Sale>('sales');
 
-  // Check if fiscal receipt already exists and load items  // Check if fiscal receipt already exists and load items from DB
+  // Check if fiscal receipt already exists and load items from DB
   React.useEffect(() => {
+    setFiscalReceiptNumber(null); // the previous sale's number must not carry over
+    setDbItems([]);
     const loadSaleData = async () => {
-      if (isOpen && saleId && salesCollection) {
+      if (isOpen && saleId) {
         try {
-          const doc = await salesCollection.findOne(saleId).exec();
-          const sale = doc?.toJSON() as Sale | undefined;
+          const sale = await db.sales.get(saleId);
           if (sale) {
             if (sale.fiscal_receipt_number) {
               setFiscalReceiptNumber(sale.fiscal_receipt_number);
@@ -73,7 +72,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
     };
     loadSaleData();
 
-  }, [isOpen, saleId, salesCollection]);
+  }, [isOpen, saleId]);
 
   const handleInstallReceipt = async () => {
     if (onInstall) {
@@ -96,20 +95,14 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
       const taxAmount = total - subtotalAmount;
       
       // Save fiscal receipt information to database
-      if (salesCollection) {
-          const saleDoc = await salesCollection.findOne(saleId).exec();
-          if (!saleDoc) {
-            throw new Error('Sale not found');
-          }
-
-          // Update sale with fiscal receipt number
-          await saleDoc.patch({
-            fiscal_receipt_number: invoiceNumber,
-            fiscal_receipt_generated_at: new Date().toISOString(),
-            tax_amount: parseFloat(taxAmount.toFixed(2)),
-            subtotal_before_tax: parseFloat(subtotalAmount.toFixed(2)),
-          });
-      }
+      const updated = await db.sales.update(saleId, {
+        fiscal_receipt_number: invoiceNumber,
+        fiscal_receipt_generated_at: new Date().toISOString(),
+        tax_amount: parseFloat(taxAmount.toFixed(2)),
+        subtotal_before_tax: parseFloat(subtotalAmount.toFixed(2)),
+        _dirty: true,
+      });
+      if (!updated) throw new Error('Sale not found');
 
       setFiscalReceiptNumber(invoiceNumber);
       toast.success(t('receipt.fiscalGenerated', { number: invoiceNumber }));
@@ -189,9 +182,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, cha
                     </span>
                     <div className="text-right">
                       <span className="text-gray-900 dark:text-white">{formatCurrency(item.subtotal)}</span>
-                      {item.discount && item.discount > 0 && (
+                      {(item.discount ?? 0) > 0 && (
                         <div className="text-xs text-green-600 dark:text-green-400">
-                          Promo: -{formatCurrency(item.discount)}
+                          Promo: -{formatCurrency(item.discount ?? 0)}
                         </div>
                       )}
                     </div>

@@ -90,6 +90,8 @@
     "points": "Points"
   },
   "sidebar": {
+    "home": "Home",
+    "z-report": "Z-Report",
     "pos": "POS",
     "inventory": "Inventory",
     "promotions": "Promotions",
@@ -177,6 +179,7 @@
     "parkOrder": "Park Order"
   },
   "cart": {
+    "suggestions": "You may also like",
     "title": "Cart",
     "item_one": "item",
     "item_other": "items",
@@ -497,7 +500,9 @@
     "invalidCredentials": "Invalid username or PIN",
     "loginError": "Login failed. Please try again.",
     "loginSuccess": "Login successful",
-    "contactAdmin": "Need help? Contact your administrator"
+    "contactAdmin": "Need help? Contact your administrator",
+    "changeDefault": "You are using an old default PIN or password. Change it now in user management.",
+    "locked": "Too many failed attempts. Try again in {{seconds}} seconds."
   },
   "cashiers": {
     "title": "Cashier Management",

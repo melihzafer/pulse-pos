@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { DEFAULT_WORKSPACE_ID, PLACEHOLDER_WORKSPACE_ID } from '../database/workspace';
 import {
   FIXED_RATE_EUR_TO_BGN,
   FIXED_RATE,
@@ -63,7 +64,7 @@ const DEFAULT_NOTIFICATIONS: NotificationsConfig = {
 };
 
 const DEFAULT_SETTINGS: Omit<SettingsState, 'updateSettings' | 'resetSettings'> = {
-  workspaceId: '00000000-0000-0000-0000-000000000000', // Default placeholder
+  workspaceId: DEFAULT_WORKSPACE_ID,
   workspaceName: 'My Store',
   receiptHeader: 'PULSE POS',
   taxRate: 20,
@@ -98,6 +99,14 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'pulse-settings-storage', // unique name
+      // v1: the old placeholder workspace never matched accounts, setup or locations
+      version: 1,
+      migrate: (persisted) => {
+        const state = persisted as SettingsState;
+        return state.workspaceId === PLACEHOLDER_WORKSPACE_ID
+          ? { ...state, workspaceId: DEFAULT_WORKSPACE_ID }
+          : state;
+      },
     }
   )
 );

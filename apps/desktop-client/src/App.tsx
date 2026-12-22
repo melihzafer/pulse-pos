@@ -19,65 +19,44 @@ import { TimeClockScreen } from './features/employees/TimeClockScreen';
 import { ActivityLogViewer } from './features/employees/ActivityLogViewer';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { ReceiptDesignerScreen, ZReportScreen, LabelPrintingScreen } from './features/receipts';
+import { VariantMatrixScreen } from './features/inventory/VariantMatrixScreen';
+import { CustomerDebtScreen } from './features/customers/CustomerDebtScreen';
+import { StockReconciliationScreen } from './features/inventory/StockReconciliationScreen';
+import { BatchTrackingScreen } from './features/inventory/BatchTrackingScreen';
+import { CommissionReport } from './features/reports/CommissionReport';
 import { Toaster } from 'sonner';
 import { CustomerDisplayScreen } from './features/customer-display/CustomerDisplayScreen';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { useAuthStore, createDatabase, MyDatabase } from '@pulse/core-logic';
+import { useAuthStore, LegacyImportService, SetupService, DEFAULT_WORKSPACE_ID } from '@pulse/core-logic';
 import { sendNotification } from './utils/notifications';
-import { seedDatabase } from './utils/seedData';
-import { Provider } from 'rxdb-hooks';
+import { SetupWizard } from './features/setup/SetupWizard';
 
 function App() {
   const { t } = useTranslation();
   const { isAuthenticated, logout } = useAuthStore();
   const [activeTab, setActiveTab] = useState('home');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [db, setDb] = useState<MyDatabase | null>(null);
+  const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
   const isCustomerDisplay = new URLSearchParams(window.location.search).get('mode') === 'customer-display';
 
-  // Initialize DB
+  // Bring products and customers over from the old second database, then check setup
   useEffect(() => {
-    createDatabase().then(setDb);
-  }, []);
-
-  // IMPORTANT: All hooks must be called before any conditional returns
-  // Auto-seed database with sample products if empty
-  // Auto-seed database with sample products if empty
-  useEffect(() => {
-    const checkAndSeedDatabase = async () => {
-      if (!db) return;
-      try {
-        const productCount = await db.products.count().exec();
-        const customerCount = await db.customers.count().exec();
-        
-        console.log(`📊 Mevcut durum: ${productCount} ürün, ${customerCount} müşteri`);
-        
-        // Re-seed if: no products or no customers
-        if (productCount === 0 || customerCount === 0) {
-          console.log('🔄 Veritabanı yeniden yükleniyor (schema güncellemesi)...');
-          await seedDatabase(db);
-          console.log('✅ Örnek veriler başarıyla yüklendi!');
-          
-          // Show success notification
-          sendNotification({
-            title: 'Database Refreshed',
-            message: 'Sample products and customers reloaded with latest schema!',
-            type: 'success',
-            category: 'general'
-          });
-        } else {
-          console.log(`✓ Veritabanı hazır (yeni schema): ${productCount} ürün, ${customerCount} müşteri`);
-        }
-      } catch (error) {
-        console.error('❌ Veritabanı seed hatası:', error);
-      }
-    };
-
-    if (isAuthenticated && db) {
-      checkAndSeedDatabase();
-    }
-  }, [isAuthenticated, db]);
+    if (isCustomerDisplay) return;
+    LegacyImportService.importFromRxDb()
+      .catch(e => {
+        console.error('Import of old data failed:', e);
+        sendNotification({
+          title: t('notifications.importFailed', 'Old data was not imported'),
+          message: t('notifications.importFailedMessage', 'Your old products are untouched. Restart the app to try again.'),
+          type: 'error',
+          category: 'general'
+        });
+      })
+      .then(() => SetupService.isSetupComplete())
+      .then(setSetupComplete)
+      .catch(e => console.error('Setup check failed:', e));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Listen for sync errors
   useEffect(() => {
@@ -116,6 +95,28 @@ function App() {
     }
   }, [theme]);
 
+  // Show setup wizard if setup is not complete
+  if (!isCustomerDisplay && setupComplete === false) {
+    return (
+      <div className={theme === 'dark' ? 'dark' : ''}>
+        <Toaster position="top-center" richColors />
+        <SetupWizard
+          workspaceId={DEFAULT_WORKSPACE_ID}
+          onComplete={() => setSetupComplete(true)}
+        />
+      </div>
+    );
+  }
+
+  // Loading setup state
+  if (!isCustomerDisplay && setupComplete === null) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-50 dark:bg-slate-900">
+        <div className="text-gray-500 dark:text-gray-400">Checking setup...</div>
+      </div>
+    );
+  }
+
   // If not customer display and not authenticated, show login
   if (!isCustomerDisplay && !isAuthenticated) {
     return (
@@ -135,79 +136,78 @@ function App() {
     localStorage.setItem('pulse-settings', JSON.stringify({ ...settings, theme: newTheme }));
   };
 
-  if (!db) return <div className="flex items-center justify-center h-screen">Initializing Database...</div>;
-
   if (isCustomerDisplay) {
     return (
-      <Provider db={db}>
-        <div className={theme === 'dark' ? 'dark' : ''}>
-          <CustomerDisplayScreen />
-        </div>
-      </Provider>
+      <div className={theme === 'dark' ? 'dark' : ''}>
+        <CustomerDisplayScreen />
+      </div>
     );
   }
 
   return (
-    <Provider db={db}>
-      <div className="flex h-screen bg-gray-50 text-gray-900 dark:bg-slate-900 dark:text-gray-100 font-sans overflow-hidden">
-        <Toaster position="top-center" richColors />
-        <Sidebar 
-          activeTab={activeTab} 
-          onTabChange={setActiveTab} 
-          theme={theme} 
-          onThemeToggle={toggleTheme}
-          onLogout={logout}
-        />
-        
-        <main className="flex-1 relative overflow-hidden">
-          <div className="absolute inset-0 p-6 overflow-auto">
-            <header className="mb-6">
-              <div className="flex items-center justify-between mb-2">
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-blue-900 to-cyan-900 dark:from-white dark:via-blue-100 dark:to-cyan-100 bg-clip-text text-transparent">{t(`sidebar.${activeTab}`)}</h1>
-              </div>
-          {/*     <p className="text-gray-600 dark:text-gray-400 text-sm">Pulse POS & Inventory Management</p> */}
-            </header>
-
-            <div className="h-[calc(100%-5rem)]">
-              {activeTab === 'home' && (
-                <ErrorBoundary>
-                  <QuickActionsDashboard onNavigate={setActiveTab} />
-                </ErrorBoundary>
-              )}
-              <ErrorBoundary>
-                {activeTab === 'pos' && <POSScreen onNavigate={setActiveTab} />}
-              </ErrorBoundary>
-              {activeTab === 'inventory' && (
-                <div className="glass-panel p-6 rounded-2xl h-full overflow-hidden">
-                  <InventoryGrid />
-                </div>
-              )}
-              {activeTab === 'analytics' && (
-                <div className="h-full overflow-auto pb-6">
-                  <AnalyticsScreen />
-                </div>
-              )}
-              {activeTab === 'promotions' && <PromotionsScreen />}
-              {activeTab === 'suppliers' && <SupplierManagementScreen />}
-              {activeTab === 'purchase-orders' && <PurchaseOrderScreen />}
-              {activeTab === 'layaway' && <LayawayScreen />}
-              {activeTab === 'locations' && <LocationManagementScreen />}
-              {activeTab === 'transfers' && <StockTransferScreen />}
-              {activeTab === 'multi-location-dashboard' && <MultiLocationDashboard />}
-              {activeTab === 'location-pl' && <LocationProfitLossReport />}
-              {activeTab === 'time-clock' && <TimeClockScreen />}
-              {activeTab === 'users' && <UserManagementScreen />}
-              {activeTab === 'roles' && <RoleManagementScreen />}
-              {activeTab === 'activity-log' && <ActivityLogViewer />}
-              {activeTab === 'receipt-designer' && <ReceiptDesignerScreen />}
-              {activeTab === 'z-report' && <ZReportScreen />}
-              {activeTab === 'label-printing' && <LabelPrintingScreen />}
-              {activeTab === 'settings' && <SettingsScreen />}
+    <div className="flex h-screen bg-gray-50 text-gray-900 dark:bg-slate-900 dark:text-gray-100 font-sans overflow-hidden">
+      <Toaster position="top-center" richColors />
+      <Sidebar 
+        activeTab={activeTab} 
+        onTabChange={setActiveTab} 
+        theme={theme} 
+        onThemeToggle={toggleTheme}
+        onLogout={logout}
+      />
+      
+      <main className="flex-1 relative overflow-hidden">
+        <div className="absolute inset-0 p-6 overflow-auto">
+          <header className="mb-6">
+            <div className="flex items-center justify-between mb-2">
+              <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 via-blue-900 to-cyan-900 dark:from-white dark:via-blue-100 dark:to-cyan-100 bg-clip-text text-transparent">{t(`sidebar.${activeTab}`)}</h1>
             </div>
+        {/*     <p className="text-gray-600 dark:text-gray-400 text-sm">Pulse POS & Inventory Management</p> */}
+          </header>
+
+          <div className="h-[calc(100%-5rem)]">
+            {activeTab === 'home' && (
+              <ErrorBoundary>
+                <QuickActionsDashboard onNavigate={setActiveTab} />
+              </ErrorBoundary>
+            )}
+            <ErrorBoundary>
+              {activeTab === 'pos' && <POSScreen onNavigate={setActiveTab} />}
+            </ErrorBoundary>
+            {activeTab === 'inventory' && (
+              <div className="glass-panel p-6 rounded-2xl h-full overflow-hidden">
+                <InventoryGrid />
+              </div>
+            )}
+            {activeTab === 'analytics' && (
+              <div className="h-full overflow-auto pb-6">
+                <AnalyticsScreen />
+              </div>
+            )}
+            {activeTab === 'promotions' && <PromotionsScreen />}
+            {activeTab === 'suppliers' && <SupplierManagementScreen />}
+            {activeTab === 'purchase-orders' && <PurchaseOrderScreen />}
+            {activeTab === 'layaway' && <LayawayScreen />}
+            {activeTab === 'locations' && <LocationManagementScreen />}
+            {activeTab === 'transfers' && <StockTransferScreen />}
+            {activeTab === 'multi-location-dashboard' && <MultiLocationDashboard />}
+            {activeTab === 'location-pl' && <LocationProfitLossReport />}
+            {activeTab === 'time-clock' && <TimeClockScreen />}
+            {activeTab === 'users' && <UserManagementScreen />}
+            {activeTab === 'roles' && <RoleManagementScreen />}
+            {activeTab === 'activity-log' && <ActivityLogViewer />}
+            {activeTab === 'receipt-designer' && <ReceiptDesignerScreen />}
+            {activeTab === 'z-report' && <ZReportScreen />}
+            {activeTab === 'label-printing' && <LabelPrintingScreen />}
+            {activeTab === 'variants' && <VariantMatrixScreen />}
+            {activeTab === 'customer-debt' && <CustomerDebtScreen />}
+            {activeTab === 'stock-reconciliation' && <StockReconciliationScreen />}
+            {activeTab === 'batch-tracking' && <BatchTrackingScreen />}
+            {activeTab === 'commission-report' && <CommissionReport />}
+            {activeTab === 'settings' && <SettingsScreen />}
           </div>
-        </main>
-      </div>
-    </Provider>
+        </div>
+      </main>
+    </div>
   );
 }
 
