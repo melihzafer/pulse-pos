@@ -61,10 +61,21 @@ export interface MovementInput {
  * The one place that knows how much money should be in the drawer. The shift window,
  * the home screen and the end-of-day report all read `summarize`, so they always agree.
  */
+/** Per return, the part of the money that went back for gift cards rather than goods. */
+export async function giftCardRefunds(returnIds: string[]): Promise<Map<string, number>> {
+  const lines = returnIds.length ? await db.return_items.where('return_id').anyOf(returnIds).toArray() : [];
+  const sold = await db.sale_items.bulkGet(lines.map((line) => line.original_sale_item_id));
+  const back = new Map<string, number>();
+  lines.forEach((line, i) => {
+    if (sold[i]?.gift_card_number) back.set(line.return_id, roundMoney((back.get(line.return_id) ?? 0) + line.subtotal));
+  });
+  return back;
+}
+
 export const DrawerService = {
   /** Add these to an outer transaction that calls recordMovement */
   get tables() {
-    return [db.shifts, db.cash_transactions, db.sales, db.returns, db.workspace_settings];
+    return [db.shifts, db.cash_transactions, db.sales, db.returns, db.workspace_settings, db.return_items, db.sale_items];
   },
 
   getOpenShift(workspaceId: string): Promise<LocalShift | undefined> {
@@ -144,7 +155,9 @@ export const DrawerService = {
     const charged = sumMoney(sales.map((s) => s.total_amount));
     const giftCardsSold = sumMoney(items.filter((i) => i.gift_card_number).map((i) => i.price_snapshot * i.quantity));
     const discounts = sumMoney(items.map((i) => i.discount ?? 0));
-    const refunds = total('refund', 'return', false);
+    // Money given back for an unused gift card is not a refund of sales: the card never counted as one
+    const giftBack = await giftCardRefunds(returns.map((r) => r.id));
+    const refunds = roundMoney(total('refund', 'return', false) - sumMoney([...giftBack.values()]));
     const opening = roundMoney(data.openingCash ?? 0);
     const cash = {
       opening,

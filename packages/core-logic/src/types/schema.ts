@@ -120,6 +120,8 @@ export const ParkedSaleSchema = z.object({
 export type ParkedSale = z.infer<typeof ParkedSaleSchema>;
 
 export const SaleItemSchema = z.object({
+  /** VAT percentage inside this line, as it was when sold */
+  tax_rate: z.number().optional(),
   id: z.string().uuid(),
   sale_id: z.string().uuid(),
   product_id: z.string().uuid(),

@@ -102,7 +102,8 @@ export const SalesService = {
     ];
     const completed = await db.transaction('rw', tables, async (): Promise<CompletedSale> => {
       const locationId = input.locationId || (await LocationService.getOrCreateDefaultLocation(workspaceId)).id;
-      const { tax, rate } = await taxOf(items, workspaceId);
+      const { tax, rate, lineRates } = await taxOf(items, workspaceId);
+      saleItems.forEach((item, i) => { item.tax_rate = lineRates[i]; });
       const sale: CompletedSale['sale'] = {
         id: saleId,
         workspace_id: workspaceId,
@@ -151,13 +152,16 @@ export const SalesService = {
 
 /** VAT inside the total. `rate` is set when every line has the same one. */
 async function taxOf(items: CartItem[], workspaceId: string) {
-  const taxable = items.filter(item => !item.giftCard); // the tax is due when the card is spent
-  const rates = await Promise.all(taxable.map(async item =>
-    (await TaxService.getTaxRuleForProduct(workspaceId, item.product.id, item.product.category_id))?.rate ?? 20));
+  // A gift card has no rate: the tax is due when it is spent
+  const lineRates = await Promise.all(items.map(async item => (item.giftCard
+    ? undefined
+    : (await TaxService.getTaxRuleForProduct(workspaceId, item.product.id, item.product.category_id))?.rate ?? 20)));
+  const taxable = items.filter(item => !item.giftCard);
+  const rates = lineRates.filter((r): r is number => r !== undefined);
   const byRate = new Map<number, number>();
   taxable.forEach((item, i) => byRate.set(rates[i], (byRate.get(rates[i]) ?? 0) + item.subtotal));
   const tax = sumMoney([...byRate].map(([rate, amount]) => includedTax(amount, rate)));
-  return { tax, rate: byRate.size === 1 ? rates[0] : undefined };
+  return { tax, rate: byRate.size === 1 ? rates[0] : undefined, lineRates };
 }
 
 /** Lines without a stocked product, such as a sold gift card, have no stock to move. */

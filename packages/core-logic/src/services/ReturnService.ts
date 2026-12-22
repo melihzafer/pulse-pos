@@ -1,6 +1,6 @@
 import { db, LocalReturn, LocalReturnItem, LocalSale } from '../database/dexieDb';
 import type { Return, ReturnItem, ReturnStatus, ReturnReason, SaleItem } from '../types';
-import { roundMoney, sumMoney } from '../utils/money';
+import { roundMoney, sumMoney, taxWeight } from '../utils/money';
 import { DrawerService, salePayments } from './DrawerService';
 import { GiftCardService } from './GiftCardService';
 import { LoyaltyService } from './LoyaltyService';
@@ -89,13 +89,14 @@ export const ReturnService = {
       // VAT is shared out over the refunded total so far, so that several partial
       // refunds add up to exactly the VAT of the sale
       const goods = (rows: Array<{ item: SaleItem; amount: number }>) => sumMoney(rows.filter(r => !r.item.gift_card_number).map(r => r.amount));
-      const taxable = goods(refundable.map(r => ({ item: r.item, amount: lineNet(r.item) })));
-      const before = roundMoney(taxable - goods(refundable.map(r => ({ item: r.item, amount: r.amountLeft }))));
-      const taxUpTo = (amount: number) => (taxable === 0 ? 0 : roundMoney(((sale.tax_amount ?? 0) * amount) / taxable));
-      let running = before;
+      const sold = refundable.filter(r => !r.item.gift_card_number);
+      const weight = taxWeight(sold.map(r => r.item));
+      const all = sold.reduce((sum, r) => sum + weight(r.item, lineNet(r.item)), 0);
+      const taxUpTo = (part: number) => (all === 0 ? 0 : roundMoney(((sale.tax_amount ?? 0) * part) / all));
+      let running = sold.reduce((sum, r) => sum + weight(r.item, roundMoney(lineNet(r.item) - r.amountLeft)), 0);
       const taxes = chosen.map(c => {
         const from = running;
-        if (!c.line.item.gift_card_number) running = roundMoney(running + c.amount);
+        if (!c.line.item.gift_card_number) running += weight(c.line.item, c.amount);
         return roundMoney(taxUpTo(running) - taxUpTo(from));
       });
       const tax = sumMoney(taxes);

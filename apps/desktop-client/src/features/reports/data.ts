@@ -1,6 +1,6 @@
 import { addDays, addMonths, differenceInCalendarDays, getDay, getHours, startOfDay, startOfMonth } from 'date-fns';
 import {
-  db, DrawerService, includedTax, roundMoney, sumMoney, salePayments,
+  db, DrawerService, includedTax, roundMoney, sumMoney, salePayments, taxWeight,
   type LocalSale, type PeriodSummary, type Return, type ReturnItem, type SaleItem, type Tender,
 } from '@pulse/core-logic';
 import { dayCount, type Range } from './period';
@@ -67,6 +67,12 @@ export async function loadPeriod(workspaceId: string, range: Range): Promise<Per
 const goodsTotal = (sale: SaleWithItems) =>
   roundMoney(sale.total_amount - sumMoney(sale.items.filter((i) => i.gift_card_number).map(lineTotal)));
 
+/** A refund without the money that went back for gift cards: those never counted as sales */
+export const goodsRefund = (data: Pick<PeriodData, 'returnItems' | 'originalItems'>, back: Return) =>
+  roundMoney(back.total_refund - sumMoney(data.returnItems
+    .filter((i) => i.return_id === back.id && data.originalItems.get(i.original_sale_item_id)?.gift_card_number)
+    .map((i) => i.subtotal)));
+
 export interface ProductRow {
   id: string;
   name: string;
@@ -96,10 +102,11 @@ export function productRows(data: PeriodData, fallbackRate: number): ProductRow[
 
   for (const sale of data.sales) {
     const goods = sale.items.filter((i) => !i.gift_card_number);
-    const total = sumMoney(goods.map(lineTotal));
+    const weight = taxWeight(goods);
+    const all = goods.reduce((sum, item) => sum + weight(item, lineTotal(item)), 0);
     for (const item of goods) {
       const net = lineTotal(item);
-      const tax = sale.tax_amount === undefined ? includedTax(net, fallbackRate) : total ? (sale.tax_amount * net) / total : 0;
+      const tax = sale.tax_amount === undefined ? includedTax(net, fallbackRate) : all ? (sale.tax_amount * weight(item, net)) / all : 0;
       const target = row(item.product_id, item.product_name_snapshot);
       target.quantity += item.quantity;
       target.revenue += net;
@@ -157,7 +164,7 @@ export function buckets(data: PeriodData, range: Range): { unit: BucketUnit; row
     target.sales += goodsTotal(sale);
     target.count += 1;
   }
-  for (const back of data.returns) bucket(startOf(new Date(back.created_at ?? range.from))).refunds += back.total_refund;
+  for (const back of data.returns) bucket(startOf(new Date(back.created_at ?? range.from))).refunds += goodsRefund(data, back);
 
   // Hours: only the stretch of the day in which something happened, without gaps
   if (unit === 'hour' && rows.size) {
@@ -224,7 +231,7 @@ export function sellerRows(data: PeriodData): SellerRow[] {
     target.gross += goodsTotal(sale);
     target.items += sale.items.filter((i) => !i.gift_card_number).reduce((sum, i) => sum + i.quantity, 0);
   }
-  for (const back of data.returns) row(data.originalSales.get(back.original_sale_id)?.user_id ?? '').refunds += back.total_refund;
+  for (const back of data.returns) row(data.originalSales.get(back.original_sale_id)?.user_id ?? '').refunds += goodsRefund(data, back);
   return [...rows.entries()].map(([id, r]) => ({
     id,
     count: r.count,

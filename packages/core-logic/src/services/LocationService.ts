@@ -1,6 +1,7 @@
 import { db, type LocalLocation, type LocalSale } from '../database/dexieDb';
 import type { Location, SaleItem } from '../types';
 import { includedTax, roundMoney, sumMoney } from '../utils/money';
+import { giftCardRefunds } from './DrawerService';
 
 export type LocationErrorCode =
   | 'NAME_REQUIRED' | 'NAME_TAKEN' | 'NOT_FOUND' | 'LAST_LOCATION' | 'THIS_TILL' | 'HAS_OPEN_TRANSFERS' | 'HAS_STOCK';
@@ -155,10 +156,11 @@ export const LocationService = {
     const returnItems = returns.length ? await db.return_items.where('return_id').anyOf(returns.map((r) => r.id)).toArray() : [];
     const originals = await db.sales.bulkGet(returns.map((r) => r.original_sale_id));
     const soldLines = await db.sale_items.bulkGet(returnItems.map((r) => r.original_sale_item_id));
+    const giftBack = await giftCardRefunds(returns.map((r) => r.id));
     returns.forEach((back, i) => {
       const row = rowFor(back.location_id ?? originals[i]?.location_id);
       if (!row) return;
-      row.refunds += back.total_refund;
+      row.refunds += back.total_refund - (giftBack.get(back.id) ?? 0);
       row.tax -= back.tax_amount;
       returnItems.forEach((item, j) => {
         // Goods that did not go back on the shelf are still paid for

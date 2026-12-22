@@ -10,3 +10,13 @@ export const sumMoney = (amounts: number[]): number => roundMoney(amounts.reduce
 /** The VAT inside a price that already includes it, which is how every shelf price in the app works. */
 export const includedTax = (amount: number, ratePercent: number): number =>
   roundMoney(amount - amount / (1 + ratePercent / 100));
+
+/**
+ * How a sale's VAT is shared between its lines: by the VAT inside each one, so a low rate
+ * line carries less than a high rate one. Old sales did not store line rates and share by price.
+ */
+export function taxWeight(lines: Array<{ tax_rate?: number }>) {
+  const rated = lines.every((line) => line.tax_rate !== undefined);
+  return (line: { tax_rate?: number }, amount: number): number =>
+    rated ? (amount * (line.tax_rate ?? 0)) / (100 + (line.tax_rate ?? 0)) : amount;
+}
