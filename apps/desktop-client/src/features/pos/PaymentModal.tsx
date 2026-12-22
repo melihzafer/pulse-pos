@@ -21,12 +21,12 @@ interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   total: number;
-  onComplete: (method: PaymentMethod, amountTendered: number, change: number, payments?: { method: PaymentMethod, amount: number }[]) => void;
+  onComplete: (method: PaymentMethod, amountTendered: number, change: number, payments?: { method: PaymentMethod, amount: number }[], storeCredit?: number) => Promise<boolean>;
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, total, onComplete }) => {
   const { t } = useTranslation();
-  const { customer, items } = useCartStore();
+  const { customer } = useCartStore();
   const { enableDualCurrencyDisplay } = useSettingsStore();
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [amountTendered, setAmountTendered] = useState<string>('');
@@ -178,93 +178,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, tot
   };
 
   const handleComplete = async () => {
-    if (!canComplete) return;
+    if (!canComplete || isProcessing) return;
     setIsProcessing(true);
 
-    // Award points logic moved to POSScreen via LoyaltyService
-    if (customer) {
-      // No-op here, handled in parent
-    }
-
-    // Handle Pay It Forward items
-    const payItForwardItems = items.filter(item => item.isPayItForward);
-    if (payItForwardItems.length > 0) {
-      try {
-        const pifEntries = payItForwardItems.flatMap(item => 
-          Array(item.quantity).fill(null).map(() => ({
-            id: crypto.randomUUID(),
-            product_id: item.product.id,
-            product_name: item.product.name,
-            price: item.product.sale_price,
-            status: 'available' as const,
-            created_at: new Date().toISOString(),
-            customer_id: customer?.id,
-            _dirty: true
-          }))
-        );
-        
-        await db.pay_it_forward.bulkAdd(pifEntries);
-      } catch (error) {
-        console.error('Failed to add Pay It Forward items:', error);
-      }
-    }
-
-    // Handle Redeemed Pay It Forward items
-    const redeemedItems = items.filter(item => item.redeemedFromPifId);
-    if (redeemedItems.length > 0) {
-      try {
-        const redeemedIds = redeemedItems.map(item => item.redeemedFromPifId!).filter(Boolean);
-        
-        // Using Promise.all for updates
-        await Promise.all(redeemedIds.map(id => 
-          db.pay_it_forward.update(id, {
-            status: 'redeemed',
-            redeemed_at: new Date().toISOString(),
-            _dirty: true
-          })
-        ));
-      } catch (error) {
-        console.error('Failed to update Redeemed items:', error);
-      }
-    }
-
-    // Handle Store Credit application
-    if (storeCreditApplied > 0 && customer) {
-      try {
-        // Create credit transaction record
-        await db.credit_transactions.add({
-          id: crypto.randomUUID(),
-          workspace_id: '00000000-0000-0000-0000-000000000000',
-          customer_id: customer.id,
-          type: 'redeemed',
-          amount: storeCreditApplied,
-          balance_after: customerCreditBalance - storeCreditApplied,
-          reason: 'Applied to purchase',
-          created_at: new Date().toISOString(),
-          _synced: false,
-          _dirty: true,
-        });
-
-        // Update customer credit balance
-        await db.customers.update(customer.id, {
-          credit_balance: customerCreditBalance - storeCreditApplied,
-          _dirty: true,
-          _synced: false,
-        });
-      } catch (error) {
-        console.error('Failed to process store credit:', error);
-        toast.error(t('storeCredit.error', 'Failed to apply store credit'));
-      }
-    }
-
-    // Simulate API call
-    setTimeout(() => {
-      if (method === 'split') {
-        onComplete('split', total, 0, splitPayments);
-      } else {
-        onComplete(method, amount, changeInEur);
-      }
-    }, 500);
+    // Store credit and Pay It Forward are saved with the sale, see SalesService
+    const saved = method === 'split'
+      ? await onComplete('split', total, 0, splitPayments, storeCreditApplied)
+      : await onComplete(method, amount, changeInEur, undefined, storeCreditApplied);
+    if (!saved) setIsProcessing(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, X, Star, LayoutGrid, Tag } from 'lucide-react';
 import Fuse from 'fuse.js';
-import { Product, MarketService, Promotion, formatMoney } from '@pulse/core-logic';
-import { useRxCollection } from 'rxdb-hooks';
+import { db, Product, MarketService, Promotion, formatMoney } from '@pulse/core-logic';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -20,23 +19,15 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredProducts, setFilteredProducts] = useState<Product[]>(products);
   const [showSearch, setShowSearch] = useState(false);
-  const activeTab = 'all'; // Simplified for now
+  const [activeTab, setActiveTab] = useState<'all' | 'favorites'>('all');
   const [activePromotions, setActivePromotions] = useState<Promotion[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const collection = useRxCollection<Product>('products');
 
   const toggleFavorite = async (e: React.MouseEvent, product: Product) => {
     e.stopPropagation(); // Prevent triggering product click
     
-    if (!collection) return;
-
     try {
-      const doc = await collection.findOne(product.id).exec();
-        if (doc) {
-            await doc.patch({
-                is_quick_key: !product.is_quick_key,
-            });
-        }
+      await db.products.update(product.id, { is_quick_key: !product.is_quick_key, _dirty: true });
       
       if (!product.is_quick_key) {
         toast.success(t('pos.addedToFavorites', { name: product.name }));
@@ -273,7 +264,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductCli
       )}
 
       {/* Product Grid */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-4">
+      <div className="flex-1 overflow-y-auto scrollbar-thin grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-4 auto-rows-max content-start">
         {filteredProducts.map((product) => {
           const stockQty = product.stock_quantity ?? 0;
           return (

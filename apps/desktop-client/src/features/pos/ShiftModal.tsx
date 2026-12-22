@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, DollarSign, Lock, Unlock, AlertTriangle, History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { db, Shift, CashTransaction, formatCurrency } from '@pulse/core-logic';
+import { db, Shift, CashTransaction, formatCurrency, useSettingsStore } from '@pulse/core-logic';
 import { toast } from 'sonner';
 import clsx from 'clsx';
 
@@ -91,7 +91,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
     try {
       const newShift: Shift = {
         id: crypto.randomUUID(),
-        workspace_id: '00000000-0000-0000-0000-000000000000', // TODO: Get from settings
+        workspace_id: useSettingsStore.getState().workspaceId,
         start_time: new Date().toISOString(),
         start_cash: amount,
         status: 'open',

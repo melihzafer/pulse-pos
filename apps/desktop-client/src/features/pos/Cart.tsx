@@ -124,7 +124,7 @@ export const Cart: React.FC<CartProps> = ({ onPay, products, onViewCustomerProfi
               <div className="flex justify-between items-start mb-2">
                 <div className="flex-1">
                   <h3 className="font-semibold text-gray-900 dark:text-white">{item.product.name}</h3>
-                  {item.appliedPromotionId && item.discount && item.discount > 0 && (
+                  {item.appliedPromotionId && (item.discount ?? 0) > 0 && (
                     <div className="flex items-center gap-1 mt-1">
                       <Tag size={14} className="text-green-500" />
                       <span className="text-xs font-medium text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded-full">
@@ -162,9 +162,9 @@ export const Cart: React.FC<CartProps> = ({ onPay, products, onViewCustomerProfi
                   <p className="text-xs text-gray-500 dark:text-slate-400">
                     {formatCurrency(item.product.sale_price)} × {item.quantity}
                   </p>
-                  {item.discount && item.discount > 0 && (
+                  {(item.discount ?? 0) > 0 && (
                     <p className="text-xs text-red-500 font-medium">
-                      -{formatCurrency(item.discount)}
+                      -{formatCurrency(item.discount ?? 0)}
                     </p>
                   )}
                   <p className="font-mono font-bold text-blue-600 dark:text-blue-400">{formatCurrency(item.subtotal)}</p>
