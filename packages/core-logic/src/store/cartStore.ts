@@ -75,7 +75,7 @@ export const useCartStore = create<CartStore>((set, get) => {
     const inCart = get().items
       .filter((i) => i.id !== exceptLine && variantKey(i) === key && !i.redeemedFromPifId)
       .reduce((sum, i) => sum + i.quantity, 0);
-    return Math.max(0, roundMoney(stock - inCart));
+    return Math.max(0, roundQuantity(stock - inCart));
   };
   const stockOf = async (product: Product, variantId?: string) => {
     if (variantId) return (await db.product_variants.get(variantId))?.stock_quantity ?? 0;

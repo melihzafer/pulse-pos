@@ -159,7 +159,11 @@ export const ReturnService = {
         _dirty: true,
       });
       if (sale.customer_id) {
-        await LoyaltyService.reverse(sale.customer_id, goods(chosen.map(c => ({ item: c.line.item, amount: c.amount }))));
+        await LoyaltyService.reverse(
+          sale.customer_id,
+          goods(chosen.map(c => ({ item: c.line.item, amount: c.amount }))),
+          goods(refundable.map(r => ({ item: r.item, amount: r.amountLeft }))),
+        );
       }
       return record;
     });

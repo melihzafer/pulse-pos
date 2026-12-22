@@ -24,17 +24,21 @@ export class LoyaltyService {
     return this.apply(sale.customer_id, sale.total_amount - giftCards, 1);
   }
 
-  /** Takes back what a refunded amount had earned. */
-  static async reverse(customerId: string, amount: number): Promise<void> {
-    await this.apply(customerId, -amount, 0);
+  /**
+   * Takes back what a refunded amount had earned. `saleLeft` is what of that sale still counted
+   * before this refund: points are what the sale loses as a whole, so that refunding it in
+   * small parts takes back as much as refunding it at once.
+   */
+  static async reverse(customerId: string, amount: number, saleLeft = amount): Promise<void> {
+    await this.apply(customerId, -amount, 0, pointsFor(Math.max(0, saleLeft - amount)) - pointsFor(saleLeft));
   }
 
-  private static async apply(customerId: string, amount: number, visits: number) {
+  private static async apply(customerId: string, amount: number, visits: number, pointsChange = pointsFor(amount)) {
     return db.transaction('rw', db.customers, async () => {
       const customer = await db.customers.get(customerId);
       if (!customer) return null;
       const spent = Math.max(0, roundMoney((customer.total_spent || 0) + amount));
-      const pointsEarned = amount >= 0 ? pointsFor(amount) : -pointsFor(-amount);
+      const pointsEarned = pointsChange;
       const points = Math.max(0, (customer.points || 0) + pointsEarned);
       const newTier = tierFor(points);
       const now = new Date().toISOString();

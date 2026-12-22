@@ -62,3 +62,21 @@ describe('refunds in the period figures', () => {
     expect(rest.tax_amount).toBe(10);
   });
 });
+
+describe('loyalty points of a sale refunded in parts', () => {
+  it('takes back the point when two halves are refunded one after the other', async () => {
+    const milk = product('milk', { sale_price: 5 });
+    await db.products.add(milk);
+    await db.customers.add({ id: 'c1', workspace_id: WS, name: 'Ann', points: 0, total_spent: 0, visit_count: 0 } as never);
+    const { sale } = await SalesService.completeSale({
+      workspaceId: WS, userId: 'u1', customerId: 'c1', items: [line(milk, { quantity: 2, subtotal: 10 })],
+      payments: [{ method: 'cash', amount: 10 }],
+    });
+    expect((await db.customers.get('c1'))?.points).toBe(1);
+
+    await refund(sale.id, sale.items[0].id);
+    await refund(sale.id, sale.items[0].id);
+
+    expect(await db.customers.get('c1')).toMatchObject({ points: 0, total_spent: 0 });
+  });
+});

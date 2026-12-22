@@ -1,5 +1,5 @@
 import {
-  PromotionTypeSchema, cartTotal, generateId, isPromotionRunning, lineGross, priceCart, sumMoney,
+  PromotionTypeSchema, cartTotal, generateId, isPromotionRunning, lineGross, priceCart, promotionEnd, promotionStart, sumMoney,
   type CartItem, type LocalPromotion, type Product, type Promotion, type PromotionType,
 } from '@pulse/core-logic';
 import { locale, parseAmount, toDateInput } from '../../lib/format';
@@ -15,8 +15,8 @@ export const isUsedUp = (promo: Promotion) => Boolean(promo.max_uses) && (promo.
 export function statusOf(promo: Promotion, now = new Date()): Status {
   if (!isSupported(promo)) return 'unsupported';
   if (!promo.is_active) return 'off';
-  if (isUsedUp(promo) || (promo.end_date && new Date(promo.end_date) < now)) return 'ended';
-  if (promo.start_date && new Date(promo.start_date) > now) return 'scheduled';
+  if (isUsedUp(promo) || (promo.end_date && promotionEnd(promo.end_date) < now)) return 'ended';
+  if (promo.start_date && promotionStart(promo.start_date) > now) return 'scheduled';
   return isPromotionRunning(promo, now) ? 'running' : 'notNow';
 }
 
