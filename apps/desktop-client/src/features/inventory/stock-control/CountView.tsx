@@ -4,7 +4,7 @@ import { CheckCircle2, Minus, Plus, ScanLine, SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { StockReconciliationService, logActivity, type CountLine, type StockCount } from '@pulse/core-logic';
-import { Button, Card, DataTable, EmptyState, IconButton, Page, SearchInput, Segmented, confirm, type Column } from '../../../components/ui';
+import { Button, Card, DataTable, EmptyState, IconButton, Page, SearchInput, Segmented, confirm, type Column, Modal } from '../../../components/ui';
 import { useBarcodeScanner } from '../../../hooks/useBarcodeScanner';
 import { quantityText } from '../products/catalog';
 import { CountInput, differenceClass, signed } from './shared';
@@ -47,10 +47,21 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
       toast.error(t('count.saveFailed'));
     });
   };
+  /** A new number for a line counted before the stock moved: a recount or a correction? */
+  const [retyped, setRetyped] = useState<{ line: CountLine; value: number }>();
+  const write = (line: CountLine, value: number | null, keepBaseline = false) =>
+    save(() => StockReconciliationService.setCount(line.id, value, userId, keepBaseline));
   const setCount = (line: CountLine, value: number | null) => {
     setCurrentId(line.id);
     setNotice(undefined);
-    save(() => StockReconciliationService.setCount(line.id, value, userId));
+    const stock = catalog?.stock.get(lineKey(line));
+    const moved = Boolean(line.counted_at) && stock !== undefined && stock !== line.system_quantity;
+    if (moved && value !== null && value !== line.counted_quantity) setRetyped({ line, value });
+    else write(line, value);
+  };
+  const answer = (keepBaseline: boolean) => {
+    if (retyped) write(retyped.line, retyped.value, keepBaseline);
+    setRetyped(undefined);
   };
   const invalid = () => toast.error(t('count.invalid'));
 
@@ -330,6 +341,20 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
       <p className="text-sm text-ink-faint">{t('count.leaveHint')}</p>
 
       {reviewing && <ReviewDialog count={count} lines={sorted} userId={userId} onClose={() => setReviewing(false)} />}
+      <Modal
+        open={retyped !== undefined}
+        size="sm"
+        title={t('count.retypeTitle')}
+        onClose={() => setRetyped(undefined)}
+        footer={
+          <>
+            <Button onClick={() => answer(true)}>{t('count.retypeTypo')}</Button>
+            <Button data-autofocus variant="primary" onClick={() => answer(false)}>{t('count.retypeRecount')}</Button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-ink-muted">{t('count.retypeMessage', { name: retyped?.line.product_name })}</p>
+      </Modal>
     </Page>
   );
 };
