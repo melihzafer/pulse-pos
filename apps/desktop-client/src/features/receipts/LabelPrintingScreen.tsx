@@ -3,7 +3,7 @@ import { Package, Printer, Tags } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
-import { db, useSettingsStore, type Product } from '@pulse/core-logic';
+import { getLabelRows, useSettingsStore, type LabelRow } from '@pulse/core-logic';
 import { Button, DataTable, EmptyState, Field, Input, Page, Panel, SearchInput, Segmented, Select, type Column } from '../../components/ui';
 import { formatNumber, money } from '../../lib/format';
 import { printPage } from '../../lib/print';
@@ -36,14 +36,18 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
   const { t } = useTranslation('receipts');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
   const dualCurrency = useSettingsStore((s) => s.enableDualCurrencyDisplay);
-  const products = useLiveQuery(
-    async () => (await db.products.where('workspace_id').equals(workspaceId).toArray()).filter((p) => !p._deleted).sort((a, b) => a.name.localeCompare(b.name)),
-    [workspaceId]
-  );
+  const rows = useLiveQuery(() => getLabelRows(workspaceId), [workspaceId]);
 
   const [search, setSearch] = useState('');
   /** Labels per product, as typed. A product with an entry is selected. */
-  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(() => new Map(params?.id ? [[params.id, '1']] : []));
+  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  // Arriving from a product selects it, or each of its variants
+  const preselected = useRef(false);
+  useEffect(() => {
+    if (preselected.current || !rows || !params?.id) return;
+    preselected.current = true;
+    setPicked(new Map(rows.filter((row) => row.product_id === params.id).map((row) => [row.id, '1'])));
+  }, [rows, params?.id]);
   const [settings, setSettings] = useState(loadSettings);
   const [typed, setTyped] = useState(() => ({ width: String(settings.width), height: String(settings.height), copies: String(settings.copies) }));
   const [printing, setPrinting] = useState(false);
@@ -83,9 +87,9 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
 
   const shown = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
-    if (!term) return products ?? [];
-    return (products ?? []).filter((p) => [p.name, p.sku, p.barcode].some((v) => v?.toLocaleLowerCase().includes(term)));
-  }, [products, search]);
+    if (!term) return rows ?? [];
+    return (rows ?? []).filter((r) => [r.name, r.sku, r.barcode, ...r.extra_barcodes].some((v) => v?.toLocaleLowerCase().includes(term)));
+  }, [rows, search]);
 
   const update = (mutate: (next: Map<string, string>) => void) =>
     setPicked((current) => {
@@ -101,7 +105,9 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
   const onScan = (box: HTMLInputElement) => {
     const code = search.trim();
     if (!code) return;
-    const match = products?.find((p) => p.barcode === code) ?? (shown.length === 1 ? shown[0] : undefined);
+    const lower = code.toLocaleLowerCase();
+    const exact = (rows ?? []).filter((r) => [r.barcode, ...r.extra_barcodes].some((b) => b?.trim().toLocaleLowerCase() === lower));
+    const match = exact.length === 1 ? exact[0] : exact.length === 0 && shown.length === 1 ? shown[0] : undefined;
     if (!match) {
       box.select(); // the next scan types over the failed one instead of after it
       if (shown.length === 0) toast.error(t('labels.unknownCode', { code }), { id: 'label-scan' });
@@ -114,7 +120,7 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
   const matchStock = () => {
     const next = new Map<string, string>();
     for (const id of picked.keys()) {
-      const stock = products?.find((p) => p.id === id)?.stock_quantity ?? 0;
+      const stock = rows?.find((r) => r.id === id)?.stock_quantity ?? 0;
       // Part of a unit (weighed goods) still gets one label
       if (stock > 0) next.set(id, String(Math.min(LABEL_LIMITS.copies[1], Math.max(1, Math.floor(stock)))));
     }
@@ -127,12 +133,12 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
   const css = labelCss(settings);
 
   const print = async () => {
-    if (!products) return;
+    if (!rows) return;
     if (total > MAX_LABELS) {
       toast.error(t('labels.tooMany', { max: MAX_LABELS }));
       return;
     }
-    const html = products.map((p) => renderLabel(p, settings, texts).repeat(countOf(picked.get(p.id)))).join('');
+    const html = rows.map((r) => renderLabel(r, settings, texts).repeat(countOf(picked.get(r.id)))).join('');
     setPrinting(true);
     const result = await printPage({
       title: t('labels.title'),
@@ -145,17 +151,17 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
     else if (!result.cancelled) toast.error(result.message);
   };
 
-  const sample = products?.find((p) => picked.has(p.id)) ?? shown[0] ?? products?.[0];
+  const sample = rows?.find((r) => picked.has(r.id)) ?? shown[0] ?? rows?.[0];
 
   // The first label that has to go without bars, among those about to print
   const barcodeProblem = useMemo(() => {
-    const printing = products?.filter((p) => picked.has(p.id)) ?? [];
-    for (const product of printing.length ? printing : sample ? [sample] : []) {
-      const { problem } = fitLabel(product, settings, dualCurrency);
-      if (problem) return { problem, name: product.name };
+    const printing = rows?.filter((r) => picked.has(r.id)) ?? [];
+    for (const row of printing.length ? printing : sample ? [sample] : []) {
+      const { problem } = fitLabel(row, settings, dualCurrency);
+      if (problem) return { problem, name: row.name };
     }
     return undefined;
-  }, [products, picked, sample, settings, dualCurrency]);
+  }, [rows, picked, sample, settings, dualCurrency]);
 
   // The panel is narrower on small screens, so the preview is scaled to its real box
   const previewBox = useRef<HTMLDivElement>(null);
@@ -169,49 +175,49 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
   }, []);
   const scale = Math.min(1.6, previewWidth / (settings.width * PX_PER_MM), PREVIEW_HEIGHT / (settings.height * PX_PER_MM));
 
-  const columns: Column<Product>[] = [
+  const columns: Column<LabelRow>[] = [
     {
       key: 'select',
       header: '',
       className: 'w-10',
-      cell: (p) => (
-        <input type="checkbox" tabIndex={-1} aria-label={p.name} className="h-4 w-4 accent-accent" checked={picked.has(p.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.id)} />
+      cell: (r) => (
+        <input type="checkbox" tabIndex={-1} aria-label={r.name} className="h-4 w-4 accent-accent" checked={picked.has(r.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(r.id)} />
       ),
     },
     {
       key: 'name',
       header: t('labels.product'),
-      sortValue: (p) => p.name,
-      cell: (p) => (
+      sortValue: (r) => r.name,
+      cell: (r) => (
         <div className="min-w-0">
-          <div className="font-medium">{p.name}</div>
-          <div className="text-ink-faint">{p.barcode ? <span className="font-mono">{p.barcode}</span> : t('labels.noBarcode')}</div>
-          <div className="tabular-nums text-ink-faint xl:hidden">{t('labels.stock')}: {formatNumber(p.stock_quantity ?? 0, 3)}</div>
+          <div className="font-medium">{r.name}</div>
+          <div className="text-ink-faint">{r.barcode ? <span className="font-mono">{r.barcode}</span> : t('labels.noBarcode')}</div>
+          <div className="tabular-nums text-ink-faint xl:hidden">{t('labels.stock')}: {formatNumber(r.stock_quantity ?? 0, 3)}</div>
         </div>
       ),
     },
-    { key: 'price', header: t('labels.price'), align: 'right', sortValue: (p) => p.sale_price, cell: (p) => money(p.sale_price) },
-    { key: 'stock', header: t('labels.stock'), align: 'right', className: 'hidden xl:table-cell', sortValue: (p) => p.stock_quantity, cell: (p) => formatNumber(p.stock_quantity ?? 0, 3) },
+    { key: 'price', header: t('labels.price'), align: 'right', sortValue: (r) => r.sale_price, cell: (r) => money(r.sale_price) },
+    { key: 'stock', header: t('labels.stock'), align: 'right', className: 'hidden xl:table-cell', sortValue: (r) => r.stock_quantity, cell: (r) => formatNumber(r.stock_quantity ?? 0, 3) },
     {
       key: 'count',
       header: t('labels.labels'),
       align: 'right',
       className: 'w-28',
-      cell: (p) => (
+      cell: (r) => (
         <input
           inputMode="numeric"
-          aria-label={t('labels.countFor', { name: p.name })}
+          aria-label={t('labels.countFor', { name: r.name })}
           className="field-control !w-20 text-right tabular-nums"
           placeholder="0"
-          value={picked.get(p.id) ?? ''}
+          value={picked.get(r.id) ?? ''}
           onClick={(e) => e.stopPropagation()}
           onFocus={(e) => e.target.select()}
           onChange={(e) => {
             const value = e.target.value.replace(/\D/g, '').slice(0, 3);
             // Kept while empty, so a new number can be typed over the old one
-            update((m) => { if (value === '' && !m.has(p.id)) return; m.set(p.id, value); });
+            update((m) => { if (value === '' && !m.has(r.id)) return; m.set(r.id, value); });
           }}
-          onBlur={() => update((m) => { if (m.has(p.id) && countOf(m.get(p.id)) === 0) m.delete(p.id); })}
+          onBlur={() => update((m) => { if (m.has(r.id) && countOf(m.get(r.id)) === 0) m.delete(r.id); })}
         />
       ),
     },
@@ -228,7 +234,7 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
       toolbar={
         <>
           <SearchInput className="w-72" value={search} onChange={setSearch} placeholder={t('labels.search')} autoFocus onKeyDown={(e) => { if (e.key === 'Enter') onScan(e.currentTarget); }} />
-          <Button size="sm" disabled={shown.length === 0} onClick={() => update((m) => shown.forEach((p) => { if (!m.has(p.id)) m.set(p.id, String(settings.copies)); }))}>
+          <Button size="sm" disabled={shown.length === 0} onClick={() => update((m) => shown.forEach((r) => { if (!m.has(r.id)) m.set(r.id, String(settings.copies)); }))}>
             {t('labels.selectAll', { count: shown.length })}
           </Button>
           <Button size="sm" disabled={picked.size === 0} title={t('labels.useStockHint')} onClick={matchStock}>
@@ -245,10 +251,10 @@ export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate
             caption={t('labels.title')}
             columns={columns}
             rows={shown}
-            rowKey={(p) => p.id}
-            loading={products === undefined}
-            onRowClick={(p) => toggle(p.id)}
-            empty={products?.length
+            rowKey={(r) => r.id}
+            loading={rows === undefined}
+            onRowClick={(r) => toggle(r.id)}
+            empty={rows?.length
               ? <EmptyState icon={Package} title={t('labels.noMatch')} action={<Button onClick={() => setSearch('')}>{t('labels.clearSearch')}</Button>} />
               : <EmptyState icon={Tags} title={t('labels.empty')} hint={t('labels.emptyHint')} action={onNavigate && <Button variant="primary" onClick={() => onNavigate('inventory', { new: '1' })}>{t('labels.addProduct')}</Button>} />}
           />
