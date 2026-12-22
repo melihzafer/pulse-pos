@@ -1,280 +1,198 @@
-import React, { useState, useRef } from 'react';
-import { Lock, User, AlertCircle, KeyRound, Eye, EyeOff } from 'lucide-react';
-import { LoginLockedError, useAuthStore } from '@pulse/core-logic';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { LoginDebug } from './LoginDebug';
+import { Delete } from 'lucide-react';
+import { LoginLockedError, db, useAuthStore } from '@pulse/core-logic';
+import { Button, Card, Field, Input, Segmented } from '../../components/ui';
+import { useBusiness } from '../../hooks/useBusiness';
+import { SecretInput } from './SecretInput';
+import { LanguagePicker } from './LanguagePicker';
+import { recentUsers, rememberUser } from './recentUsers';
 
 type LoginMode = 'pin' | 'password';
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
 
 export const LoginScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('staff');
   const { login, loginWithPassword } = useAuthStore();
+  const business = useBusiness();
   const [username, setUsername] = useState('');
-  const [pin, setPin] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [loginMode, setLoginMode] = useState<LoginMode>('pin');
-  const [isLoading, setIsLoading] = useState(false);
+  const [secret, setSecret] = useState('');
+  const [mode, setMode] = useState<LoginMode>('pin');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const pinInputRef = useRef<HTMLInputElement>(null);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const secretRef = useRef<HTMLInputElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Only people who can still sign in get a button
+  const recent = useLiveQuery(async () => {
+    const [users, cashiers] = await Promise.all([db.users.toArray(), db.cashiers.toArray()]);
+    const active = new Set([...users, ...cashiers].filter((u) => u.is_active && !u._deleted).map((u) => u.username.toLowerCase()));
+    return recentUsers().filter((n) => active.has(n.toLowerCase()));
+  }, []);
+
+  const secondsLeft = Math.max(0, Math.ceil((lockedUntil - now) / 1000));
+  useEffect(() => {
+    if (!secondsLeft) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [secondsLeft]);
+
+  const changeSecret = (value: string) => {
+    setSecret(value);
     setError('');
+  };
+  const pick = (name: string) => {
+    setUsername(name);
+    changeSecret('');
+    setLockedUntil(0);
+    secretRef.current?.focus();
+  };
+  const changeMode = (next: LoginMode) => {
+    setMode(next);
+    changeSecret('');
+  };
+  const press = (key: string) => {
+    if (key === 'clear') changeSecret('');
+    else if (key === 'back') changeSecret(secret.slice(0, -1));
+    else changeSecret((secret + key).slice(0, 6));
+  };
 
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || secondsLeft) return;
     if (!username.trim()) {
-      setError(t('auth.usernameRequired', 'Username is required'));
+      setError(t('login.usernameRequired'));
+      usernameRef.current?.focus();
+      return;
+    }
+    if (mode === 'pin' ? secret.length < 4 : !secret) {
+      setError(t(mode === 'pin' ? 'error.PIN_FORMAT' : 'login.passwordRequired'));
+      secretRef.current?.focus();
       return;
     }
 
-    if (loginMode === 'pin') {
-      if (!pin.trim()) {
-        setError(t('auth.pinRequired', 'PIN is required'));
-        return;
-      }
-
-      if (pin.length < 4 || pin.length > 6) {
-        setError(t('auth.pinLength', 'PIN must be 4-6 digits'));
-        return;
-      }
-
-      if (!/^\d+$/.test(pin)) {
-        setError(t('auth.pinDigitsOnly', 'PIN must contain only digits'));
-        return;
-      }
-    } else {
-      if (!password.trim()) {
-        setError(t('auth.passwordRequired', 'Password is required'));
-        return;
-      }
-    }
-
-    setIsLoading(true);
-
+    setBusy(true);
+    setError('');
     try {
-      const success = loginMode === 'pin' 
-        ? await login(username, pin)
-        : await loginWithPassword(username, password);
-      
-      if (!success) {
-        const errorMsg = loginMode === 'pin' 
-          ? t('auth.invalidCredentials', 'Invalid username or PIN')
-          : t('auth.invalidPassword', 'Invalid username or password');
-        setError(errorMsg);
-        if (loginMode === 'pin') setPin('');
-        else setPassword('');
-        toast.error(errorMsg);
-      } else {
-        toast.success(t('auth.loginSuccess', 'Login successful'));
-        if (useAuthStore.getState().usesDefaultSecret) {
-          toast.warning(t('auth.changeDefault', 'You are using an old default PIN or password. Change it now in user management.'), { duration: 20000 });
-        }
-      }
-    } catch (error) {
-      if (error instanceof LoginLockedError) {
-        setPin('');
-        setPassword('');
-        setError(t('auth.locked', 'Too many failed attempts. Try again in {{seconds}} seconds.', { seconds: error.secondsLeft }));
+      // The screen closes on success, so the name is remembered first
+      const name = username.trim();
+      const success = mode === 'pin' ? await login(name, secret) : await loginWithPassword(name, secret);
+      if (success) {
+        rememberUser(name);
+        if (useAuthStore.getState().usesDefaultSecret) toast.warning(t('login.changeDefault'), { duration: 20_000 });
         return;
       }
-      console.error('❌ Login error:', error);
-      setError(t('auth.loginError', 'Login failed. Please try again.'));
-      toast.error(t('auth.loginError', 'Login failed. Please try again.'));
-    } finally {
-      setIsLoading(false);
+      changeSecret('');
+      setError(t(mode === 'pin' ? 'login.wrongPin' : 'login.wrongPassword'));
+      secretRef.current?.focus();
+    } catch (caught) {
+      changeSecret('');
+      if (caught instanceof LoginLockedError) {
+        setNow(Date.now());
+        setLockedUntil(caught.retryAt);
+      } else {
+        console.error(caught);
+        setError(t('error.failed'));
+      }
     }
+    setBusy(false);
   };
 
-  const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.replace(/\D/g, ''); // Only digits
-    if (value.length <= 6) {
-      setPin(value);
-      setError('');
-    }
-  };
+  const message = secondsLeft ? t('login.locked', { count: secondsLeft }) : error;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-zinc-900 p-4">
-      <div className="w-full max-w-md">
-        <div className="bg-white dark:bg-zinc-800 p-8 rounded-xl shadow-lg border border-gray-200 dark:border-zinc-700">
-          {/* Logo */}
-          <div className="flex justify-center mb-8">
-            <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center">
-              <Lock className="w-8 h-8 text-white" />
-            </div>
-          </div>
+    <main className="relative flex h-screen overflow-y-auto bg-canvas p-4 text-ink">
+      <div className="m-auto w-full max-w-sm">
+        <Card>
+          <h1 className="text-center text-xl font-semibold">{business.business_name || 'Pulse'}</h1>
+          <p className="mt-0.5 text-center text-sm text-ink-muted">{t('login.title')}</p>
 
-          {/* Header */}
-          <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
-              {t('auth.welcome', 'Welcome to Pulse POS')}
-            </h1>
-            <p className="text-gray-500 dark:text-zinc-400 text-sm">
-              {t('auth.loginPrompt', 'Sign in to continue')}
-            </p>
-          </div>
-
-          {/* Login Mode Toggle */}
-          <div className="flex mb-4 bg-gray-100 dark:bg-zinc-700 rounded-lg p-1">
-            <button
-              type="button"
-              onClick={() => setLoginMode('pin')}
-              className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
-                loginMode === 'pin'
-                  ? 'bg-white dark:bg-zinc-600 text-blue-600 dark:text-blue-400 shadow-sm'
-                  : 'text-gray-600 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <KeyRound className="w-4 h-4 inline-block mr-2" />
-              {t('auth.pinLogin', 'PIN Login')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLoginMode('password')}
-              className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
-                loginMode === 'password'
-                  ? 'bg-white dark:bg-zinc-600 text-blue-600 dark:text-blue-400 shadow-sm'
-                  : 'text-gray-600 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <Lock className="w-4 h-4 inline-block mr-2" />
-              {t('auth.passwordLogin', 'Password')}
-            </button>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Username Input */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
-                {t('auth.username', 'Username')}
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    setError('');
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && username.trim()) {
-                      e.preventDefault();
-                      if (loginMode === 'pin') pinInputRef.current?.focus();
-                      else passwordInputRef.current?.focus();
-                    }
-                  }}
-                  className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400"
-                  placeholder={t('auth.enterUsername', 'Enter your username')}
-                  autoComplete="username"
-                  autoFocus
-                  disabled={isLoading}
-                />
-              </div>
-            </div>
-
-            {/* PIN Input (conditional) */}
-            {loginMode === 'pin' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
-                  {t('auth.pin', 'PIN Code')}
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <KeyRound className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    ref={pinInputRef}
-                    type="password"
-                    value={pin}
-                    onChange={handlePinChange}
-                    className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400 text-2xl tracking-widest text-center"
-                    placeholder="••••••"
-                    maxLength={6}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    disabled={isLoading}
-                  />
-                </div>
-                <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
-                  {t('auth.pinHelp', '4-6 digit PIN code')}
-                </p>
+          <form noValidate onSubmit={submit} className="mt-3 space-y-2.5">
+            {recent && recent.length > 0 && (
+              <div role="group" aria-label={t('login.recent')} className="flex flex-wrap justify-center gap-2">
+                {recent.map((name) => (
+                  <Button key={name} aria-pressed={name === username} className={name === username ? '!border-accent !bg-accent-soft !text-accent-ink' : ''} onClick={() => pick(name)}>
+                    {name}
+                  </Button>
+                ))}
               </div>
             )}
+            <Field label={t('users.username')}>
+              <Input
+                ref={usernameRef}
+                value={username}
+                autoFocus
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(e) => { setUsername(e.target.value); setError(''); setLockedUntil(0); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && username.trim() && !secret) {
+                    e.preventDefault();
+                    secretRef.current?.focus();
+                  }
+                }}
+              />
+            </Field>
 
-            {/* Password Input (conditional) */}
-            {loginMode === 'password' && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1.5">
-                  {t('auth.password', 'Password')}
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Lock className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    ref={passwordInputRef}
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setError('');
-                    }}
-                    className="block w-full pl-10 pr-12 py-2.5 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder-gray-400"
-                    placeholder={t('auth.enterPassword', 'Enter your password')}
-                    autoComplete="current-password"
-                    disabled={isLoading}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300"
+            <Segmented<LoginMode>
+              label={t('login.method')}
+              className="!flex"
+              value={mode}
+              onChange={changeMode}
+              options={[{ value: 'pin', label: t('userForm.pin') }, { value: 'password', label: t('userForm.password') }]}
+            />
+
+            <Field label={t(mode === 'pin' ? 'userForm.pin' : 'userForm.password')}>
+              <SecretInput
+                key={mode}
+                ref={secretRef}
+                pin={mode === 'pin'}
+                value={secret}
+                onChange={changeSecret}
+                autoComplete={mode === 'pin' ? 'off' : 'current-password'}
+                className={mode === 'pin' ? '!h-14 pl-11 text-center text-2xl tracking-[0.5em]' : ''}
+              />
+            </Field>
+
+            {mode === 'pin' && (
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('login.keypad')}>
+                {KEYS.map((key) => (
+                  <Button
+                    key={key}
+                    size="lg"
+                    // The PIN field keeps the focus, so Enter still signs in
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => press(key)}
+                    aria-label={key === 'back' ? t('login.erase') : undefined}
+                    className="!h-11 tabular-nums"
                   >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
+                    {key === 'back' ? <Delete size={20} aria-hidden /> : key === 'clear' ? t('login.clear') : key}
+                  </Button>
+                ))}
               </div>
             )}
 
-            {/* Error Message */}
-            {error && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-                <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0" />
-                <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-              </div>
+            {message && (
+              <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
+                {message}
+                {!secondsLeft && <span className="block text-ink-muted">{t('login.forgot')}</span>}
+              </p>
             )}
 
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isLoading || !username || (loginMode === 'pin' ? !pin : !password)}
-              className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold rounded-lg shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isLoading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  {t('auth.signingIn', 'Signing in...')}
-                </span>
-              ) : (
-                t('auth.signIn', 'Sign In')
-              )}
-            </button>
+            <Button type="submit" variant="primary" size="xl" className="w-full" loading={busy} disabled={secondsLeft > 0}>
+              {t('login.signIn')}
+            </Button>
           </form>
-
-          {/* Footer */}
-          <div className="mt-4 text-center text-sm text-gray-500 dark:text-zinc-400">
-            {t('auth.contactAdmin', 'Need help? Contact your administrator')}
-          </div>
-        </div>
+        </Card>
       </div>
-
-      {/* Debug Panel */}
-      {import.meta.env.DEV && <LoginDebug />}
-    </div>
+      <div className="absolute right-4 top-4">
+        <LanguagePicker />
+      </div>
+    </main>
   );
 };

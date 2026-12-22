@@ -1,522 +1,310 @@
-import React, { useState, useEffect } from 'react';
-import { X, Search, Plus, Trash2, User } from 'lucide-react';
-import { LayawayService, formatMoney, useAuthStore } from '@pulse/core-logic';
-import { db } from '@pulse/core-logic';
-import type { Product, Customer } from '@pulse/core-logic';
-import { toast } from 'sonner';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-
-import { useSettingsStore } from '../settings/store';
-
-interface LayawayItem {
-  product: Product;
-  quantity: number;
-  unitPrice: number;
-  subtotal: number;
-}
+import { useTranslation } from 'react-i18next';
+import { Package, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { db, LAYAWAY, LayawayService, logActivity, roundMoney, sumMoney, usePerson, useSettingsStore, type LocalCustomer } from '@pulse/core-logic';
+import { Button, confirm, EmptyState, Field, IconButton, Input, Modal, SearchInput, Textarea } from '../../components/ui';
+import { useBusiness } from '../../hooks/useBusiness';
+import { formatNumber, locale, money, parseAmount } from '../../lib/format';
+import { searchProducts, useRegisterProducts, type RegisterProduct } from '../pos/catalog';
+import { useScanClaim } from '../pos/scanClaim';
+import { CustomerPicker } from '../customers/CustomerPicker';
+import { TenderChoice, type Tender } from '../customers/PaymentDialog';
+import { layawayError } from './errors';
+import { printLayawaySlip } from './slip';
 
 interface CreateLayawayModalProps {
-  isOpen: boolean;
+  /** Set when the order is started from a customer, who is then already chosen */
+  customerId?: string;
   onClose: () => void;
-  onSuccess: () => void;
+  onCreated: (layawayId: string) => void;
 }
 
-export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({
-  isOpen,
-  onClose,
-  onSuccess,
-}) => {
-  const { workspaceId } = useSettingsStore();
-  const { currentUser, currentCashier } = useAuthStore();
-  const userId = currentUser?.id || currentCashier?.id;
-  const [step, setStep] = useState<'customer' | 'products' | 'payment'>('customer');
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [customerSearch, setCustomerSearch] = useState('');
-  
-  const [products, setProducts] = useState<Product[]>([]);
-  const [productSearch, setProductSearch] = useState('');
-  const [layawayItems, setLayawayItems] = useState<LayawayItem[]>([]);
-  
-  const [depositPercentage, setDepositPercentage] = useState(20);
-  const [depositAmount, setDepositAmount] = useState(0);
-  const [notes, setNotes] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+interface Line {
+  product: RegisterProduct;
+  /** As typed */
+  quantity: string;
+}
+
+type Step = 1 | 2 | 3;
+const SHOWN = 40;
+/** A click or Enter this soon after a step opens was meant for the step before it */
+const SETTLE_MS = 500;
+
+const fold = (text: string) => text.toLocaleLowerCase(locale());
+
+/** Whole words first, then word starts: "cola" must offer the cola before the chocolate */
+function bestFirst(products: RegisterProduct[], query: string): RegisterProduct[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return products;
+  const score = (product: RegisterProduct) => {
+    const parts = fold(product.name).split(/[^\p{L}\p{N}]+/u);
+    return words.reduce((sum, word) => sum + (parts.includes(word) ? 0 : parts.some((part) => part.startsWith(word)) ? 1 : 2), 0);
+  };
+  return [...products].sort((a, b) => score(a) - score(b));
+}
+
+export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customerId, onClose, onCreated }) => {
+  const { t } = useTranslation('customers');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const person = usePerson();
+  const shop = useBusiness();
+  const { products, variants } = useRegisterProducts(workspaceId);
+  const [step, setStep] = useState<Step>(customerId ? 2 : 1);
+  const [customer, setCustomer] = useState<LocalCustomer | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [search, setSearch] = useState('');
+  /** null follows the minimum, so it stays right when the items change */
+  const [depositText, setDepositText] = useState<string | null>(null);
+  const [method, setMethod] = useState<Tender>('cash');
+  const [feeText, setFeeText] = useState(String(LAYAWAY.restockingFeePercent));
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const openedAt = useRef(0);
+  useEffect(() => { openedAt.current = performance.now(); }, [step]);
+  const justOpened = () => performance.now() - openedAt.current < SETTLE_MS;
 
   useEffect(() => {
-    if (isOpen) {
-      loadCustomers();
-      loadProducts();
+    if (!customerId) return;
+    void db.customers.get(customerId).then((found) => {
+      if (found && !found._deleted) setCustomer(found);
+      else setStep(1);
+    });
+  }, [customerId]);
+
+  const inStock = useMemo(() => products.filter((p) => p.stock_quantity > 0), [products]);
+  const found = bestFirst(searchProducts(inStock, variants, search), search);
+  const quantityOf = (line: Line) => parseAmount(line.quantity);
+  const lineError = (line: Line) => {
+    const quantity = quantityOf(line);
+    if (!(quantity > 0)) return t('layaway.badQuantity');
+    return quantity > line.product.stock_quantity ? t('layaway.onlyStock', { count: line.product.stock_quantity }) : '';
+  };
+  const subtotal = (line: Line) => roundMoney((quantityOf(line) || 0) * line.product.sale_price);
+  const total = sumMoney(lines.map(subtotal));
+  const itemsReady = lines.length > 0 && total > 0 && lines.every((l) => !lineError(l));
+
+  const minimum = LayawayService.minimumDeposit(total);
+  const deposit = depositText === null ? minimum : parseAmount(depositText);
+  const depositProblem = !(deposit >= minimum) || deposit <= 0
+    ? t('layaway.atLeast', { amount: money(minimum), percent: LAYAWAY.minDepositPercent })
+    : deposit > total ? t('pay.tooMuch', { amount: money(total) }) : '';
+  const fee = parseAmount(feeText);
+  const feeProblem = !(fee >= 0 && fee <= 100) ? t('layaway.badFee') : '';
+
+  const add = (product: RegisterProduct) => {
+    setLines((current) => {
+      const line = current.find((l) => l.product.id === product.id);
+      if (!line) return [...current, { product, quantity: '1' }];
+      const next = Math.min(product.stock_quantity, (quantityOf(line) || 0) + 1);
+      return current.map((l) => (l === line ? { ...l, quantity: String(next) } : l));
+    });
+    setSearch('');
+  };
+
+  const addByCode = (code: string) => {
+    const hit = inStock.find((p) => p.barcode === code || p.sku === code);
+    if (hit) add(hit);
+    else toast.error(t('layaway.noCode', { code }));
+  };
+  useScanClaim((code) => { if (step === 2) addByCode(code); });
+
+  const close = async () => {
+    if (lines.length > 0) {
+      const ok = await confirm({ title: t('layaway.discardTitle'), message: t('layaway.discardMessage'), confirmLabel: t('layaway.discard'), danger: true });
+      if (!ok) return;
     }
-  }, [isOpen, workspaceId]);
+    onClose();
+  };
 
-  useEffect(() => {
-    const subtotal = layawayItems.reduce((sum, item) => sum + item.subtotal, 0);
-    const tax = subtotal * 0.2;
-    const total = subtotal + tax;
-    const minDeposit = total * (depositPercentage / 100);
-    setDepositAmount(minDeposit);
-  }, [layawayItems, depositPercentage]);
-
-  const loadCustomers = async () => {
+  const create = async () => {
+    if (!customer || !person || !itemsReady || depositProblem || feeProblem || saving || justOpened()) return;
+    setSaving(true);
     try {
-      const allCustomers = await db.customers.where('workspace_id').equals(workspaceId).toArray();
-      setCustomers(allCustomers.filter((c) => !c._deleted));
-    } catch (error) {
-      console.error('Failed to load customers:', error);
-      toast.error('Failed to load customers');
-    }
-  };
-
-  const loadProducts = async () => {
-    try {
-      const allProducts = await db.products.where('workspace_id').equals(workspaceId).toArray();
-      const activeProducts = allProducts.filter((p) => !p._deleted && (p.stock_quantity || 0) > 0);
-      console.log('📦 Loaded products for layaway:', activeProducts.length);
-      setProducts(activeProducts);
-    } catch (error) {
-      console.error('Failed to load products:', error);
-      toast.error('Failed to load products');
-    }
-  };
-
-  const calculateSubtotal = () => {
-    return layawayItems.reduce((sum, item) => sum + item.subtotal, 0);
-  };
-
-  const calculateTax = () => {
-    return calculateSubtotal() * 0.2; // 20% VAT
-  };
-
-  const calculateTotal = () => {
-    return calculateSubtotal() + calculateTax();
-  };
-
-  const filteredCustomers = customers.filter((customer) =>
-    customer.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
-    (customer.email && customer.email.toLowerCase().includes(customerSearch.toLowerCase())) ||
-    (customer.phone && customer.phone.includes(customerSearch))
-  );
-
-  const filteredProducts = products.filter((product) =>
-    product.name.toLowerCase().includes(productSearch.toLowerCase()) ||
-    (product.barcode && product.barcode.includes(productSearch))
-  );
-
-  const handleSelectCustomer = (customer: Customer) => {
-    setSelectedCustomer(customer);
-    setStep('products');
-  };
-
-  const handleAddProduct = (product: Product) => {
-    const existing = layawayItems.find((item) => item.product.id === product.id);
-    if (existing) {
-      handleUpdateQuantity(product.id, existing.quantity + 1);
-    } else {
-      const newItem: LayawayItem = {
-        product,
-        quantity: 1,
-        unitPrice: product.sale_price,
-        subtotal: product.sale_price,
-      };
-      setLayawayItems([...layawayItems, newItem]);
-    }
-  };
-
-  const handleUpdateQuantity = (productId: string, newQuantity: number) => {
-    if (newQuantity <= 0) {
-      handleRemoveItem(productId);
-      return;
-    }
-
-    const product = products.find((p) => p.id === productId);
-    if (product && newQuantity > (product.stock_quantity || 0)) {
-      toast.error(`Only ${product.stock_quantity} units available`);
-      return;
-    }
-
-    setLayawayItems(
-      layawayItems.map((item) =>
-        item.product.id === productId
-          ? { ...item, quantity: newQuantity, subtotal: newQuantity * item.unitPrice }
-          : item
-      )
-    );
-  };
-
-  const handleRemoveItem = (productId: string) => {
-    setLayawayItems(layawayItems.filter((item) => item.product.id !== productId));
-  };
-
-  const handleSubmit = async () => {
-    if (!selectedCustomer) {
-      toast.error('Please select a customer');
-      return;
-    }
-
-    if (!userId) {
-      toast.error('Please sign in again');
-      return;
-    }
-
-    if (layawayItems.length === 0) {
-      toast.error('Please add at least one product');
-      return;
-    }
-
-    if (depositAmount < calculateTotal() * 0.2) {
-      toast.error('Deposit must be at least 20% of total');
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      await LayawayService.createLayawayOrder(workspaceId, {
-        customerId: selectedCustomer.id,
-        userId,
-        items: layawayItems.map((item) => ({
-          productId: item.product.id,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-        })),
-        depositAmount,
-        depositPercentage,
-        notes,
+      const { order, items, payment } = await LayawayService.createLayawayOrder(workspaceId, {
+        customerId: customer.id,
+        userId: person.id,
+        items: lines.map((l) => ({ productId: l.product.id, quantity: quantityOf(l), unitPrice: l.product.sale_price })),
+        depositAmount: deposit,
+        paymentMethod: method,
+        restockingFeePercent: fee,
+        notes: note.trim() || undefined,
       });
-
-      onSuccess();
-      resetForm();
+      await logActivity('create', 'layaway', t('log.layawayCreated', { number: order.order_number, name: customer.name, total: money(order.total), amount: money(deposit) }), order.id);
+      toast.success(t('layaway.created', { number: order.order_number }), {
+        action: { label: t('slip.print'), onClick: () => void printLayawaySlip({ order, items, refunds: [], customer, shop, payment, t }) },
+      });
+      onCreated(order.id);
     } catch (error) {
-      console.error('Failed to create layaway:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to create layaway order');
-    } finally {
-      setIsSubmitting(false);
+      console.error('Layaway was not created:', error);
+      toast.error(layawayError(error, t));
+      setSaving(false);
     }
   };
 
-  const resetForm = () => {
-    setStep('customer');
-    setSelectedCustomer(null);
-    setLayawayItems([]);
-    setCustomerSearch('');
-    setProductSearch('');
-    setDepositPercentage(20);
-    setDepositAmount(0);
-    setNotes('');
-  };
-
-  if (!isOpen) return null;
+  const steps: Array<[Step, string, boolean]> = [
+    [1, t('layaway.stepCustomer'), true],
+    [2, t('layaway.stepItems'), Boolean(customer)],
+    [3, t('layaway.stepPayment'), Boolean(customer) && itemsReady],
+  ];
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Create Layaway Order</h2>
-            <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
-              Step {step === 'customer' ? '1' : step === 'products' ? '2' : '3'} of 3
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="flex items-center px-6 py-3 bg-gray-50 dark:bg-zinc-900/50">
-          <div className={clsx(
-            'flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition-all',
-            step === 'customer' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
-          )}>
-            <User size={16} />
-            Customer
-          </div>
-          <div className="flex-1 h-px bg-gray-300 dark:bg-zinc-600 mx-2" />
-          <div className={clsx(
-            'flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition-all',
-            step === 'products' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
-          )}>
-            Products
-          </div>
-          <div className="flex-1 h-px bg-gray-300 dark:bg-zinc-600 mx-2" />
-          <div className={clsx(
-            'flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition-all',
-            step === 'payment' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : 'text-gray-500 dark:text-zinc-400'
-          )}>
-            Payment
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-auto p-6">
-          {step === 'customer' && (
-            <div>
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Search Customer
-                </label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input
-                    type="text"
-                    value={customerSearch}
-                    onChange={(e) => setCustomerSearch(e.target.value)}
-                    placeholder="Search by name, email, or phone..."
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    autoFocus
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2 max-h-96 overflow-auto">
-                {filteredCustomers.map((customer) => (
-                  <button
-                    key={customer.id}
-                    onClick={() => handleSelectCustomer(customer)}
-                    className="w-full p-4 text-left border border-gray-200 dark:border-zinc-600 rounded-lg hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all"
-                  >
-                    <div className="font-medium text-gray-900 dark:text-white">{customer.name}</div>
-                    <div className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
-                      {customer.email && <span>{customer.email}</span>}
-                      {customer.email && customer.phone && <span className="mx-2">•</span>}
-                      {customer.phone && <span>{customer.phone}</span>}
-                    </div>
-                    {customer.points > 0 && (
-                      <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                        {customer.points} points
-                      </div>
-                    )}
-                  </button>
-                ))}
-                {filteredCustomers.length === 0 && (
-                  <div className="text-center py-8 text-gray-400 dark:text-zinc-500">
-                    No customers found
-                  </div>
-                )}
-              </div>
-            </div>
+    <Modal
+      open
+      size="xl"
+      title={t('layaway.new')}
+      onClose={() => void close()}
+      onSubmit={step === 3 ? create : undefined}
+      dismissible={!saving}
+      footer={
+        <>
+          {step === 1 ? <Button key="cancel" className="mr-auto" onClick={() => void close()}>{t('cancel')}</Button>
+            : <Button key="back" className="mr-auto" disabled={saving} onClick={() => setStep(step === 3 ? 2 : 1)}>{t('back')}</Button>}
+          {step > 1 && <p className="mr-2 text-sm text-ink-muted">{t('layaway.total')} <span className="ml-1 text-xl font-semibold tabular-nums text-ink">{money(total)}</span></p>}
+          {step === 1 && customer && <Button key="next1" variant="primary" onClick={() => setStep(2)}>{t('next')}</Button>}
+          {step === 2 && <Button key="next2" variant="primary" disabled={!itemsReady} onClick={() => setStep(3)}>{t('next')}</Button>}
+          {step === 3 && (
+            <Button key="create" type="submit" variant="primary" size="lg" loading={saving} onClick={(e) => { if (e.detail > 1) e.preventDefault(); }} disabled={Boolean(depositProblem || feeProblem)}>
+              {depositProblem ? t('layaway.create') : t('layaway.createTake', { amount: money(deposit) })}
+            </Button>
           )}
+        </>
+      }
+    >
+      <ol className="mb-4 flex gap-1 border-b border-line">
+        {steps.map(([number, label, open]) => (
+          <li key={number}>
+            <button
+              type="button"
+              disabled={!open || saving}
+              aria-current={step === number ? 'step' : undefined}
+              onClick={() => setStep(number)}
+              className={clsx('-mb-px flex h-10 items-center gap-2 border-b-2 px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50', step === number ? 'border-accent text-accent-ink' : 'border-transparent text-ink-muted')}
+            >
+              <span className="tabular-nums">{number}.</span>
+              {label}
+              {number === 1 && customer && <span className="max-w-40 truncate text-ink-faint">{customer.name}</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
 
-          {step === 'products' && (
-            <div className="grid grid-cols-2 gap-6">
-              {/* Product Search */}
-              <div>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                    Search Products
-                  </label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                    <input
-                      type="text"
-                      value={productSearch}
-                      onChange={(e) => setProductSearch(e.target.value)}
-                      placeholder="Search products..."
-                      className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
+      {/* One height for all steps, so the dialog and its buttons do not jump between them */}
+      <div className="min-h-[26rem]">
+        {step === 1 && (
+          <div className="mx-auto max-w-xl">
+            <CustomerPicker selectedId={customer?.id} onPick={(picked) => { setCustomer(picked); setStep(2); }} />
+          </div>
+        )}
 
-                <div className="space-y-2 max-h-96 overflow-auto">
-                  {filteredProducts.map((product) => (
-                    <button
-                      key={product.id}
-                      onClick={() => handleAddProduct(product)}
-                      className="w-full p-3 text-left border border-gray-200 dark:border-zinc-600 rounded-lg hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <div className="font-medium text-gray-900 dark:text-white">{product.name}</div>
-                          <div className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
-                            Stock: {product.stock_quantity || 0} • {formatMoney(product.sale_price)}
-                          </div>
-                        </div>
-                        <Plus size={18} className="text-blue-600" />
-                      </div>
+        {step === 2 && (
+          <div className="grid grid-cols-2 gap-5">
+            <div className="min-w-0 space-y-3">
+              <SearchInput
+                autoFocus
+                value={search}
+                onChange={setSearch}
+                placeholder={t('layaway.searchProducts')}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  const code = search.trim();
+                  const exact = inStock.find((p) => p.barcode === code || p.sku === code) ?? (code ? found[0] : undefined);
+                  if (exact) add(exact);
+                }}
+              />
+              <ul className="h-80 overflow-y-auto rounded-lg border border-line">
+                {found.slice(0, SHOWN).map((product) => (
+                  <li key={product.id} className="border-b border-line last:border-0">
+                    <button type="button" onClick={() => { if (!justOpened()) add(product); }} className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-sunken focus-visible:outline-offset-[-2px]">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{product.name}</span>
+                        <span className="block text-sm text-ink-muted">{t('layaway.inStock', { count: product.stock_quantity })}</span>
+                      </span>
+                      <span className="font-semibold tabular-nums">{money(product.sale_price)}</span>
+                      <Plus size={18} className="text-accent-ink" aria-hidden />
                     </button>
-                  ))}
-                  {filteredProducts.length === 0 && (
-                    <div className="text-center py-8 text-gray-400 dark:text-zinc-500">
-                      No products found
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Selected Items */}
-              <div>
-                <h3 className="text-sm font-medium text-gray-700 dark:text-zinc-300 mb-4">
-                  Selected Items ({layawayItems.length})
-                </h3>
-                {layawayItems.length === 0 ? (
-                  <div className="text-center py-8 text-gray-400 dark:text-zinc-500">
-                    No items added yet
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {layawayItems.map((item) => (
-                      <div
-                        key={item.product.id}
-                        className="p-3 border border-gray-200 dark:border-zinc-600 rounded-lg"
-                      >
-                        <div className="flex items-start justify-between mb-2">
-                          <div className="flex-1">
-                            <div className="font-medium text-gray-900 dark:text-white text-sm">
-                              {item.product.name}
-                            </div>
-                            <div className="text-xs text-gray-600 dark:text-zinc-400 mt-1">
-                              {formatMoney(item.unitPrice)} each
-                            </div>
+                  </li>
+                ))}
+                {found.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-muted">{t('layaway.noProducts')}</li>}
+                {found.length > SHOWN && <li className="px-3 py-2 text-center text-sm text-ink-faint">{t('picker.more', { count: found.length - SHOWN })}</li>}
+              </ul>
+            </div>
+            <div className="min-w-0">
+              {lines.length === 0 ? <EmptyState icon={Package} title={t('layaway.noItems')} hint={t('layaway.noItemsHint')} /> : (
+                <ul className="max-h-[23rem] space-y-2 overflow-y-auto pr-1" aria-label={t('layaway.items')}>
+                  {lines.map((line) => {
+                    const error = lineError(line);
+                    return (
+                      <li key={line.product.id} className="border-b border-line pb-2 last:border-0">
+                        <div className="flex items-center gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium">{line.product.name}</p>
+                            <p className="text-sm text-ink-muted">{money(line.product.sale_price)}</p>
                           </div>
-                          <button
-                            onClick={() => handleRemoveItem(item.product.id)}
-                            className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleUpdateQuantity(item.product.id, item.quantity - 1)}
-                            className="w-8 h-8 flex items-center justify-center border border-gray-300 dark:border-zinc-600 rounded text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="number"
-                            value={item.quantity}
-                            onChange={(e) =>
-                              handleUpdateQuantity(item.product.id, parseInt(e.target.value) || 1)
-                            }
-                            className="w-16 px-2 py-1 text-center border border-gray-300 dark:border-zinc-600 rounded bg-white dark:bg-zinc-700 text-gray-900 dark:text-white"
-                            min="1"
-                            max={item.product.stock_quantity || 0}
+                          <Input
+                            className="!w-20 text-right"
+                            inputMode="decimal"
+                            aria-label={t('layaway.quantityOf', { name: line.product.name })}
+                            aria-invalid={error ? true : undefined}
+                            value={line.quantity}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => setLines((current) => current.map((l) => (l === line ? { ...l, quantity: e.target.value } : l)))}
                           />
-                          <button
-                            onClick={() => handleUpdateQuantity(item.product.id, item.quantity + 1)}
-                            className="w-8 h-8 flex items-center justify-center border border-gray-300 dark:border-zinc-600 rounded text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700"
-                          >
-                            +
-                          </button>
-                          <div className="ml-auto text-sm font-medium text-gray-900 dark:text-white">
-                            {formatMoney(item.subtotal)}
-                          </div>
+                          <span className="w-20 text-right font-semibold tabular-nums">{money(subtotal(line))}</span>
+                          <IconButton tone="danger" icon={Trash2} label={t('layaway.removeItem', { name: line.product.name })} onClick={() => setLines((current) => current.filter((l) => l !== line))} />
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                        {error && <p className="text-right text-sm text-bad" role="alert">{error}</p>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
-          )}
+          </div>
+        )}
 
-          {step === 'payment' && (
-            <div className="max-w-md mx-auto space-y-6">
-              {/* Summary */}
-              <div className="bg-gray-50 dark:bg-zinc-900/50 rounded-lg p-4">
-                <h3 className="text-sm font-medium text-gray-700 dark:text-zinc-300 mb-3">
-                  Order Summary
-                </h3>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 dark:text-zinc-400">Subtotal</span>
-                    <span className="text-gray-900 dark:text-white">{formatMoney(calculateSubtotal())}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 dark:text-zinc-400">Tax (20%)</span>
-                    <span className="text-gray-900 dark:text-white">{formatMoney(calculateTax())}</span>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-zinc-700 font-medium">
-                    <span className="text-gray-900 dark:text-white">Total</span>
-                    <span className="text-gray-900 dark:text-white">{formatMoney(calculateTotal())}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Deposit */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Deposit Percentage (min 20%)
-                </label>
-                <input
-                  type="number"
-                  value={depositPercentage}
-                  onChange={(e) => setDepositPercentage(Math.max(20, parseInt(e.target.value) || 20))}
-                  min="20"
-                  max="100"
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+        {step === 3 && (
+          <div className="grid grid-cols-2 gap-6">
+            <div className="min-w-0 space-y-4">
+              <Field label={t('layaway.firstPayment')} required error={depositProblem || undefined} hint={t('layaway.leftAfter', { amount: money(roundMoney(total - (deposit || 0))) })}>
+                <Input
+                  autoFocus
+                  inputMode="decimal"
+                  className="!h-12 text-right !text-xl"
+                  value={depositText ?? minimum.toFixed(2)}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setDepositText(e.target.value)}
                 />
-                <p className="text-sm text-gray-600 dark:text-zinc-400 mt-2">
-                  Deposit Amount: <span className="font-medium">{formatMoney(depositAmount)}</span>
-                </p>
-                <p className="text-sm text-amber-600 dark:text-amber-400 mt-1">
-                  Balance Due: <span className="font-medium">{formatMoney(calculateTotal() - depositAmount)}</span>
-                </p>
+              </Field>
+              <div className="grid grid-cols-3 gap-2">
+                <Button onClick={() => setDepositText(null)}>{t('layaway.minimum', { percent: LAYAWAY.minDepositPercent })}</Button>
+                <Button onClick={() => setDepositText(roundMoney(total / 2).toFixed(2))}>{t('layaway.half')}</Button>
+                <Button onClick={() => setDepositText(total.toFixed(2))}>{t('layaway.full')}</Button>
               </div>
-
-              {/* Notes */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Notes (Optional)
-                </label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Add any special instructions or notes..."
-                  rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+              <TenderChoice value={method} onChange={setMethod} />
             </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between p-6 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-900/50">
-          <button
-            onClick={() => {
-              if (step === 'customer') {
-                onClose();
-              } else if (step === 'products') {
-                setStep('customer');
-              } else {
-                setStep('products');
-              }
-            }}
-            className="px-6 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-          >
-            {step === 'customer' ? 'Cancel' : 'Back'}
-          </button>
-
-          <button
-            onClick={() => {
-              if (step === 'customer') {
-                if (!selectedCustomer) {
-                  toast.error('Please select a customer');
-                  return;
-                }
-                setStep('products');
-              } else if (step === 'products') {
-                if (layawayItems.length === 0) {
-                  toast.error('Please add at least one product');
-                  return;
-                }
-                setStep('payment');
-              } else {
-                handleSubmit();
-              }
-            }}
-            disabled={isSubmitting}
-            className="px-6 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-          >
-            {isSubmitting ? 'Creating...' : step === 'payment' ? 'Create Layaway' : 'Next'}
-          </button>
-        </div>
+            <div className="min-w-0 space-y-4">
+              <ul className="max-h-36 space-y-1 overflow-y-auto text-sm">
+                {lines.map((line) => (
+                  <li key={line.product.id} className="flex justify-between gap-3">
+                    <span className="min-w-0 truncate">{formatNumber(quantityOf(line), 2)} × {line.product.name}</span>
+                    <span className="tabular-nums">{money(subtotal(line))}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t border-line pt-2 text-sm text-ink-muted">{t('layaway.pricesInclude')}</p>
+              <Field label={t('layaway.feePercent')} hint={t('layaway.feeHint')} error={feeProblem || undefined}>
+                <Input inputMode="decimal" value={feeText} onChange={(e) => setFeeText(e.target.value)} />
+              </Field>
+              <Field label={t('layaway.note')}>
+                <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 };

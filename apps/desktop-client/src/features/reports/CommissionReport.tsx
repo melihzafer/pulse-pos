@@ -1,180 +1,281 @@
-import { useState, useEffect } from 'react';
-import { DollarSign, TrendingUp, Clock, CheckCircle } from 'lucide-react';
-import { CommissionService, db } from '@pulse/core-logic';
-import type { CommissionEarned, User } from '@pulse/core-logic';
-import clsx from 'clsx';
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { Percent, Users } from 'lucide-react';
+import { db, logActivity, roundMoney, sumMoney, useAuthStore, useSettingsStore, type LocalUser } from '@pulse/core-logic';
+import { Button, confirm, DataTable, EmptyState, Field, IconButton, Input, Modal, Page, StatStrip, type Column } from '../../components/ui';
+import { formatDate, formatDateTime, formatNumber, formatPercent, money } from '../../lib/format';
+import { DateRangePicker } from '../analytics/components/DateRangePicker';
+import { earnedLines, payCommission, setCommissionRate, type EarnedLine } from './commissions';
+import { saleNumber, salesBetween } from './data';
+import { resolvePeriod, usePeriods } from './period';
+import { LoadError, rangeLabel, useLoaded, useStaffNames } from './shared';
 
-const DEFAULT_WORKSPACE = 'default-workspace';
+interface SellerCommission {
+  id: string;
+  name: string;
+  /** Only real user accounts can carry a rate */
+  user?: LocalUser;
+  customRules: boolean;
+  salesCount: number;
+  sales: number;
+  earned: number;
+  paid: number;
+  open: number;
+  lines: EarnedLine[];
+}
 
 export function CommissionReport() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [selectedUser, setSelectedUser] = useState('');
-  const [dateRange, setDateRange] = useState({
-    start: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
-    end: new Date().toISOString().split('T')[0],
-  });
-  const [summary, setSummary] = useState<{
-    totalEarned: number;
-    pending: number;
-    approved: number;
-    paid: number;
-    transactionCount: number;
-  } | null>(null);
-  const [transactions, setTransactions] = useState<CommissionEarned[]>([]);
+  const { t } = useTranslation(['reports', 'nav']);
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const canManage = useAuthStore((s) => s.hasPermission('employees.manage'));
+  const names = useStaffNames();
+  const period = usePeriods((s) => s.commissions);
+  const setPeriod = usePeriods((s) => s.setPeriod);
+  const range = resolvePeriod(period);
+  const [rateFor, setRateFor] = useState<LocalUser | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [paying, setPaying] = useState<string | null>(null);
 
-  useEffect(() => {
-    db.users.toArray().then(setUsers);
-  }, []);
+  const { data, failed, retry } = useLoaded(async () => {
+    const users = await db.users.filter((u) => !u._deleted && (u.workspace_id ?? workspaceId) === workspaceId).toArray();
+    const rules = await db.commission_rates.where('workspace_id').equals(workspaceId).filter((r) => r.is_active).toArray();
+    const lines = await earnedLines(workspaceId, range);
+    const sales = (await salesBetween(workspaceId, range)).filter((s) => s.status !== 'void');
+    return { users, rules, lines, sales };
+  }, [workspaceId, range.from.getTime(), range.to.getTime()]);
 
-  useEffect(() => {
-    if (selectedUser) {
-      loadData();
+  const rows: SellerCommission[] = data
+    ? [...new Set([...data.users.filter((u) => u.is_active).map((u) => u.id), ...data.lines.map((l) => l.user_id)])].map((id) => {
+      const user = data.users.find((u) => u.id === id);
+      const lines = data.lines.filter((l) => l.user_id === id);
+      const sales = data.sales.filter((s) => s.user_id === id);
+      const paid = sumMoney(lines.filter((l) => l.status === 'paid').map((l) => l.due));
+      const open = sumMoney(lines.filter((l) => l.status !== 'paid').map((l) => l.due));
+      return {
+        id,
+        name: names.get(id) ?? user?.full_name ?? t('team.unknown'),
+        user,
+        customRules: data.rules.some((r) => r.user_id === id),
+        salesCount: sales.length,
+        sales: sumMoney(sales.map((s) => s.total_amount - (s.refunded_amount ?? 0))),
+        earned: roundMoney(paid + open),
+        paid,
+        open,
+        lines,
+      };
+    })
+    : [];
+  const nobodyHasRate = data !== undefined && !rows.some((r) => r.customRules || (r.user?.commission_rate ?? 0) > 0);
+
+  const pay = async (row: SellerCommission) => {
+    const ok = await confirm({
+      title: t('commission.payTitle', { name: row.name }),
+      message: t('commission.payMessage', { amount: money(row.open), period: rangeLabel(range) }),
+      confirmLabel: t('commission.payConfirm', { amount: money(row.open) }),
+    });
+    if (!ok) return;
+    setPaying(row.id);
+    try {
+      const amount = await payCommission(workspaceId, row.id, range);
+      await logActivity('create', 'commission_payout', `Paid ${money(amount)} commission to ${row.name} for ${rangeLabel(range)}`, row.id);
+      toast.success(t('commission.paidDone', { amount: money(amount), name: row.name }));
+    } catch (error) {
+      const nothing = error instanceof Error && error.message === 'NOTHING_OPEN';
+      if (!nothing) console.error('Commission payout failed:', error);
+      toast.error(t(nothing ? 'commission.nothingOpen' : 'commission.payFailed'));
+    } finally {
+      setPaying(null);
     }
-  }, [selectedUser, dateRange]);
-
-  const loadData = async () => {
-    const s = await CommissionService.getSummary(selectedUser, DEFAULT_WORKSPACE, dateRange.start, dateRange.end);
-    setSummary(s);
-
-    const tx = await db.commission_earned
-      .where('user_id')
-      .equals(selectedUser)
-      .filter((e: any) =>
-        e.workspace_id === DEFAULT_WORKSPACE &&
-        (e.created_at || '') >= dateRange.start &&
-        (e.created_at || '') <= dateRange.end
-      )
-      .toArray();
-    setTransactions(tx);
   };
 
-  const handlePayout = async () => {
-    if (!selectedUser) return;
+  const rateText = (row: SellerCommission) => {
+    if (row.customRules) return t('commission.customRules');
+    if (!row.user) return <span className="text-ink-faint">–</span>;
+    return row.user.commission_rate ? formatPercent(row.user.commission_rate, 2) : <span className="text-ink-faint">{t('commission.noRate')}</span>;
+  };
+
+  const columns: Column<SellerCommission>[] = [
+    { key: 'name', header: t('team.seller'), className: 'whitespace-nowrap', cell: (r) => r.name, sortValue: (r) => r.name },
+    { key: 'count', header: t('analytics.transactions'), align: 'right', className: 'hidden xl:table-cell', cell: (r) => formatNumber(r.salesCount), sortValue: (r) => r.salesCount },
+    { key: 'sales', header: t('commission.sales'), align: 'right', cell: (r) => money(r.sales), sortValue: (r) => r.sales },
+    { key: 'rate', header: t('commission.rate'), align: 'right', cell: rateText, sortValue: (r) => r.user?.commission_rate ?? 0 },
+    { key: 'earned', header: t('commission.earned'), align: 'right', cell: (r) => money(r.earned), sortValue: (r) => r.earned },
+    { key: 'paid', header: t('commission.paid'), align: 'right', className: 'hidden xl:table-cell', cell: (r) => money(r.paid), sortValue: (r) => r.paid },
+    { key: 'open', header: t('commission.open'), align: 'right', cell: (r) => <span className={r.open > 0 ? 'font-semibold' : 'text-ink-faint'}>{money(r.open)}</span>, sortValue: (r) => r.open },
+  ];
+
+  const total = (key: 'earned' | 'paid' | 'open') => money(sumMoney(rows.map((r) => r[key])));
+  const detail = rows.find((r) => r.id === detailId);
+
+  return (
+    <Page
+      title={t('screen.commissions', { ns: 'nav' })}
+      subtitle={t('commission.subtitle')}
+      toolbar={
+        <>
+          <DateRangePicker value={period} onChange={(next) => setPeriod('commissions', next)} />
+          <span className="text-sm text-ink-muted">{rangeLabel(range)}</span>
+        </>
+      }
+    >
+      {failed ? <LoadError onRetry={retry} /> : (
+        <>
+          {nobodyHasRate && (
+            <div className="rounded-xl border border-line bg-warn-soft px-4 py-3 text-sm text-ink" role="status">
+              <p className="font-medium">{t('commission.nobodyTitle')}</p>
+              <p>{t(canManage ? 'commission.nobodyHint' : 'commission.nobodyHintNoRight')}</p>
+            </div>
+          )}
+          {data && (
+            <StatStrip stats={[
+              { label: t('commission.earned'), value: total('earned') },
+              { label: t('commission.paid'), value: total('paid') },
+              { label: t('commission.open'), value: total('open') },
+            ]} />
+          )}
+          <div className="rounded-xl border border-line bg-surface">
+            <DataTable
+              columns={columns}
+              rows={rows}
+              loading={!data}
+              rowKey={(r) => r.id}
+              onRowClick={(r) => setDetailId(r.id)}
+              initialSort={{ key: 'open', desc: true }}
+              caption={t('screen.commissions', { ns: 'nav' })}
+              empty={<EmptyState icon={Users} title={t('commission.empty')} hint={t('commission.emptyHint')} />}
+              actions={canManage ? (r) => (
+                <>
+                  {r.user && <IconButton icon={Percent} label={t('commission.setRateFor', { name: r.name })} onClick={() => setRateFor(r.user ?? null)} />}
+                  <Button size="sm" className="ml-1" disabled={r.open <= 0 || paying !== null} loading={paying === r.id} onClick={() => pay(r)}>
+                    {t('commission.pay')}
+                  </Button>
+                </>
+              ) : undefined}
+            />
+          </div>
+        </>
+      )}
+      {rateFor && <RateDialog user={rateFor} onClose={() => setRateFor(null)} />}
+      {detail && <SellerDialog seller={detail} period={rangeLabel(range)} onClose={() => setDetailId(null)} />}
+    </Page>
+  );
+}
+
+const RateDialog: React.FC<{ user: LocalUser; onClose: () => void }> = ({ user, onClose }) => {
+  const { t } = useTranslation('reports');
+  const [text, setText] = useState(user.commission_rate ? String(user.commission_rate) : '');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const name = user.full_name || user.username;
+
+  const save = async () => {
+    const rate = Number(text.trim().replace(',', '.'));
+    if (text.trim() === '' || !(rate >= 0 && rate <= 100)) {
+      setError(t('commission.rateError'));
+      return;
+    }
+    setSaving(true);
     try {
-      const payout = await CommissionService.processPayout({
-        workspaceId: DEFAULT_WORKSPACE,
-        userId: selectedUser,
-        periodStart: dateRange.start,
-        periodEnd: dateRange.end,
-      });
-      toast.success(`Payout of €${payout.amount.toFixed(2)} processed`);
-      await loadData();
-    } catch (error: any) {
-      console.error('[CommissionReport] Payout failed:', error);
-      toast.error(error.message === 'NO_PENDING_COMMISSIONS' ? 'No pending commissions to pay out' : 'Payout failed');
+      await setCommissionRate(user.id, rate);
+      await logActivity('update', 'user', `Commission rate of ${name} set to ${rate}%`, user.id);
+      toast.success(t('commission.rateSaved', { name, rate: formatPercent(rate, 2) }));
+      onClose();
+    } catch (failure) {
+      console.error('Commission rate was not saved:', failure);
+      setError(t('commission.rateFailed'));
+      setSaving(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-lg font-semibold">Commission Report</h2>
-
-      {/* Filters */}
-      <div className="flex gap-4 items-end">
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">Employee</label>
-          <select
-            value={selectedUser}
-            onChange={(e) => setSelectedUser(e.target.value)}
-            className="px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm min-w-[200px]"
-          >
-            <option value="">Select employee...</option>
-            {users.map(u => (
-              <option key={u.id} value={u.id}>{u.full_name || u.username}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">From</label>
-          <input
-            type="date"
-            value={dateRange.start}
-            onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-            className="px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">To</label>
-          <input
-            type="date"
-            value={dateRange.end}
-            onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-            className="px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
-          />
-        </div>
-      </div>
-
-      {summary && (
+    <Modal
+      open
+      size="sm"
+      title={t('commission.rateTitle', { name })}
+      onClose={onClose}
+      onSubmit={save}
+      dismissible={!saving}
+      footer={
         <>
-          {/* Summary Cards */}
-          <div className="grid grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
-              <DollarSign className="w-5 h-5 mx-auto mb-1 text-blue-500" />
-              <div className="text-2xl font-bold">€{summary.totalEarned.toFixed(2)}</div>
-              <div className="text-xs text-gray-500">Total Earned</div>
-            </div>
-            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
-              <Clock className="w-5 h-5 mx-auto mb-1 text-amber-500" />
-              <div className="text-2xl font-bold text-amber-600">€{summary.pending.toFixed(2)}</div>
-              <div className="text-xs text-gray-500">Pending</div>
-            </div>
-            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
-              <CheckCircle className="w-5 h-5 mx-auto mb-1 text-green-500" />
-              <div className="text-2xl font-bold text-green-600">€{summary.paid.toFixed(2)}</div>
-              <div className="text-xs text-gray-500">Paid Out</div>
-            </div>
-            <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
-              <TrendingUp className="w-5 h-5 mx-auto mb-1 text-purple-500" />
-              <div className="text-2xl font-bold">{summary.transactionCount}</div>
-              <div className="text-xs text-gray-500">Transactions</div>
-            </div>
-          </div>
-
-          {/* Payout Button */}
-          {summary.pending > 0 && (
-            <button onClick={handlePayout} className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm">
-              Process Payout (€{summary.pending.toFixed(2)})
-            </button>
-          )}
+          <Button onClick={onClose} disabled={saving}>{t('commission.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={saving}>{t('commission.saveRate')}</Button>
         </>
-      )}
+      }
+    >
+      <Field label={t('commission.rateLabel')} hint={t('commission.rateHint')} error={error || undefined} required>
+        <Input inputMode="decimal" value={text} onChange={(e) => { setText(e.target.value); setError(''); }} />
+      </Field>
+    </Modal>
+  );
+};
 
-      {/* Transaction Table */}
-      {transactions.length > 0 && (
-        <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
-          <table className="w-full text-sm">
+const SellerDialog: React.FC<{ seller: SellerCommission; period: string; onClose: () => void }> = ({ seller, period, onClose }) => {
+  const { t } = useTranslation('reports');
+  const ids = seller.lines.map((l) => l.sale_id);
+  const { data } = useLoaded(async () => {
+    const sales = await db.sales.bulkGet([...new Set(ids)]);
+    const payouts = await db.commission_payouts.where('user_id').equals(seller.id).toArray();
+    return {
+      numbers: new Map(sales.flatMap((s) => (s ? [[s.id, saleNumber(s)] as const] : []))),
+      payouts: payouts.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
+    };
+  }, [seller.id, ids.length]);
+
+  // One row per sale, not per line of it
+  const sales = [...new Set(ids)].map((id) => {
+    const lines = seller.lines.filter((l) => l.sale_id === id);
+    return {
+      id,
+      at: lines[0].created_at,
+      rate: [...new Set(lines.map((l) => (l.rate_type === 'percentage' ? formatPercent(l.rate_value, 2) : money(l.rate_value))))].join(', '),
+      amount: sumMoney(lines.map((l) => l.due)),
+      paid: lines.every((l) => l.status === 'paid'),
+    };
+  }).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+
+  return (
+    <Modal open onClose={onClose} title={seller.name} description={period} size="md">
+      <div className="space-y-5 text-sm">
+        {sales.length === 0 ? <p className="text-ink-muted">{t('commission.noLines')}</p> : (
+          <table className="w-full tabular-nums">
+            <caption className="sr-only">{t('commission.lines')}</caption>
             <thead>
-              <tr className="border-b border-gray-200 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-700">
-                <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Date</th>
-                <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Sale</th>
-                <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Rate</th>
-                <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Amount</th>
-                <th className="text-center py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Status</th>
+              <tr className="border-b border-line text-ink-muted">
+                <th scope="col" className="pb-2 text-left font-medium">{t('sales.number')}</th>
+                <th scope="col" className="pb-2 text-left font-medium">{t('sales.time')}</th>
+                <th scope="col" className="pb-2 text-left font-medium">{t('sales.status')}</th>
+                <th scope="col" className="pb-2 text-right font-medium">{t('commission.rate')}</th>
+                <th scope="col" className="pb-2 text-right font-medium">{t('commission.amount')}</th>
               </tr>
             </thead>
-            <tbody>
-              {transactions.map(tx => (
-                <tr key={tx.id} className="border-b border-gray-100 dark:border-zinc-700">
-                  <td className="py-2 px-3">{tx.created_at ? new Date(tx.created_at).toLocaleDateString() : '-'}</td>
-                  <td className="py-2 px-3 text-gray-500">{tx.sale_id?.substring(0, 8) || '-'}</td>
-                  <td className="py-2 px-3">{tx.rate_type}: {tx.rate_value}</td>
-                  <td className="py-2 px-3 text-right font-medium">€{tx.amount.toFixed(2)}</td>
-                  <td className="py-2 px-3 text-center">
-                    <span className={clsx('px-2 py-0.5 rounded-full text-xs font-medium',
-                      tx.status === 'paid' ? 'bg-green-100 text-green-700' :
-                      tx.status === 'pending' ? 'bg-amber-100 text-amber-700' :
-                      'bg-gray-100 text-gray-700'
-                    )}>
-                      {tx.status}
-                    </span>
-                  </td>
+            <tbody className="divide-y divide-line">
+              {sales.map((s) => (
+                <tr key={s.id}>
+                  <td className="py-2 font-mono">{data?.numbers.get(s.id) ?? s.id.slice(0, 8)}</td>
+                  <td className="py-2">{formatDateTime(s.at)}</td>
+                  <td className="py-2">{t(s.paid ? 'commission.statePaid' : 'commission.stateOpen')}</td>
+                  <td className="py-2 text-right">{s.rate}</td>
+                  <td className="py-2 text-right">{money(s.amount)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      )}
-    </div>
+        )}
+        {data && data.payouts.length > 0 && (
+          <section className="border-t border-line pt-4">
+            <h3 className="mb-2 font-semibold text-ink">{t('commission.payouts')}</h3>
+            <ul className="space-y-1">
+              {data.payouts.slice(0, 10).map((p) => (
+                <li key={p.id} className="flex justify-between gap-4">
+                  <span className="text-ink-muted">{t('commission.payoutLine', { paid: formatDate(p.paid_at), from: formatDate(p.period_start), to: formatDate(p.period_end) })}</span>
+                  <span className="tabular-nums text-ink">{money(p.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </Modal>
   );
-}
+};

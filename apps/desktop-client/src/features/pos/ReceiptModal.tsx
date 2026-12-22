@@ -1,319 +1,169 @@
-import React, { useState } from 'react';
-import { Check, Printer, Mail, QrCode, ArrowRight, FileText, Download } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { db, formatCurrency, CartItem, PaymentMethod, Product } from '@pulse/core-logic';
-import clsx from 'clsx';
+import { FileDown, Printer } from 'lucide-react';
 import { toast } from 'sonner';
-import { downloadReceiptPDF } from '../../utils/pdfGenerator';
+import { db, eurToBgn, formatMoney, salePayments, sumMoney, roundMoney, useSettingsStore } from '@pulse/core-logic';
+import { Button, EmptyState, Modal, SkeletonRows } from '../../components/ui';
+import { formatDateTime, formatNumber, formatPercent, money } from '../../lib/format';
+import { printReceipt, saveReceiptPdf, type PrintResult } from '../../lib/print';
 
 interface ReceiptModalProps {
-  isOpen: boolean;
+  /** null keeps the dialog closed */
+  saleId: string | null;
   onClose: () => void;
-  change: number;
-  total: number;
-  items?: CartItem[];
-  onPrint: () => void;
-  onEmail: (email: string) => void;
-  onInstall?: () => void;
-  saleId?: string;
-  paymentMethod?: PaymentMethod;
-  cashierName?: string;
 }
 
-export const ReceiptModal: React.FC<ReceiptModalProps> = ({ isOpen, onClose, change, total, items, onPrint, onEmail, onInstall, saleId, paymentMethod = 'cash', cashierName }) => {
-  const { t } = useTranslation();
-  const [email, setEmail] = useState('');
-  const [showEmailInput, setShowEmailInput] = useState(false);
-  const [showQR, setShowQR] = useState(false);
-  const [isInstalling, setIsInstalling] = useState(false);
-  const [fiscalReceiptNumber, setFiscalReceiptNumber] = useState<string | null>(null);
-  const [dbItems, setDbItems] = useState<CartItem[]>([]);
+export const ReceiptModal: React.FC<ReceiptModalProps> = ({ saleId, onClose }) =>
+  // Keyed, so nothing of the previous sale can show for a moment
+  saleId ? <ReceiptDialog key={saleId} saleId={saleId} onClose={onClose} /> : null;
 
-  // Check if fiscal receipt already exists and load items from DB
-  React.useEffect(() => {
-    setFiscalReceiptNumber(null); // the previous sale's number must not carry over
-    setDbItems([]);
-    const loadSaleData = async () => {
-      if (isOpen && saleId) {
-        try {
-          const sale = await db.sales.get(saleId);
-          if (sale) {
-            if (sale.fiscal_receipt_number) {
-              setFiscalReceiptNumber(sale.fiscal_receipt_number);
-            }
+async function loadReceipt(saleId: string) {
+  const sale = await db.sales.get(saleId);
+  if (!sale) return null;
+  const items = sale.items?.length ? sale.items : await db.sale_items.where('sale_id').equals(saleId).toArray();
+  const customer = sale.customer_id ? await db.customers.get(sale.customer_id) : undefined;
+  const cards = new Map<string, number>();
+  for (const { method, reference } of salePayments(sale)) {
+    if (method !== 'gift_card' || !reference) continue;
+    const card = await db.gift_cards.where('card_number').equals(reference).first();
+    if (card) cards.set(reference, card.balance);
+  }
+  return { sale, items, customer, cards };
+}
 
-            // Map DB items to CartItem structure for PDF generation
-            // This ensures we have the exact items from the saved sale
-            if (sale.items && sale.items.length > 0) {
-              const mappedItems: CartItem[] = sale.items.map(dbItem => ({
-                id: dbItem.id || crypto.randomUUID(),
-                product: {
-                  id: dbItem.product_id,
-                  workspace_id: sale.workspace_id,
-                  name: dbItem.product_name_snapshot,
-                  sale_price: dbItem.price_snapshot,
-                  cost_price: dbItem.cost_snapshot,
-                  stock_quantity: 0, // Not needed for receipt
-                  min_stock_level: 0,
-                  is_quick_key: false,
-                  age_restricted: false
-                } as Product,
-                quantity: dbItem.quantity,
-                subtotal: (dbItem.price_snapshot * dbItem.quantity) - (dbItem.discount || 0),
-                discount: dbItem.discount || 0
-              }));
-              setDbItems(mappedItems);
-            }
-          }
-        } catch (error) {
-          console.error('Error loading sale data:', error);
-        }
-      }
-    };
-    loadSaleData();
+const ReceiptDialog: React.FC<{ saleId: string; onClose: () => void }> = ({ saleId, onClose }) => {
+  const { t } = useTranslation('payment');
+  const autoPrint = useSettingsStore((s) => s.printer.autoPrint);
+  const dual = useSettingsStore((s) => s.enableDualCurrencyDisplay);
+  const [busy, setBusy] = useState<'print' | 'pdf' | null>(null);
+  const autoPrinted = useRef(false);
+  const data = useLiveQuery(() => loadReceipt(saleId).catch((error) => {
+    console.error('Receipt could not be loaded:', error);
+    return null;
+  }), [saleId]);
 
-  }, [isOpen, saleId]);
+  const sale = data?.sale;
+  const number = sale?.receipt_number ?? saleId.slice(0, 8);
 
-  const handleInstallReceipt = async () => {
-    if (onInstall) {
-      onInstall();
-      return;
-    }
-
-    if (!saleId) {
-      toast.error(t('receipt.installError') || 'Cannot install receipt: Sale ID missing');
-      return;
-    }
-
-    setIsInstalling(true);
-    
+  const run = async (kind: 'print' | 'pdf', action: (id: string) => Promise<PrintResult>) => {
+    setBusy(kind);
+    const failed = kind === 'print' ? t('receipt.printFailed') : t('receipt.saveFailed');
     try {
-      // Generate fiscal receipt with invoice number and tax breakdown
-      const invoiceNumber = `INV-${Date.now()}`;
-      const taxRate = 0.20; // 20% VAT
-      const subtotalAmount = total / (1 + taxRate);
-      const taxAmount = total - subtotalAmount;
-      
-      // Save fiscal receipt information to database
-      const updated = await db.sales.update(saleId, {
-        fiscal_receipt_number: invoiceNumber,
-        fiscal_receipt_generated_at: new Date().toISOString(),
-        tax_amount: parseFloat(taxAmount.toFixed(2)),
-        subtotal_before_tax: parseFloat(subtotalAmount.toFixed(2)),
-        _dirty: true,
-      });
-      if (!updated) throw new Error('Sale not found');
-
-      setFiscalReceiptNumber(invoiceNumber);
-      toast.success(t('receipt.fiscalGenerated', { number: invoiceNumber }));
-      
-      // Log fiscal receipt generation for audit trail
-      console.log('Fiscal Receipt Installed:', {
-        saleId,
-        invoiceNumber,
-        subtotal: subtotalAmount.toFixed(2),
-        tax: taxAmount.toFixed(2),
-        total: total.toFixed(2),
-        timestamp: new Date().toISOString(),
-      });
+      const result = await action(saleId);
+      if (result.ok) toast.success(t(kind === 'print' ? 'receipt.printed' : 'receipt.saved', { number }));
+      else if (!result.cancelled) toast.error(failed, { description: result.message });
     } catch (error) {
-      console.error('Error installing fiscal receipt:', error);
-      toast.error(t('receipt.installError') || 'Failed to install fiscal receipt');
+      console.error('Receipt output failed:', error);
+      toast.error(failed);
     } finally {
-      setIsInstalling(false);
+      setBusy(null);
     }
   };
 
-  const handleDownloadPDF = () => {
-    try {
-      const taxRate = 0.20;
-      const subtotalAmount = total / (1 + taxRate);
-      const taxAmount = total - subtotalAmount;
+  useEffect(() => {
+    if (!autoPrint || !sale || autoPrinted.current) return;
+    autoPrinted.current = true;
+    void run('print', printReceipt);
+  }, [autoPrint, sale]);
 
-      // Convert payment method to readable label
-      const paymentMethodLabel = paymentMethod === 'cash' 
-        ? t('payment.cash') 
-        : paymentMethod === 'card' 
-        ? t('payment.card') 
-        : paymentMethod;
-
-      // Use items from DB if available (more reliable), otherwise fall back to props
-      const itemsToUse = dbItems.length > 0 ? dbItems : (items || []);
-
-      downloadReceiptPDF({
-        receiptNumber: saleId,
-        fiscalReceiptNumber: fiscalReceiptNumber || undefined,
-        date: new Date().toLocaleString(),
-        items: itemsToUse,
-        subtotal: subtotalAmount,
-        tax: taxAmount,
-        total: total,
-        paymentMethod: paymentMethodLabel,
-        change: change,
-        cashierName: cashierName,
-      });
-
-      toast.success(t('receipt.downloaded') || 'Receipt PDF downloaded');
-    } catch (error) {
-      console.error('Error generating PDF:', error);
-      toast.error(t('receipt.downloadError') || 'Failed to download receipt');
-    }
-  };
-
-  if (!isOpen) return null;
+  const items = data?.items ?? [];
+  const discounts = sumMoney(items.map((item) => item.discount ?? 0));
+  const change = sale?.change_given ?? 0;
+  const headline = change > 0 ? change : sale?.total_amount ?? 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
-        <div className="p-8 flex flex-col items-center text-center">
-          <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mb-4 text-green-600 dark:text-green-400">
-            <Check size={48} strokeWidth={3} />
+    <Modal
+      open
+      size="md"
+      title={t('receipt.title')}
+      description={sale ? t('receipt.number', { number, date: formatDateTime(sale.created_at) }) : undefined}
+      onClose={onClose}
+      footer={
+        <>
+          <Button size="lg" icon={FileDown} disabled={!sale || busy !== null} loading={busy === 'pdf'} onClick={() => void run('pdf', saveReceiptPdf)}>
+            {t('receipt.pdf')}
+          </Button>
+          <Button size="lg" icon={Printer} disabled={!sale || busy !== null} loading={busy === 'print'} onClick={() => void run('print', printReceipt)}>
+            {t('receipt.print')}
+          </Button>
+          <Button size="lg" variant="primary" data-autofocus onClick={onClose} className="ml-auto min-w-[11rem]" data-testid="receipt-new-sale">
+            {t('receipt.newSale')}
+            <kbd className="rounded border border-white/40 px-1.5 font-sans text-xs font-medium">Enter</kbd>
+          </Button>
+        </>
+      }
+    >
+      {data === undefined ? (
+        <SkeletonRows rows={4} />
+      ) : !sale ? (
+        <EmptyState title={t('receipt.notFound')} />
+      ) : (
+        <div className="space-y-4">
+          <div className="rounded-lg bg-surface-sunken px-4 py-3 text-center">
+            <p className="text-sm font-medium text-ink-muted">{change > 0 ? t('receipt.change') : t('receipt.paid')}</p>
+            <p className="text-6xl font-semibold leading-tight tabular-nums text-ink" data-testid="receipt-headline">{money(headline)}</p>
+            <p className="flex min-h-5 justify-center gap-x-4 text-sm tabular-nums text-ink-muted">
+              {dual && <span>{formatMoney(eurToBgn(headline), 'BGN')}</span>}
+              {change > 0 && sale.cash_tendered !== undefined && <span>{t('receipt.handed', { amount: money(sale.cash_tendered) })}</span>}
+            </p>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{t('receipt.paymentSuccessful')}</h2>
-          <p className="text-gray-500 dark:text-zinc-400 mb-6">{t('receipt.thankYou')}</p>
 
-          <div className="bg-gray-50 dark:bg-zinc-800/50 rounded-xl p-4 w-full mb-6">
-            {items && items.length > 0 && (
-              <div className="mb-4 border-b border-gray-200 dark:border-zinc-700 pb-2">
-                {items.map((item) => (
-                  <div key={item.id} className="flex justify-between text-sm mb-1">
-                    <span className="text-gray-600 dark:text-zinc-400">
-                      {item.quantity}x {item.product.name}
-                    </span>
-                    <div className="text-right">
-                      <span className="text-gray-900 dark:text-white">{formatCurrency(item.subtotal)}</span>
-                      {(item.discount ?? 0) > 0 && (
-                        <div className="text-xs text-green-600 dark:text-green-400">
-                          Promo: -{formatCurrency(item.discount ?? 0)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+          {data.customer && <p className="text-sm text-ink-muted">{t('receipt.customer', { name: data.customer.name })}</p>}
+
+          <ul aria-label={t('receipt.items')} tabIndex={0} className="max-h-[min(12rem,22vh)] divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
+            {items.map((item) => (
+              <li key={item.id} className="flex items-baseline gap-3 px-3 py-1.5">
+                <span className="w-8 shrink-0 text-right tabular-nums text-ink-muted">{formatNumber(item.quantity, 3)}</span>
+                <span className="min-w-0 flex-1 break-words">
+                  {item.product_name_snapshot}
+                  {(item.discount ?? 0) > 0 && <span className="block text-ink-muted">{t('receipt.discount', { amount: money(item.discount) })}</span>}
+                </span>
+                <span className="shrink-0 tabular-nums">{money(roundMoney(item.price_snapshot * item.quantity - (item.discount ?? 0)))}</span>
+              </li>
+            ))}
+          </ul>
+
+          <dl className="space-y-1 text-sm">
+            {discounts > 0 && <Row label={t('receipt.discounts')} value={money(-discounts)} />}
+            <div className="flex justify-between gap-4 text-lg font-semibold">
+              <dt>{t('receipt.total')}</dt>
+              <dd className="tabular-nums">{money(sale.total_amount)}</dd>
+            </div>
+            {sale.tax_amount !== undefined && sale.tax_amount > 0 && (
+              <Row
+                label={sale.tax_rate !== undefined ? t('receipt.vat', { rate: formatPercent(sale.tax_rate) }) : t('receipt.vatMixed')}
+                value={money(sale.tax_amount)}
+              />
             )}
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-gray-600 dark:text-zinc-400">{t('payment.totalAmount')}</span>
-              <span className="font-bold text-gray-900 dark:text-white">{formatCurrency(total)}</span>
+            <div className="space-y-1 border-t border-line pt-1">
+              {salePayments(sale).map((payment, index) => {
+                const left = payment.reference ? data.cards.get(payment.reference) : undefined;
+                return (
+                  <Row
+                    key={index}
+                    label={
+                      <>
+                        {t(`method.${payment.method}`)}
+                        {payment.reference && <span className="ml-2 font-mono text-xs">{payment.reference}</span>}
+                        {left !== undefined && <span className="block">{t('receipt.giftLeft', { amount: money(left) })}</span>}
+                      </>
+                    }
+                    value={money(payment.amount)}
+                  />
+                );
+              })}
             </div>
-            {change > 0 && (
-              <div className="flex justify-between items-center text-lg">
-                <span className="text-gray-600 dark:text-zinc-400">{t('payment.change')}</span>
-                <span className="font-bold text-green-600 dark:text-green-400">{formatCurrency(change)}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-3 gap-3 w-full mb-3">
-            <button 
-              onClick={onPrint}
-              className="flex flex-col items-center gap-2 p-3 rounded-xl border border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
-            >
-              <Printer size={24} className="text-blue-600 dark:text-blue-400" />
-              <span className="text-xs font-medium">{t('receipt.print')}</span>
-            </button>
-            <button 
-              onClick={handleDownloadPDF}
-              className="flex flex-col items-center gap-2 p-3 rounded-xl border border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
-            >
-              <Download size={24} className="text-green-600 dark:text-green-400" />
-              <span className="text-xs font-medium">{t('receipt.download')}</span>
-            </button>
-            <button 
-              onClick={() => setShowEmailInput(!showEmailInput)}
-              className={clsx(
-                "flex flex-col items-center gap-2 p-3 rounded-xl border transition-colors",
-                showEmailInput 
-                  ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
-                  : "border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800"
-              )}
-            >
-              <Mail size={24} className="text-blue-600 dark:text-blue-400" />
-              <span className="text-xs font-medium">{t('receipt.email')}</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 w-full mb-6">
-            <button 
-              onClick={handleInstallReceipt}
-              disabled={isInstalling || !!fiscalReceiptNumber}
-              className={clsx(
-                "flex flex-col items-center gap-2 p-3 rounded-xl border transition-colors",
-                fiscalReceiptNumber
-                  ? "border-green-500 bg-green-50 dark:bg-green-900/20 cursor-not-allowed"
-                  : isInstalling
-                  ? "border-gray-300 dark:border-zinc-600 bg-gray-100 dark:bg-zinc-700 cursor-wait"
-                  : "border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800"
-              )}
-              title={fiscalReceiptNumber ? `${t('receipt.installed')}: ${fiscalReceiptNumber}` : t('receipt.installTooltip')}
-            >
-              {isInstalling ? (
-                <div className="animate-spin">
-                  <FileText size={24} className="text-purple-400 dark:text-purple-500" />
-                </div>
-              ) : fiscalReceiptNumber ? (
-                <Check size={24} className="text-green-600 dark:text-green-400" />
-              ) : (
-                <FileText size={24} className="text-purple-600 dark:text-purple-400" />
-              )}
-              <span className="text-xs font-medium">
-                {fiscalReceiptNumber ? t('receipt.installed') : t('receipt.install')}
-              </span>
-            </button>
-            <button 
-              onClick={() => setShowQR(!showQR)}
-              className={clsx(
-                "flex flex-col items-center gap-2 p-3 rounded-xl border transition-colors",
-                showQR 
-                  ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
-                  : "border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800"
-              )}
-            >
-              <QrCode size={24} className="text-blue-600 dark:text-blue-400" />
-              <span className="text-xs font-medium">{t('receipt.qr')}</span>
-            </button>
-          </div>
-
-          {showEmailInput && (
-            <div className="w-full mb-6 animate-in slide-in-from-top-2">
-              <div className="flex gap-2">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="customer@example.com"
-                  className="flex-1 p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <button 
-                  onClick={() => onEmail(email)}
-                  className="bg-blue-600 text-white px-4 rounded-lg hover:bg-blue-700"
-                >
-                  {t('common.send')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {showQR && (
-            <div className="w-full mb-6 flex justify-center animate-in slide-in-from-top-2">
-              <div className="bg-white p-4 rounded-xl border border-gray-200">
-                {/* Placeholder for QR Code */}
-                <div className="w-32 h-32 bg-gray-900 flex items-center justify-center text-white text-xs">
-                  QR Code
-                </div>
-              </div>
-            </div>
-          )}
-
-          <button
-            onClick={onClose}
-            className="w-full py-3 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-xl font-bold text-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
-          >
-            <span>{t('receipt.newSale')}</span>
-            <ArrowRight size={20} />
-          </button>
+          </dl>
         </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 };
+
+const Row: React.FC<{ label: React.ReactNode; value: string }> = ({ label, value }) => (
+  <div className="flex justify-between gap-4 text-ink-muted">
+    <dt className="min-w-0">{label}</dt>
+    <dd className="shrink-0 tabular-nums">{value}</dd>
+  </div>
+);

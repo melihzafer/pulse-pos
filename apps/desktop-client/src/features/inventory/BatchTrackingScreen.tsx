@@ -1,133 +1,193 @@
-import { useState, useEffect } from 'react';
-import { AlertTriangle, Trash2, Package } from 'lucide-react';
-import { BatchService } from '@pulse/core-logic';
-import type { ProductBatch } from '@pulse/core-logic';
+import { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { toast } from 'sonner';
+import { Boxes, History, PackagePlus, SearchX, Trash2 } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useTranslation } from 'react-i18next';
+import { BatchService, daysToExpiry, db, expiryDay, useSettingsStore, usePerson } from '@pulse/core-logic';
+import { Button, Card, DataTable, EmptyState, IconButton, Page, SearchInput, Segmented, type Column } from '../../components/ui';
+import { formatDate, money } from '../../lib/format';
+import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
+import { usePermission } from '../../hooks/usePermission';
+import { quantityText } from './products/catalog';
+import { BatchHistoryDialog, ReceiveBatchDialog, WriteOffDialog, type BatchRow, type Scan } from './stock-control/BatchDialogs';
 
-const DEFAULT_WORKSPACE = 'default-workspace';
+type Filter = 'all' | 'soon' | 'expired' | 'used';
 
-function daysUntil(dateStr: string): number {
-  const now = new Date();
-  const target = new Date(dateStr);
-  return Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-}
+const SOON_DAYS = 30;
+
+const inStock = ({ batch }: BatchRow) => batch.quantity > 0 && !batch.is_depleted;
+const MATCHES: Record<Filter, (row: BatchRow) => boolean> = {
+  all: inStock,
+  soon: (r) => inStock(r) && r.days !== undefined && r.days >= 0 && r.days <= SOON_DAYS,
+  expired: (r) => inStock(r) && r.days !== undefined && r.days < 0,
+  used: (r) => !inStock(r),
+};
 
 export function BatchTrackingScreen() {
-  const [activeTab, setActiveTab] = useState<'all' | 'expiring'>('all');
-  const [batches, setBatches] = useState<ProductBatch[]>([]);
-  const [expiring, setExpiring] = useState<ProductBatch[]>([]);
+  const { t } = useTranslation('stock');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const locationId = useSettingsStore((s) => s.locationId) || undefined;
+  const person = usePerson();
+  const canAdjust = usePermission('inventory.adjust');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [receiving, setReceiving] = useState(false);
+  const [scan, setScan] = useState<Scan>();
+  const [writingOff, setWritingOff] = useState<BatchRow>();
+  const [viewing, setViewing] = useState<BatchRow>();
 
+  // Sales skip batches flagged as expired, so the flag is brought up to date on every visit
   useEffect(() => {
-    loadData();
-  }, []);
+    BatchService.markExpiredBatches(workspaceId).catch((error) => console.error('Expired batches were not marked:', error));
+  }, [workspaceId]);
 
-  const loadData = async () => {
-    const allBatches = await BatchService.getActiveBatches(DEFAULT_WORKSPACE);
-    setBatches(allBatches);
+  const data = useLiveQuery(async () => {
+    const [batches, products, suppliers, barcodes] = await Promise.all([
+      db.product_batches.where('workspace_id').equals(workspaceId).filter((b) => !b._deleted).toArray(),
+      db.products.filter((p) => !p._deleted).toArray(),
+      db.suppliers.toArray(),
+      db.product_barcodes.filter((b) => !b._deleted).toArray(),
+    ]);
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const supplierNames = new Map(suppliers.map((s) => [s.id, s.name]));
+    const rows = batches.flatMap((batch): BatchRow[] => {
+      const product = byId.get(batch.product_id);
+      if (!product) return [];
+      return [{
+        batch,
+        product,
+        supplier: batch.supplier_id ? supplierNames.get(batch.supplier_id) : undefined,
+        days: batch.expiry_date ? daysToExpiry(batch.expiry_date) : undefined,
+      }];
+    });
+    // Most urgent first; batches without a date come last
+    rows.sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity) || a.product.name.localeCompare(b.product.name));
+    return { rows, barcodes };
+  }, [workspaceId]);
 
-    const exp = await BatchService.getExpiringSoon(DEFAULT_WORKSPACE, 30);
-    setExpiring(exp);
+  useBarcodeScanner({
+    onScan: (code, { blocked }) => {
+      if (receiving) setScan({ code, at: Date.now() });
+      else if (!blocked) setQuery(code);
+    },
+  });
 
-    await BatchService.markExpiredBatches(DEFAULT_WORKSPACE);
-  };
+  const rows = data?.rows ?? [];
+  const needle = query.trim().toLowerCase();
+  const found = rows.filter(({ batch, product }) =>
+    !needle ||
+    [product.name, product.barcode, product.sku, batch.batch_number, batch.lot_number, ...(data?.barcodes.filter((b) => b.product_id === product.id).map((b) => b.barcode) ?? [])]
+      .some((text) => text?.toLowerCase().includes(needle)));
+  const shown = found.filter(MATCHES[filter]);
+  const count = (f: Filter) => found.filter(MATCHES[f]).length;
 
-  const handleWaste = async (batchId: string) => {
-    try {
-      await BatchService.wasteExpiredBatch(batchId);
-      toast.success('Batch marked as waste');
-      await loadData();
-    } catch (error) {
-      console.error('[BatchTracking] Waste failed:', error);
-      toast.error('Failed to record waste');
-    }
-  };
+  const expiryText = (days: number) =>
+    days < 0 ? t('expiry.ago', { count: -days }) : days === 0 ? t('expiry.today') : t('expiry.in', { count: days });
 
-  const displayBatches = activeTab === 'expiring' ? expiring : batches;
+  const columns: Column<BatchRow>[] = [
+    {
+      key: 'product',
+      header: t('col.product'),
+      sortValue: (r) => r.product.name,
+      cell: (r) => (
+        <div>
+          <span className="block font-medium">{r.product.name}</span>
+          {r.supplier && <span className="block text-ink-faint xl:hidden">{r.supplier}</span>}
+        </div>
+      ),
+    },
+    { key: 'batch', header: t('col.batch'), sortValue: (r) => r.batch.batch_number, cell: (r) => <span className="font-mono text-ink-muted">{r.batch.batch_number || r.batch.lot_number || '–'}</span> },
+    {
+      key: 'expiry',
+      header: t('col.expiry'),
+      sortValue: (r) => r.days,
+      cell: ({ batch, days }) =>
+        days === undefined || !batch.expiry_date ? <span className="text-ink-faint">{t('expiry.none')}</span> : (
+          <div>
+            <span className={clsx('block whitespace-nowrap font-medium', days < 0 ? 'text-bad' : days <= SOON_DAYS && 'text-warn')}>{expiryText(days)}</span>
+            <span className="block whitespace-nowrap text-ink-faint">{formatDate(`${expiryDay(batch.expiry_date)}T00:00`)}</span>
+          </div>
+        ),
+    },
+    {
+      key: 'quantity',
+      header: t('col.quantity'),
+      align: 'right',
+      sortValue: (r) => r.batch.quantity,
+      cell: (r) => (
+        <div>
+          <span className="block">{quantityText(r.batch.quantity)}</span>
+          <span className="block text-ink-faint xl:hidden">{money(r.batch.cost)}</span>
+        </div>
+      ),
+    },
+    // Below xl the cost and supplier move into other cells, so the row actions stay on screen
+    { key: 'cost', header: t('col.cost'), className: 'hidden xl:table-cell', align: 'right', sortValue: (r) => r.batch.cost, cell: (r) => money(r.batch.cost) },
+    { key: 'supplier', header: t('col.supplier'), className: 'hidden xl:table-cell', sortValue: (r) => r.supplier, cell: (r) => r.supplier ?? <span className="text-ink-faint">–</span> },
+  ];
+
+  const receive = canAdjust && (
+    <Button variant="primary" icon={PackagePlus} onClick={() => { setScan(undefined); setReceiving(true); }}>{t('receive.title')}</Button>
+  );
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-lg font-semibold">Batch & Lot Tracking</h2>
-
-      {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 dark:bg-zinc-700 rounded-lg p-1 w-fit">
-        <button
-          onClick={() => setActiveTab('all')}
-          className={clsx('px-4 py-2 rounded-md text-sm font-medium transition-colors',
-            activeTab === 'all' ? 'bg-white dark:bg-zinc-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+    <Page
+      title={t('batches.title')}
+      subtitle={t('batches.explain')}
+      actions={receive}
+      toolbar={
+        <>
+          <SearchInput value={query} onChange={setQuery} placeholder={t('batches.search')} className="w-72" />
+          <Segmented
+            label={t('batches.show')}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: t('filter.all'), count: count('all') },
+              { value: 'soon', label: t('filter.soon', { days: SOON_DAYS }), count: count('soon') },
+              { value: 'expired', label: t('filter.expired'), count: count('expired') },
+              { value: 'used', label: t('filter.used'), count: count('used') },
+            ]}
+          />
+        </>
+      }
+    >
+      <Card padding="none">
+        <DataTable
+          columns={columns}
+          rows={shown}
+          rowKey={(r) => r.batch.id}
+          loading={!data}
+          onRowClick={setViewing}
+          actions={(row) => (
+            <>
+              <IconButton icon={History} label={t('batches.historyOf', { name: row.product.name })} onClick={() => setViewing(row)} />
+              {canAdjust && inStock(row) && (
+                <IconButton icon={Trash2} tone="danger" label={t('writeOff.title', { name: row.product.name })} onClick={() => setWritingOff(row)} />
+              )}
+            </>
           )}
-        >
-          <Package className="w-4 h-4 inline mr-1" />
-          All Batches ({batches.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('expiring')}
-          className={clsx('px-4 py-2 rounded-md text-sm font-medium transition-colors',
-            activeTab === 'expiring' ? 'bg-white dark:bg-zinc-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
-          )}
-        >
-          <AlertTriangle className="w-4 h-4 inline mr-1" />
-          Expiring Soon ({expiring.length})
-        </button>
-      </div>
+          empty={
+            rows.length === 0 ? (
+              <EmptyState icon={Boxes} title={t('batches.emptyTitle')} hint={t('batches.emptyHint')} action={receive} />
+            ) : needle || filter !== 'all' ? (
+              <EmptyState
+                icon={SearchX}
+                title={t('batches.noMatch')}
+                action={<Button onClick={() => { setQuery(''); setFilter('all'); }}>{t('batches.clear')}</Button>}
+              />
+            ) : (
+              <EmptyState icon={Boxes} title={t('batches.allUsed')} hint={t('batches.emptyHint')} action={receive} />
+            )
+          }
+        />
+      </Card>
 
-      {/* Table */}
-      <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-gray-200 dark:border-zinc-600 bg-gray-50 dark:bg-zinc-700">
-              <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Batch #</th>
-              <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Lot #</th>
-              <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Quantity</th>
-              <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Expiry</th>
-              <th className="text-center py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Status</th>
-              <th className="text-center py-2 px-3 font-medium text-gray-600 dark:text-gray-400">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {displayBatches.map(batch => (
-              <tr key={batch.id} className="border-b border-gray-100 dark:border-zinc-700">
-                <td className="py-2 px-3">{batch.batch_number || '-'}</td>
-                <td className="py-2 px-3">{batch.lot_number || '-'}</td>
-                <td className="py-2 px-3 text-right">{batch.quantity}</td>
-                <td className="py-2 px-3">
-                  {batch.expiry_date ? (
-                    <span className={clsx(
-                      daysUntil(batch.expiry_date) <= 7 ? 'text-red-600 font-medium' :
-                      daysUntil(batch.expiry_date) <= 30 ? 'text-amber-600' : ''
-                    )}>
-                      {new Date(batch.expiry_date).toLocaleDateString()}
-                      {daysUntil(batch.expiry_date) <= 30 && ` (${daysUntil(batch.expiry_date)}d)`}
-                    </span>
-                  ) : '-'}
-                </td>
-                <td className="py-2 px-3 text-center">
-                  <span className={clsx('px-2 py-0.5 rounded-full text-xs font-medium',
-                    batch.is_expired ? 'bg-red-100 text-red-700' :
-                    batch.is_depleted ? 'bg-gray-100 text-gray-700' :
-                    'bg-green-100 text-green-700'
-                  )}>
-                    {batch.is_expired ? 'Expired' : batch.is_depleted ? 'Depleted' : 'Active'}
-                  </span>
-                </td>
-                <td className="py-2 px-3 text-center">
-                  {(batch.is_expired || (batch.expiry_date && daysUntil(batch.expiry_date) <= 0)) && batch.quantity > 0 && (
-                    <button onClick={() => handleWaste(batch.id)} className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs hover:bg-red-200">
-                      <Trash2 className="w-3 h-3 inline mr-1" />
-                      Waste
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {displayBatches.length === 0 && (
-              <tr>
-                <td colSpan={6} className="py-8 text-center text-gray-400">No batches found</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      {receiving && (
+        <ReceiveBatchDialog workspaceId={workspaceId} locationId={locationId} userId={person?.id} scan={scan} onClose={() => setReceiving(false)} />
+      )}
+      {writingOff && <WriteOffDialog row={writingOff} userId={person?.id} onClose={() => setWritingOff(undefined)} />}
+      {viewing && <BatchHistoryDialog row={viewing} onClose={() => setViewing(undefined)} />}
+    </Page>
   );
 }

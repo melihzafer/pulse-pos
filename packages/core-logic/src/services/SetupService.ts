@@ -2,6 +2,7 @@ import { db, LocalWorkspaceSettings } from '../database/dexieDb';
 import type { WorkspaceSettings } from '../types';
 import { AuthService } from './AuthService';
 import { DemoDataService } from './DemoDataService';
+import { LocationService } from './LocationService';
 import { TaxService } from './TaxService';
 
 export const SetupService = {
@@ -37,6 +38,9 @@ export const SetupService = {
     defaultTaxType?: 'inclusive' | 'exclusive';
     receiptHeader?: string;
     receiptFooter?: string;
+    address?: string;
+    vatNumber?: string;
+    adminFullName?: string;
     adminUsername: string;
     adminPassword: string;
     adminPin: string;
@@ -46,9 +50,10 @@ export const SetupService = {
       workspaceId,
       businessName,
       businessType,
-      defaultCurrency = 'BGN',
+      defaultCurrency = 'EUR',
       defaultTaxRate = 20,
-      defaultTaxType = 'exclusive',
+      // Shelf prices include VAT everywhere in the app
+      defaultTaxType = 'inclusive',
       receiptHeader,
       receiptFooter,
     } = data;
@@ -63,6 +68,8 @@ export const SetupService = {
       setup_completed: true,
       business_name: businessName,
       business_type: businessType,
+      address: data.address?.trim() || undefined,
+      vat_number: data.vatNumber?.trim() || undefined,
       default_currency: defaultCurrency,
       default_tax_rate: defaultTaxRate,
       default_tax_type: defaultTaxType,
@@ -78,6 +85,10 @@ export const SetupService = {
     // 2. Initialize default tax rules
     await TaxService.initializeDefaultTaxRules(workspaceId, defaultTaxRate, defaultTaxType);
 
+    // The first shop, so sales, stock and hours have a location from the first day
+    const location = await LocationService.getOrCreateDefaultLocation(workspaceId);
+    if (settings.address && !location.address) await db.locations.update(location.id, { address: settings.address });
+
     // 3. Sample products and customers, only when asked for
     if (data.seedDemoData) await DemoDataService.seed(workspaceId);
 
@@ -85,7 +96,7 @@ export const SetupService = {
     await AuthService.createFirstAdmin({
       workspaceId,
       username: data.adminUsername.trim(),
-      fullName: data.adminUsername.trim(),
+      fullName: data.adminFullName?.trim() || data.adminUsername.trim(),
       password: data.adminPassword,
       pin: data.adminPin,
     });

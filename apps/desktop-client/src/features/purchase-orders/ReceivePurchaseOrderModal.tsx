@@ -1,8 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Package, AlertTriangle } from 'lucide-react';
-import { PurchaseOrderService } from '@pulse/core-logic';
+import { Fragment, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { LocalPurchaseOrder } from '@pulse/core-logic';
+import {
+  PurchaseOrderService, db, logActivity, signedInPerson, usePerson, type LocalProduct, type LocalPurchaseOrder,
+  type LocalPurchaseOrderItem, type ProductVariant,
+} from '@pulse/core-logic';
+import { Button, confirm, Input, Modal, SkeletonRows, Textarea } from '../../components/ui';
+import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
+import { formatDate, formatNumber, toDateInput } from '../../lib/format';
+import { parseQuantity } from './catalog';
 
 interface ReceivePurchaseOrderModalProps {
   purchaseOrder: LocalPurchaseOrder;
@@ -10,269 +17,242 @@ interface ReceivePurchaseOrderModalProps {
   onSuccess: () => void;
 }
 
-interface ReceiveItem {
-  id: string;
-  productId: string;
-  productName: string;
-  quantityOrdered: number;
-  quantityReceived: number;
-  quantityToReceive: number;
+interface Entry {
+  quantity?: string;
+  batch?: string;
+  expiry?: string;
 }
 
-export function ReceivePurchaseOrderModal({
-  purchaseOrder,
-  onClose,
-  onSuccess,
-}: ReceivePurchaseOrderModalProps) {
-  const [items, setItems] = useState<ReceiveItem[]>([]);
-  const [notes, setNotes] = useState('');
-  const [receiving, setReceiving] = useState(false);
-  const [loading, setLoading] = useState(true);
+/** One quantity field: an order line, or one variant of it */
+interface Row {
+  item: LocalPurchaseOrderItem;
+  product: LocalProduct | undefined;
+  open: number;
+  key: string;
+  variant: ProductVariant | undefined;
+  prefill: number;
+}
 
-  const loadItems = useCallback(async () => {
-    try {
-      setLoading(true);
-      const result = await PurchaseOrderService.getPOItemsWithProducts(purchaseOrder.id);
-      setItems(
-        result.map((r) => ({
-          id: r.item.id,
-          productId: r.item.product_id,
-          productName: r.product?.name || 'Unknown Product',
-          quantityOrdered: r.item.quantity_ordered,
-          quantityReceived: r.item.quantity_received,
-          quantityToReceive: r.item.quantity_ordered - r.item.quantity_received,
-        }))
-      );
-    } catch (error) {
-      console.error('Failed to load PO items:', error);
-      toast.error('Failed to load order items');
-    } finally {
-      setLoading(false);
-    }
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+export function ReceivePurchaseOrderModal({ purchaseOrder, onClose, onSuccess }: ReceivePurchaseOrderModalProps) {
+  const { t } = useTranslation('purchasing');
+  const person = usePerson();
+  const [entries, setEntries] = useState<Record<string, Entry>>({});
+  /** The first scan turns the prefilled amounts into a count from zero */
+  const [counting, setCounting] = useState(false);
+  const [updateCost, setUpdateCost] = useState(true);
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const data = useLiveQuery(async () => {
+    const rows = await PurchaseOrderService.getPOItemsWithProducts(purchaseOrder.id);
+    const barcodes = await db.product_barcodes.filter((b) => !b._deleted).toArray();
+    const variants = await db.product_variants.where('product_id').anyOf(rows.map((r) => r.item.product_id))
+      .filter((v) => !v._deleted && v.is_active).sortBy('name');
+    return { rows, barcodes, variants };
   }, [purchaseOrder.id]);
 
-  useEffect(() => {
-    loadItems();
-  }, [loadItems]);
+  const open = (data?.rows ?? [])
+    .map(({ item, product }) => ({ item, product, open: round(item.quantity_ordered - item.quantity_received) }))
+    .filter((row) => row.open > 0);
+  const complete = (data?.rows.length ?? 0) - open.length;
 
-  const handleUpdateQuantity = (itemId: string, quantity: number) => {
-    setItems(
-      items.map((item) =>
-        item.id === itemId
-          ? {
-              ...item,
-              quantityToReceive: Math.max(
-                0,
-                Math.min(quantity, item.quantityOrdered - item.quantityReceived)
-              ),
-            }
-          : item
-      )
-    );
+  // A product with variants gets one field per variant, because that is the stock the till sells from
+  const rows = open.flatMap((row): Row[] => {
+    const own = (data?.variants ?? []).filter((v) => v.product_id === row.item.product_id);
+    if (own.length === 0) return [{ ...row, key: row.item.id, variant: undefined, prefill: row.open }];
+    // How a delivery splits over several variants cannot be guessed
+    return own.map((variant) => ({ ...row, key: `${row.item.id}:${variant.id}`, variant, prefill: own.length === 1 ? row.open : 0 }));
+  });
+  const parsed = rows.map((row) => {
+    const text = entries[row.key]?.quantity ?? (counting ? '0' : String(row.prefill));
+    const quantity = text.trim() === '' ? 0 : parseQuantity(text);
+    return { ...row, text, quantity, entry: entries[row.key] ?? {} };
+  });
+  const totalOf = (itemId: string) => round(parsed.reduce((sum, l) => sum + (l.item.id === itemId && l.quantity >= 0 ? l.quantity : 0), 0));
+  const lines = parsed.map((line) => {
+    const tooMany = totalOf(line.item.id) > line.open ? t('receive.tooMany', { count: line.open }) : undefined;
+    const bad = line.quantity >= 0 ? undefined : t('receive.badNumber');
+    return { ...line, error: bad ?? tooMany };
+  });
+  const units = round(lines.reduce((sum, l) => sum + (l.error ? 0 : l.quantity), 0));
+  const invalid = lines.some((l) => l.error);
+  const dirty = Object.keys(entries).length > 0 || note.trim() !== '' || counting;
+
+  const edit = (id: string, patch: Entry) => setEntries((all) => ({ ...all, [id]: { ...all[id], ...patch } }));
+  const fill = (value: (prefill: number) => number) => {
+    setCounting(false);
+    setEntries((all) => Object.fromEntries(rows.map((row) => [row.key, { ...all[row.key], quantity: String(value(row.prefill)) }])));
   };
 
-  const handleReceiveAll = () => {
-    setItems(
-      items.map((item) => ({
-        ...item,
-        quantityToReceive: item.quantityOrdered - item.quantityReceived,
-      }))
-    );
+  useBarcodeScanner({
+    onScan: (code) => {
+      const extra = data?.barcodes.find((b) => b.barcode === code);
+      const line = lines.find((l) => l.variant && [l.variant.barcode, l.variant.sku].includes(code))
+        ?? lines.find((l) => [l.product?.barcode, l.product?.sku].includes(code) || l.item.product_id === extra?.product_id);
+      if (!line) { toast.error(t('receive.notOnOrder', { code })); return; }
+      if (line.variant && ![line.variant.barcode, line.variant.sku].includes(code)) {
+        toast.error(t('receive.scanVariant', { name: line.item.product_name }));
+        return;
+      }
+      const before = counting ? parseQuantity(line.text) || 0 : 0;
+      const next = round(before + (extra?.multiplier ?? 1));
+      if (round((counting ? totalOf(line.item.id) : 0) + (extra?.multiplier ?? 1)) > line.open) { toast.error(t('receive.scanTooMany', { name: line.item.product_name, count: line.open })); return; }
+      if (!counting) {
+        setCounting(true);
+        setEntries((all) => Object.fromEntries(Object.entries(all).map(([id, e]) => [id, { batch: e.batch, expiry: e.expiry }])));
+        toast.info(t('receive.countingStarted'));
+      }
+      edit(line.key, { quantity: String(next) });
+    },
+  });
+
+  const close = async () => {
+    if (dirty && !(await confirm({ title: t('receive.discardTitle'), message: t('receive.discardMessage'), confirmLabel: t('form.discard'), danger: true }))) return;
+    onClose();
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  /** A second click in the same tick still sees the old state */
+  const busy = useRef(false);
 
-    const itemsToReceive = items.filter((item) => item.quantityToReceive > 0);
-    if (itemsToReceive.length === 0) {
-      toast.error('Please specify quantities to receive');
-      return;
-    }
-
+  const receive = async () => {
+    if (busy.current || invalid || units <= 0) return;
+    busy.current = true;
+    setSaving(true);
+    const stamped = note.trim() && `${formatDate(new Date())}${person ? `, ${person.name}` : ''}: ${note.trim()}`;
     try {
-      setReceiving(true);
       await PurchaseOrderService.receiveItems(
         purchaseOrder.id,
-        itemsToReceive.map((item) => ({
-          itemId: item.id,
-          quantityReceived: item.quantityToReceive,
-        }))
+        lines.filter((l) => l.quantity > 0).map((l) => ({
+          itemId: l.item.id,
+          variantId: l.variant?.id,
+          quantityReceived: l.quantity,
+          batchNumber: l.entry.batch,
+          expiryDate: l.entry.expiry ? new Date(`${l.entry.expiry}T12:00:00`).toISOString() : undefined,
+        })),
+        { note: stamped || undefined, updateCost, userId: signedInPerson()?.id }
       );
-      toast.success('Items received successfully');
+      const message = t('toast.received', { count: units, number: purchaseOrder.po_number });
+      void logActivity('stock_adjust', 'purchase_order', message, purchaseOrder.id);
+      toast.success(message);
       onSuccess();
     } catch (error) {
-      console.error('Failed to receive items:', error);
-      toast.error('Failed to receive items');
-    } finally {
-      setReceiving(false);
+      console.error('Receiving failed:', error);
+      toast.error(t('toast.receiveFailed'));
+      busy.current = false;
+      setSaving(false);
     }
   };
 
-  const hasDiscrepancies = items.some(
-    (item) => item.quantityToReceive < item.quantityOrdered - item.quantityReceived
-  );
-  const totalToReceive = items.reduce((sum, item) => sum + item.quantityToReceive, 0);
+  const noEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault(); };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
-        {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-green-100 dark:bg-green-900/20 rounded-lg">
-              <Package className="w-5 h-5 text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                Receive Items - {purchaseOrder.po_number}
-              </h2>
-              <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
-                Scan or enter quantities as items are received
-              </p>
+    <Modal
+      open
+      size="xl"
+      title={t('receive.title', { number: purchaseOrder.po_number })}
+      description={t('receive.hint')}
+      onClose={() => void close()}
+      onSubmit={() => void receive()}
+      dismissible={!saving}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => void close()} disabled={saving}>{t('form.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={invalid || units <= 0}>{t('receive.submit', { count: units, amount: formatNumber(units, 3) })}</Button>
+        </>
+      }
+    >
+      {!data ? <SkeletonRows rows={3} /> : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-ink-muted">
+              {counting ? t('receive.counting') : rows.every((row) => row.prefill === row.open) && t('receive.prefilled')}
+              {complete > 0 && ` ${t('receive.complete', { count: complete })}`}
+            </p>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => fill((remaining) => remaining)}>{t('receive.all')}</Button>
+              <Button size="sm" onClick={() => fill(() => 0)}>{t('receive.none')}</Button>
             </div>
           </div>
-        </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-            </div>
-          ) : (
-            <>
-              {/* Quick Actions */}
-              <div className="flex items-center justify-between bg-gray-50 dark:bg-zinc-900/50 rounded-lg p-4">
-                <div className="text-sm text-gray-600 dark:text-zinc-400">
-                  Total items to receive: <span className="font-semibold text-gray-900 dark:text-white">{totalToReceive}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleReceiveAll}
-                  className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 font-medium"
-                >
-                  Receive All
-                </button>
-              </div>
-
-              {/* Discrepancy Warning */}
-              {hasDiscrepancies && (
-                <div className="flex items-start space-x-3 bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-                  <AlertTriangle className="w-5 h-5 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="text-sm font-medium text-yellow-800 dark:text-yellow-300 mb-1">
-                      Quantity Discrepancy Detected
-                    </h4>
-                    <p className="text-sm text-yellow-700 dark:text-yellow-400">
-                      Some items are being received in different quantities than ordered. This will create backorders.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Items Table */}
-              <div>
-                <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
-                  Items to Receive
-                </h3>
-                <div className="border border-gray-200 dark:border-zinc-700 rounded-lg overflow-hidden">
-                  <table className="w-full">
-                    <thead className="bg-gray-50 dark:bg-zinc-900/50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400">
-                          Product
-                        </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
-                          Ordered
-                        </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
-                          Already Received
-                        </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
-                          Remaining
-                        </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
-                          Receive Now
-                        </th>
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-ink-muted">
+                  <th scope="col" className="h-10 px-3 text-left font-medium">{t('columns.product')}</th>
+                  <th scope="col" className="w-20 px-3 text-right font-medium">{t('columns.open')}</th>
+                  <th scope="col" className="w-28 px-3 text-right font-medium">{t('columns.receiveNow')}</th>
+                  <th scope="col" className="w-28 px-3 text-right font-medium">{t('columns.stockAfter')}</th>
+                  <th scope="col" className="w-40 px-3 text-left font-medium">{t('columns.batch')}</th>
+                  <th scope="col" className="w-44 px-3 text-left font-medium">{t('columns.expiry')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {lines.map((line, i) => {
+                  const name = line.variant ? `${line.item.product_name}, ${line.variant.name}` : line.item.product_name;
+                  const stock = line.variant ?? line.product;
+                  const first = lines[i - 1]?.item.id !== line.item.id;
+                  return (
+                    <Fragment key={line.key}>
+                      {line.variant && first && (
+                        <tr className="align-top">
+                          <td className="px-3 py-2">
+                            <p className="flex min-h-10 items-center text-ink">{line.item.product_name}</p>
+                            {totalOf(line.item.id) > line.open && <p role="alert" className="text-bad">{t('receive.tooMany', { count: line.open })}</p>}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums leading-10">{formatNumber(line.open, 3)}</td>
+                          <td colSpan={4} className="px-3 py-2 leading-10 text-ink-muted">{t('receive.variantHint')}</td>
+                        </tr>
+                      )}
+                      <tr className="align-top">
+                        <td className={line.variant ? 'py-2 pl-8 pr-3' : 'px-3 py-2'}>
+                          <p className="flex min-h-10 items-center text-ink">{line.variant?.name ?? line.item.product_name}</p>
+                          {line.error && !(line.variant && line.quantity >= 0) && <p role="alert" className="text-bad">{line.error}</p>}
+                          {line.entry.expiry && line.entry.expiry < toDateInput() && <p className="text-warn">{t('receive.expired')}</p>}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums leading-10">{line.variant ? '' : formatNumber(line.open, 3)}</td>
+                        <td className="px-3 py-2">
+                          <Input
+                            inputMode="decimal"
+                            className="text-right"
+                            aria-label={t('receive.quantityOf', { name })}
+                            aria-invalid={line.error ? true : undefined}
+                            value={line.text}
+                            onChange={(e) => edit(line.key, { quantity: e.target.value })}
+                            onFocus={(e) => e.target.select()}
+                            onKeyDown={noEnter}
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums leading-10">
+                          {stock ? formatNumber(stock.stock_quantity + (line.error ? 0 : line.quantity), 3) : t('receive.productGone')}
+                        </td>
+                        <td className="px-3 py-2">
+                          {!line.variant && <Input aria-label={t('receive.batchOf', { name })} value={line.entry.batch ?? ''} onChange={(e) => edit(line.key, { batch: e.target.value })} onKeyDown={noEnter} />}
+                        </td>
+                        <td className="px-3 py-2">
+                          {!line.variant && <Input type="date" aria-label={t('receive.expiryOf', { name })} value={line.entry.expiry ?? ''} onChange={(e) => edit(line.key, { expiry: e.target.value })} onKeyDown={noEnter} />}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
-                      {items.map((item) => {
-                        const remaining = item.quantityOrdered - item.quantityReceived;
-                        return (
-                          <tr key={item.id}>
-                            <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
-                              {item.productName}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-gray-900 dark:text-white text-center">
-                              {item.quantityOrdered}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-center">
-                              <span className={item.quantityReceived > 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}>
-                                {item.quantityReceived}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-center">
-                              <span className={remaining > 0 ? 'text-yellow-600 dark:text-yellow-400 font-medium' : 'text-gray-400'}>
-                                {remaining}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <input
-                                type="number"
-                                value={item.quantityToReceive}
-                                onChange={(e) =>
-                                  handleUpdateQuantity(item.id, parseInt(e.target.value) || 0)
-                                }
-                                min="0"
-                                max={remaining}
-                                disabled={remaining === 0}
-                                className="w-20 px-2 py-1 text-center border border-gray-300 dark:border-zinc-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                              />
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {rows.some((row) => !row.variant) && <p className="text-sm text-ink-faint">{t('receive.batchHint')}</p>}
 
-              {/* Notes */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                  Receiving Notes
-                </label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
-                  placeholder="Any notes about this delivery (damage, delays, quality issues, etc.)"
-                />
-              </div>
+          <label className="flex min-h-10 items-center gap-3 text-sm text-ink">
+            <input type="checkbox" className="h-4 w-4 accent-accent" checked={updateCost} onChange={(e) => setUpdateCost(e.target.checked)} />
+            {t('receive.updateCost')}
+          </label>
 
-              {/* Actions */}
-              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={receiving || totalToReceive === 0}
-                  className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors disabled:opacity-50"
-                >
-                  {receiving ? 'Processing...' : `Receive ${totalToReceive} Items`}
-                </button>
-              </div>
-            </>
-          )}
-        </form>
-      </div>
-    </div>
+          <div>
+            <label htmlFor="receive-note" className="mb-1.5 block text-sm font-medium text-ink">{t('receive.note')}</label>
+            <Textarea id="receive-note" rows={2} placeholder={t('receive.notePlaceholder')} value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }

@@ -1,0 +1,235 @@
+{
+  "title": "Kampanyalar",
+  "add": "Yeni kampanya",
+  "search": "İsim veya ürün ara",
+  "copyName": "{{name}} (kopya)",
+  "uses": "{{used}} / {{max}}",
+  "col": {
+    "name": "Kampanya",
+    "products": "Ürünler",
+    "period": "Süre",
+    "uses": "Kullanım",
+    "status": "Durum"
+  },
+  "status": {
+    "running": "Aktif",
+    "notNow": "Şu an değil",
+    "scheduled": "Planlandı",
+    "ended": "Bitti",
+    "off": "Kapalı",
+    "unsupported": "Çalışmıyor"
+  },
+  "filter": {
+    "label": "Duruma göre süz",
+    "all": "Tüm durumlar ({{count}})",
+    "one": "{{status}} ({{count}})"
+  },
+  "row": {
+    "turnOn": "{{name}} kampanyasını aç",
+    "turnOff": "{{name}} kampanyasını kapat",
+    "copy": "{{name}} kampanyasını kopyala",
+    "delete": "{{name}} kampanyasını sil"
+  },
+  "empty": {
+    "title": "Henüz kampanya yok",
+    "hint": "Burada kurduğun indirimler kasada kendiliğinden uygulanır."
+  },
+  "noMatch": {
+    "title": "Eşleşen kampanya yok",
+    "hint": "Aramayı ya da durum süzgecini değiştir.",
+    "clear": "Süzgeçleri temizle"
+  },
+  "period": {
+    "always": "Süresiz",
+    "from": "{{from}} tarihinden itibaren",
+    "until": "{{to}} tarihine kadar",
+    "between": "{{from}} – {{to}}"
+  },
+  "what": {
+    "allProducts": "tüm ürünler",
+    "gone": "silinmiş ürün",
+    "two": "{{a}} ve {{b}}",
+    "more_one": "{{a}}, {{b}} ve {{count}} ürün daha",
+    "more_other": "{{a}}, {{b}} ve {{count}} ürün daha",
+    "percent": "{{products}} için {{percent}} indirim",
+    "amount": "{{products}} için tanede {{amount}} indirim",
+    "amountAll": "her üründe {{amount}} indirim",
+    "bundle_one": "{{products}} için {{count}} ve üzeri alana {{percent}} indirim",
+    "bundle_other": "{{products}} için {{count}} ve üzeri alana {{percent}} indirim",
+    "tiered": "{{products}} için {{amount}} ve üzeri harcayana {{percent}} indirim",
+    "bogoFree": "{{buy}} adet {{product}} al, {{get}} adet bedava",
+    "bogoFreeOther": "{{buy}} adet {{product}} al, {{get}} adet {{reward}} bedava",
+    "bogoOff": "{{buy}} adet {{product}} al, {{get}} adet daha {{percent}} indirimli",
+    "bogoOffOther": "{{buy}} adet {{product}} al, {{get}} adet {{reward}} {{percent}} indirimli",
+    "dayRange": "{{from}} – {{to}}",
+    "hours": "{{from}} – {{to}} arası",
+    "after": "{{from}} sonrası",
+    "until": "{{to}} öncesi",
+    "minPurchase": "sepet en az {{amount}} ise",
+    "unsupported": "Eski biçim, çalışmıyor"
+  },
+  "editor": {
+    "newTitle": "Yeni kampanya",
+    "editTitle": "{{name}} düzenle",
+    "create": "Kampanyayı oluştur",
+    "save": "Değişiklikleri kaydet",
+    "cancel": "Vazgeç",
+    "fix": "İşaretli alanları kontrol et."
+  },
+  "discard": {
+    "title": "Değişiklikler silinsin mi?",
+    "message": "Bu pencerede yazdıkların kaybolacak.",
+    "confirm": "Değişiklikleri sil"
+  },
+  "step": {
+    "name": "İsim",
+    "kind": "Kampanya türü",
+    "numbers": "Rakamlar",
+    "products": "Hangi ürünler",
+    "when": "Ne zaman geçerli",
+    "limits": "Sınırlar"
+  },
+  "kind": {
+    "bogo": {
+      "label": "Al, yanında kazan",
+      "example": "2 al, 1 bedava"
+    },
+    "discount_percent": {
+      "label": "Yüzde indirim",
+      "example": "Seçili ürünlerde {{percent}} indirim"
+    },
+    "fixed_amount": {
+      "label": "Tutar indirimi",
+      "example": "Tanede {{amount}} indirim"
+    },
+    "bundle": {
+      "label": "Adet indirimi",
+      "example": "3 ve üzeri: {{percent}} indirim"
+    },
+    "tiered": {
+      "label": "Harcadıkça indirim",
+      "example": "{{amount}} harca, {{percent}} indirim al"
+    },
+    "happy_hour": {
+      "label": "İndirim saati",
+      "example": "17:00 – 19:00 arası {{percent}} indirim"
+    }
+  },
+  "scope": {
+    "chosen": "Seçtiğim ürünler",
+    "all": "Tüm ürünler"
+  },
+  "reward": {
+    "same": "Aynı üründen",
+    "other": "Başka bir üründen"
+  },
+  "field": {
+    "name": "İsim",
+    "description": "Not",
+    "descriptionHint": "İsteğe bağlı. Sadece ekip görür.",
+    "percent": "İndirim (%)",
+    "rewardPercent": "Ek ürüne indirim (%)",
+    "rewardPercentHint": "100 bedava demek.",
+    "presets": "Sık kullanılan indirimler",
+    "free": "Bedava",
+    "amount": "Tanede indirim (EUR)",
+    "amountAbove": "{{name}} fiyatından ({{price}}) yüksek. Ürün bedava olur.",
+    "buyQty": "Müşteri alır (adet)",
+    "getQty": "Müşteri kazanır (adet)",
+    "minItems": "En az kaç adet",
+    "minItemsHint": "Seçili ürünler birlikte sayılır.",
+    "minAmount": "En az harcama (EUR)",
+    "minAmountHint": "Seçili ürünlerin toplamı sayılır.",
+    "products": "Ürünler",
+    "buyProduct": "Alınacak ürün",
+    "reward": "Ne kazanır",
+    "rewardProduct": "Kazanılan ürün",
+    "startDate": "Başlangıç tarihi",
+    "startTime": "Başlangıç saati",
+    "startTimeHint": "Boşsa: günün başı",
+    "endDate": "Bitiş tarihi",
+    "endTime": "Bitiş saati",
+    "endTimeHint": "Boşsa: günün sonu",
+    "days": "Günler",
+    "daysHint": "Hiçbiri seçili değilse her gün.",
+    "hoursFrom": "Her gün saat",
+    "hoursTo": "Şu saate kadar",
+    "hoursHint": "Boşsa: tüm gün",
+    "overnight": "Gece yarısını geçer",
+    "minPurchase": "En az sepet tutarı (EUR)",
+    "minPurchaseHint": "Boşsa: alt sınır yok",
+    "maxUses": "En fazla kullanım",
+    "maxUsesHint_one": "Boşsa sınırsız. Şimdiye kadar {{count}} kez kullanıldı.",
+    "maxUsesHint_other": "Boşsa sınırsız. Şimdiye kadar {{count}} kez kullanıldı.",
+    "priority": "İki kampanya aynı ürüne uyarsa",
+    "priorityHint": "Sadece biri uygulanır: önceliği yüksek olan. Eşitse müşteriye daha çok kazandıran."
+  },
+  "priority": {
+    "0": "Düşük öncelik",
+    "1": "Normal öncelik",
+    "2": "Yüksek öncelik",
+    "3": "En yüksek öncelik",
+    "other": "Seviye {{level}}"
+  },
+  "picker": {
+    "search": "İsim veya barkod",
+    "remove": "{{name}} çıkar",
+    "noMatch": "Eşleşen ürün yok.",
+    "noProducts": "Önce ürün ekle.",
+    "narrow_one": "{{count}} ürün daha var. Daraltmak için yaz.",
+    "narrow_other": "{{count}} ürün daha var. Daraltmak için yaz.",
+    "unknownCode": "{{code}} barkodlu ürün yok",
+    "scanned": "{{name}} seçildi"
+  },
+  "preview": {
+    "title": "Kasada",
+    "empty": "Örnek görmek için rakamları gir ve ürün seç.",
+    "line": "{{quantity}} x {{name}}",
+    "becomes": "{{before}} yerine {{after}}",
+    "status": {
+      "notNow": "Şu an uygulanmıyor: gün veya saat dışında.",
+      "scheduled": "İleri bir tarihte başlayacak.",
+      "ended": "Çalışmayacak: süresi geçmiş ya da kullanım hakkı bitmiş.",
+      "off": "Kapalı. Listeden açabilirsin.",
+      "unsupported": "Çalışmıyor."
+    }
+  },
+  "delete": {
+    "title": "{{name}} silinsin mi?",
+    "message": "Artık kasada uygulanmaz. Eski satışların fiyatları değişmez. Geri alınamaz.",
+    "confirm": "Kampanyayı sil"
+  },
+  "toast": {
+    "created": "{{name}} oluşturuldu",
+    "saved": "{{name}} kaydedildi",
+    "saveFailed": "{{name}} kaydedilemedi. Tekrar dene.",
+    "on": "{{name}} açıldı",
+    "onWaiting": "{{name}} açıldı. Durum: {{status}}",
+    "off": "{{name}} kapatıldı",
+    "copied": "{{name}} eklendi, kapalı durumda",
+    "deleted": "{{name}} silindi",
+    "unsupported": "{{name}} eski biçimde ve çalışmıyor. Silip yeniden oluştur."
+  },
+  "log": {
+    "created": "{{name}} kampanyası oluşturuldu: {{what}}",
+    "updated": "{{name}} kampanyası değiştirildi: {{what}}",
+    "on": "{{name}} kampanyası açıldı",
+    "off": "{{name}} kampanyası kapatıldı",
+    "copied": "{{name}} kampanyası {{source}} kopyalanarak eklendi",
+    "deleted": "{{name}} kampanyası silindi"
+  },
+  "error": {
+    "required": "Bir isim ver.",
+    "percent": "1 ile 100 arasında bir sayı gir.",
+    "amount": "0’dan büyük bir tutar gir, örneğin 0,50.",
+    "count": "1 veya daha büyük bir tam sayı gir.",
+    "minItems": "2 veya daha büyük bir tam sayı gir.",
+    "products": "En az bir ürün seç ya da Tüm ürünler’i işaretle.",
+    "product": "Bir ürün seç.",
+    "sameProduct": "Farklı bir ürün seç ya da Aynı üründen’i işaretle.",
+    "dateMissing": "Bu saat için bir tarih seç.",
+    "endBeforeStart": "Bitiş, başlangıçtan sonra olmalı.",
+    "hoursRequired": "İndirim saati için başlangıç ve bitiş saati gerekli.",
+    "hoursEqual": "İki saat farklı olmalı."
+  }
+}

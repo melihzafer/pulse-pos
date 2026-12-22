@@ -166,7 +166,32 @@ export interface LocalStockTransfer extends StockTransfer {
   _deleted?: boolean;
 }
 
+/** Units of one batch record that are away from the shelf of this computer */
+export interface HeldBatch {
+  batch_id: string;
+  quantity: number;
+}
+
 export interface LocalStockTransferItem extends StockTransferItem {
+  variant_id?: string;
+  /** The batches the goods were taken from when sent */
+  batches?: HeldBatch[];
+  _synced?: boolean;
+  _dirty?: boolean;
+}
+
+/** Stock held in a shop other than the one this computer stands in. See StockTransferService. */
+export interface LocationStock {
+  /** location_id:product_id:variant_id */
+  id: string;
+  workspace_id: string;
+  location_id: string;
+  product_id: string;
+  variant_id?: string;
+  quantity: number;
+  /** Batches of these units. The batch records themselves only count what is on the shelf. */
+  batches?: HeldBatch[];
+  updated_at: string;
   _synced?: boolean;
   _dirty?: boolean;
 }
@@ -367,6 +392,7 @@ export class PulseDatabase extends Dexie {
   commission_earned!: Table<LocalCommissionEarned, string>;
   commission_payouts!: Table<LocalCommissionPayout, string>;
   login_throttle!: Table<LoginThrottleState, string>;
+  location_stock!: Table<LocationStock, string>;
 
   constructor() {
     super('PulseDB');
@@ -590,6 +616,12 @@ export class PulseDatabase extends Dexie {
       await tx.table('sales').toCollection().modify((sale: LocalSale) => {
         sale.location_id ??= first.id;
       });
+    });
+
+    // Stock kept in the other shops, filled by transfers. No workspace_id index: the v24
+    // upgrade visits every table that has one, and this one does not exist that early.
+    this.version(26).stores({
+      location_stock: 'id, location_id, product_id',
     });
   }
 }

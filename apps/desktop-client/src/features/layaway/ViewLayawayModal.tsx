@@ -1,359 +1,213 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { X, Calendar, User, Package, CheckCircle2, XCircle, DollarSign } from 'lucide-react';
-import { LayawayService, formatMoney } from '@pulse/core-logic';
-import type { LayawayOrder, LayawayOrderItem, LayawayPayment, Product, Customer } from '@pulse/core-logic';
+import React, { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useTranslation } from 'react-i18next';
+import { Check, Banknote, Printer } from 'lucide-react';
 import { toast } from 'sonner';
+import { LayawayService, logActivity, roundMoney, signedInPerson, sumMoney, type LayawayOrder, type LayawayOrderItem } from '@pulse/core-logic';
+import { Badge, Button, DataTable, IconButton, Modal, SkeletonRows, StatStrip, Switch, type Column } from '../../components/ui';
+import { useBusiness } from '../../hooks/useBusiness';
+import { usePermission } from '../../hooks/usePermission';
+import { formatDate, formatDateTime, formatNumber, money } from '../../lib/format';
+import type { ScreenProps } from '../../lib/navigation';
+import { TenderChoice, type Tender } from '../customers/PaymentDialog';
+import { layawayError } from './errors';
+import { printLayawaySlip } from './slip';
 
 interface ViewLayawayModalProps {
-  isOpen: boolean;
-  onClose: () => void;
   layawayId: string;
-  onComplete: (layawayId: string) => void;
-  onCancel: (layawayId: string) => void;
+  onClose: () => void;
   onRecordPayment: () => void;
+  onNavigate?: ScreenProps['onNavigate'];
 }
 
-export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({
-  isOpen,
-  onClose,
-  layawayId,
-  onComplete,
-  onCancel,
-  onRecordPayment,
-}) => {
-  const [order, setOrder] = useState<LayawayOrder | null>(null);
-  const [items, setItems] = useState<Array<{ item: LayawayOrderItem; product: Product }>>([]);
-  const [payments, setPayments] = useState<LayawayPayment[]>([]);
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [loading, setLoading] = useState(true);
+interface MoneyLine {
+  id: string;
+  date: string;
+  method: string;
+  note?: string;
+  amount: number;
+  paymentIndex?: number;
+}
 
-  const loadLayawayDetails = useCallback(async () => {
-    setLoading(true);
-    try {
-      const details = await LayawayService.getLayawayOrderById(layawayId);
-      if (details) {
-        setOrder(details.order);
-        setCustomer(details.customer);
-        setPayments(details.payments);
-      }
+export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, onClose, onRecordPayment, onNavigate }) => {
+  const { t } = useTranslation('customers');
+  const shop = useBusiness();
+  const canCancel = usePermission('pos.refund');
+  const canViewCustomer = usePermission('customers.view');
+  const [cancelling, setCancelling] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const details = useLiveQuery(() => LayawayService.getLayawayOrderById(layawayId), [layawayId]);
 
-      const itemsWithProducts = await LayawayService.getLayawayItemsWithProducts(layawayId);
-      setItems(itemsWithProducts);
-    } catch (error) {
-      console.error('Failed to load layaway details:', error);
-      toast.error('Failed to load layaway details');
-    } finally {
-      setLoading(false);
-    }
-  }, [layawayId]);
-
-  useEffect(() => {
-    if (isOpen) {
-      loadLayawayDetails();
-    }
-  }, [isOpen, loadLayawayDetails]);
-
-  const handleComplete = () => {
-    if (order && order.balance_due <= 0) {
-      if (window.confirm('Mark this layaway order as completed?')) {
-        onComplete(layawayId);
-      }
-    } else {
-      toast.error('Cannot complete - balance still due');
-    }
-  };
-
-  const handleCancel = () => {
-    if (window.confirm(
-      `Cancel this layaway order? A ${order?.restocking_fee_percent}% restocking fee will be deducted from the refund.`
-    )) {
-      onCancel(layawayId);
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'active':
-        return (
-          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
-            Active
-          </span>
-        );
-      case 'completed':
-        return (
-          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-            <CheckCircle2 size={14} />
-            Completed
-          </span>
-        );
-      case 'cancelled':
-        return (
-          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
-            <XCircle size={14} />
-            Cancelled
-          </span>
-        );
-      default:
-        return null;
-    }
-  };
-
-  if (!isOpen) return null;
-  if (loading || !order) {
+  if (!details) {
     return (
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-        <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl p-8">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="text-gray-600 dark:text-zinc-400 mt-4 text-center">Loading...</p>
-        </div>
-      </div>
+      <Modal open size="lg" title={t('layaway.title')} onClose={onClose}>
+        {details === null ? <p className="text-sm text-ink-muted">{t('error.NOT_FOUND')}</p> : <SkeletonRows rows={4} className="!p-0" />}
+      </Modal>
     );
   }
 
-  const progress = ((order.total - order.balance_due) / order.total) * 100;
-  const totalPaid = order.total - order.balance_due;
+  const { order, items, payments, refunds, customer } = details;
+  const active = order.status === 'active';
+  const paid = order.total - order.balance_due;
+  const lines: MoneyLine[] = [
+    ...payments.map((p, i) => ({ id: p.id, date: p.payment_date, method: p.payment_method ?? 'cash', note: p.notes, amount: p.amount, paymentIndex: i })),
+    ...refunds.map((r) => ({ id: r.id, date: r.created_at, method: r.method ?? 'cash', note: t('layaway.refund'), amount: -r.amount })),
+  ];
+
+  const complete = async () => {
+    setCompleting(true);
+    try {
+      await LayawayService.completeLayaway(order.id);
+      await logActivity('update', 'layaway', t('log.layawayCompleted', { number: order.order_number }), order.id);
+      toast.success(t('layaway.completed', { number: order.order_number }));
+    } catch (error) {
+      console.error('Layaway was not completed:', error);
+      toast.error(layawayError(error, t));
+    } finally {
+      setCompleting(false);
+    }
+  };
+
+  const itemColumns: Column<LayawayOrderItem>[] = [
+    { key: 'name', header: t('layaway.product'), className: 'w-full', cell: (i) => i.product_name },
+    { key: 'qty', header: t('layaway.quantity'), align: 'right', cell: (i) => formatNumber(i.quantity, 2) },
+    { key: 'price', header: t('layaway.price'), align: 'right', cell: (i) => money(i.unit_price) },
+    { key: 'sum', header: t('layaway.total'), align: 'right', cell: (i) => money(i.subtotal) },
+  ];
+  const moneyColumns: Column<MoneyLine>[] = [
+    { key: 'date', header: t('profile.date'), className: 'whitespace-nowrap', cell: (l) => formatDateTime(l.date) },
+    { key: 'method', header: t('pay.method'), cell: (l) => t(`pay.${l.method}`) },
+    { key: 'note', header: t('pay.note'), className: 'w-full max-w-0', cell: (l) => <div className="truncate" title={l.note}>{l.note}</div> },
+    { key: 'amount', header: t('profile.amount'), align: 'right', cell: (l) => (l.amount < 0 ? `−${money(-l.amount)}` : money(l.amount)) },
+  ];
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-zinc-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-zinc-700">
-          <div className="flex items-center gap-4">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Layaway Order {order.order_number}
-              </h2>
-              <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
-                Created {formatDate(order.created_at)}
-              </p>
-            </div>
-            {getStatusBadge(order.status)}
+    <>
+      <Modal
+        open
+        size="lg"
+        title={t('layaway.titleNumber', { number: order.order_number })}
+        description={t('layaway.createdOn', { date: formatDate(order.created_at) })}
+        onClose={onClose}
+        footer={
+          <>
+            {active && canCancel && <Button variant="danger-ghost" className="mr-auto" onClick={() => setCancelling(true)}>{t('layaway.cancel')}</Button>}
+            <Button icon={Printer} onClick={() => void printLayawaySlip({ order, items, refunds, customer, shop, t })}>{t('slip.print')}</Button>
+            {active && order.balance_due > 0 && <Button data-autofocus variant="primary" icon={Banknote} onClick={onRecordPayment}>{t('layaway.takePayment')}</Button>}
+            {active && order.balance_due <= 0 && <Button variant="primary" icon={Check} loading={completing} onClick={complete}>{t('layaway.complete')}</Button>}
+          </>
+        }
+      >
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm">
+              {customer && canViewCustomer && onNavigate
+                ? <button type="button" className="rounded text-base font-semibold text-accent-ink hover:underline" onClick={() => onNavigate('customers', { id: customer.id })}>{customer.name}</button>
+                : <span className="text-base font-semibold">{customer?.name}</span>}
+              {customer?.phone && <span className="ml-3 text-ink-muted">{customer.phone}</span>}
+            </p>
+            <Badge tone={active ? 'accent' : order.status === 'completed' ? 'good' : 'neutral'}>{t(`layaway.state.${order.status}`)}</Badge>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-          >
-            <X size={20} />
-          </button>
-        </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-auto p-6 space-y-6">
-          {/* Customer Info */}
-          {customer && (
-            <div className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 rounded-xl p-4 border border-blue-100 dark:border-blue-800">
-              <div className="flex items-center gap-2 mb-2">
-                <User size={18} className="text-blue-600 dark:text-blue-400" />
-                <h3 className="text-sm font-medium text-blue-900 dark:text-blue-100">Customer</h3>
-              </div>
-              <p className="text-base font-medium text-gray-900 dark:text-white">{customer.name}</p>
-              {customer.email && (
-                <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">{customer.email}</p>
-              )}
-              {customer.phone && (
-                <p className="text-sm text-gray-600 dark:text-zinc-400">{customer.phone}</p>
-              )}
+          <StatStrip
+            stats={[
+              { label: t('layaway.total'), value: money(order.total), hint: t('layaway.vatOf', { amount: money(order.tax) }) },
+              { label: t('layaway.paidSoFar'), value: money(paid), hint: order.status === 'cancelled' ? t('layaway.kept', { amount: money(roundMoney(paid - sumMoney(refunds.map((r) => r.amount)))) }) : undefined },
+              { label: t('layaway.left'), value: money(order.status === 'cancelled' ? 0 : order.balance_due), tone: active && order.balance_due > 0 ? 'warn' : 'neutral' },
+            ]}
+          />
+
+          {items.length > 0 && (
+            <div className="rounded-lg border border-line">
+              <DataTable columns={itemColumns} rows={items} rowKey={(i) => i.id} empty={null} caption={t('layaway.items')} />
             </div>
           )}
 
-          {/* Payment Progress */}
-          <div className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-xl p-4 border border-emerald-100 dark:border-emerald-800">
-            <h3 className="text-sm font-medium text-emerald-900 dark:text-emerald-100 mb-3">
-              Payment Progress
-            </h3>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-zinc-400">Total Amount</span>
-                <span className="font-medium text-gray-900 dark:text-white">{formatMoney(order.total)}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-zinc-400">Paid</span>
-                <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                  {formatMoney(totalPaid)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-zinc-400">Balance Due</span>
-                <span className="font-medium text-amber-600 dark:text-amber-400">
-                  {formatMoney(order.balance_due)}
-                </span>
-              </div>
-              <div className="pt-2">
-                <div className="flex items-center justify-between text-xs text-gray-600 dark:text-zinc-400 mb-1">
-                  <span>{progress.toFixed(0)}% Complete</span>
-                  <span>{(100 - progress).toFixed(0)}% Remaining</span>
-                </div>
-                <div className="w-full h-3 bg-gray-200 dark:bg-zinc-600 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-emerald-600 to-teal-600 rounded-full transition-all duration-300"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Items */}
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <Package size={18} className="text-gray-600 dark:text-zinc-400" />
-              <h3 className="text-sm font-medium text-gray-900 dark:text-white">Items</h3>
+            <h3 className="mb-2 text-sm font-semibold">{t('layaway.payments')}</h3>
+            <div className="rounded-lg border border-line">
+              <DataTable
+                columns={moneyColumns}
+                rows={lines}
+                rowKey={(l) => l.id}
+                actions={(l) => (l.paymentIndex === undefined
+                  ? <span className="h-8 w-8" />
+                  : <IconButton size="sm" icon={Printer} label={t('slip.print')} onClick={() => void printLayawaySlip({ order, items, refunds, customer, shop, payment: payments[l.paymentIndex ?? 0], t })} />)}
+                empty={<p className="px-4 py-3 text-sm text-ink-muted">{t('layaway.noPayments')}</p>}
+              />
             </div>
-            <div className="bg-gray-50 dark:bg-zinc-900/50 rounded-lg overflow-hidden">
-              <table className="w-full">
-                <thead className="bg-gray-100 dark:bg-zinc-800">
-                  <tr>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-600 dark:text-zinc-400">
-                      Product
-                    </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-zinc-400">
-                      Qty
-                    </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-zinc-400">
-                      Unit Price
-                    </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-600 dark:text-zinc-400">
-                      Subtotal
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
-                  {items.map(({ item }) => (
-                    <tr key={item.id}>
-                      <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
-                        {item.product_name}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-right text-gray-600 dark:text-zinc-400">
-                        {item.quantity}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-right text-gray-600 dark:text-zinc-400">
-                        {formatMoney(item.unit_price)}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-white">
-                        {formatMoney(item.subtotal)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="bg-gray-100 dark:bg-zinc-800">
-                  <tr>
-                    <td colSpan={3} className="px-4 py-2 text-sm text-right font-medium text-gray-700 dark:text-zinc-300">
-                      Subtotal
-                    </td>
-                    <td className="px-4 py-2 text-sm text-right font-medium text-gray-900 dark:text-white">
-                      {formatMoney(order.subtotal)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td colSpan={3} className="px-4 py-2 text-sm text-right font-medium text-gray-700 dark:text-zinc-300">
-                      Tax (20%)
-                    </td>
-                    <td className="px-4 py-2 text-sm text-right font-medium text-gray-900 dark:text-white">
-                      {formatMoney(order.tax)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td colSpan={3} className="px-4 py-2 text-sm text-right font-bold text-gray-900 dark:text-white">
-                      Total
-                    </td>
-                    <td className="px-4 py-2 text-sm text-right font-bold text-gray-900 dark:text-white">
-                      {formatMoney(order.total)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-
-          {/* Payment History */}
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <Calendar size={18} className="text-gray-600 dark:text-zinc-400" />
-              <h3 className="text-sm font-medium text-gray-900 dark:text-white">Payment History</h3>
-            </div>
-            {payments.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-4">
-                No payments recorded yet
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {payments.map((payment, index) => (
-                  <div
-                    key={payment.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-900/50 rounded-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-                        {index + 1}
-                      </div>
-                      <div>
-                        <div className="text-sm font-medium text-gray-900 dark:text-white">
-                          {formatMoney(payment.amount)}
-                        </div>
-                        <div className="text-xs text-gray-600 dark:text-zinc-400">
-                          {formatDate(payment.payment_date)}
-                        </div>
-                        {payment.notes && (
-                          <div className="text-xs text-gray-500 dark:text-zinc-500 mt-1">
-                            {payment.notes}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
           {order.notes && (
-            <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-4 border border-amber-100 dark:border-amber-800">
-              <h3 className="text-sm font-medium text-amber-900 dark:text-amber-100 mb-2">Notes</h3>
-              <p className="text-sm text-gray-700 dark:text-zinc-300">{order.notes}</p>
+            <div>
+              <h3 className="mb-1 text-sm font-semibold">{t('layaway.note')}</h3>
+              <p className="whitespace-pre-wrap text-sm text-ink-muted">{order.notes}</p>
             </div>
           )}
         </div>
+      </Modal>
+      {cancelling && <CancelDialog order={order} shop={shop} onClose={() => setCancelling(false)} />}
+    </>
+  );
+};
 
-        {/* Footer Actions */}
-        {order.status === 'active' && (
-          <div className="flex items-center justify-between p-6 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-900/50">
-            <button
-              onClick={handleCancel}
-              className="px-6 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors font-medium"
-            >
-              Cancel Layaway
-            </button>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={onRecordPayment}
-                className="flex items-center gap-2 px-6 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg transition-all font-medium"
-              >
-                <DollarSign size={18} />
-                Record Payment
-              </button>
-              {order.balance_due <= 0 && (
-                <button
-                  onClick={handleComplete}
-                  className="flex items-center gap-2 px-6 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-lg transition-all font-medium"
-                >
-                  <CheckCircle2 size={18} />
-                  Complete Order
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+const CancelDialog: React.FC<{ order: LayawayOrder; shop: ReturnType<typeof useBusiness>; onClose: () => void }> = ({ order, shop, onClose }) => {
+  const { t } = useTranslation('customers');
+  const [keepFee, setKeepFee] = useState(order.restocking_fee_percent > 0);
+  const [method, setMethod] = useState<Tender>('cash');
+  const [saving, setSaving] = useState(false);
+  const { paid, fee, refund } = LayawayService.cancellation(order, keepFee);
+
+  const cancel = async () => {
+    setSaving(true);
+    try {
+      const result = await LayawayService.cancelLayaway(order.id, { applyRestockingFee: keepFee, refundMethod: method, userId: signedInPerson()?.id });
+      await logActivity('refund', 'layaway', t('log.layawayCancelled', { number: order.order_number, refund: money(result.refundAmount), fee: money(result.fee) }), order.id);
+      const after = await LayawayService.getLayawayOrderById(order.id);
+      toast.success(t('layaway.cancelled', { number: order.order_number, amount: money(result.refundAmount) }), {
+        action: after && { label: t('slip.print'), onClick: () => void printLayawaySlip({ ...after, shop, t }) },
+      });
+      onClose();
+    } catch (error) {
+      console.error('Layaway was not cancelled:', error);
+      toast.error(layawayError(error, t));
+      setSaving(false);
+    }
+  };
+
+  const row = (label: string, value: string, strong = false) => (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className={strong ? 'font-semibold' : 'text-ink-muted'}>{label}</dt>
+      <dd className={strong ? 'text-2xl font-semibold tabular-nums' : 'tabular-nums'}>{value}</dd>
     </div>
+  );
+
+  return (
+    <Modal
+      open
+      size="sm"
+      title={t('layaway.cancelTitle', { number: order.order_number })}
+      description={t('layaway.cancelExplain')}
+      onClose={onClose}
+      dismissible={!saving}
+      footer={
+        <>
+          <Button data-autofocus onClick={onClose} disabled={saving}>{t('layaway.keep')}</Button>
+          <Button variant="danger" loading={saving} onClick={cancel}>{t('layaway.cancel')}</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {order.restocking_fee_percent > 0 && paid > 0 && (
+          <Switch checked={keepFee} onChange={setKeepFee} label={t('layaway.keepFee', { percent: order.restocking_fee_percent })} disabled={saving} />
+        )}
+        <dl className="space-y-1.5 text-sm">
+          {row(t('layaway.paidSoFar'), money(paid))}
+          {row(t('layaway.fee'), money(fee))}
+          {row(t('layaway.giveBack'), money(refund), true)}
+        </dl>
+        {refund > 0 && <TenderChoice value={method} onChange={setMethod} />}
+      </div>
+    </Modal>
   );
 };

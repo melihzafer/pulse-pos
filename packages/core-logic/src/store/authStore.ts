@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Cashier } from '../database';
+import { db } from '../database/dexieDb';
 import { DEFAULT_WORKSPACE_ID } from '../database/workspace';
-import { AuthService } from '../services/AuthService';
+import { AuthService, isAdminRole } from '../services/AuthService';
 import { LoginLockedError } from '../services/LoginThrottle';
 import type { User, Role } from '../types';
 
@@ -147,15 +148,10 @@ export const useAuthStore = create<AuthState>()(
         const state = get();
         
         // Log the logout activity
-        if (state.currentUser) {
-          AuthService.logActivity(
-            state.currentUser.workspace_id,
-            state.currentUser.id,
-            'logout',
-            'user',
-            state.currentUser.id,
-            'User logged out'
-          ).catch(console.error);
+        const account = state.currentUser ?? state.currentCashier;
+        if (account) {
+          AuthService.logActivity(account.workspace_id, account.id, 'logout', 'user', account.id, 'User logged out')
+            .catch(console.error);
         }
         
         set({
@@ -178,19 +174,34 @@ export const useAuthStore = create<AuthState>()(
         const { permissions, currentRole } = get();
         
         // Admin has all permissions
-        if (currentRole?.name === 'Admin') return true;
+        if (isAdminRole(currentRole)) return true;
         
         return permissions.includes(permissionKey);
       },
 
+      /** Re-reads the signed-in account: role changes apply at once, a deactivated person is signed out */
       refreshPermissions: async () => {
-        const { currentUser } = get();
-        if (!currentUser) return;
-        
-        const role = await AuthService.getUserRole(currentUser.role_id);
-        const permissions = role?.permissions || [];
-        
-        set({ currentRole: role, permissions });
+        const session = () => get().currentUser?.id ?? get().currentCashier?.id;
+        const id = session();
+        if (!id) return;
+
+        const user = await db.users.get(id);
+        if (user?.is_active && !user._deleted) {
+          const role = await AuthService.getUserRole(user.role_id);
+          const usable = role && !(role as { _deleted?: boolean })._deleted ? role : null;
+          if (session() !== id) return;
+          // An older account that was moved to Users keeps its id and carries on as that user
+          set({ currentUser: withoutSecrets(user), currentCashier: null, currentRole: usable, permissions: usable?.permissions ?? [] });
+          return;
+        }
+
+        const cashier = get().currentCashier ? await db.cashiers.get(id) : undefined;
+        if (session() !== id) return;
+        if (cashier?.is_active && !cashier._deleted) {
+          set({ currentCashier: { ...cashier, pin_code: '' }, permissions: getLegacyPermissions(cashier.role) });
+          return;
+        }
+        get().logout();
       },
 
       updateLastActivity: () => {

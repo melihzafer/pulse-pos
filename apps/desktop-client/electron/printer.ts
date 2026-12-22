@@ -1,208 +1,169 @@
-import { ipcMain } from 'electron';
-import * as net from 'net';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, type IpcMainInvokeEvent } from 'electron';
+import { randomUUID } from 'node:crypto';
+import { rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { PrintError, rasterJob, sendRaw, type PrintFailure } from './escpos';
 
-interface ReceiptItem {
-  name: string;
-  quantity: number;
-  price: number;
+export type Paper =
+  | { kind: 'receipt'; widthMm: 58 | 80; cssWidth: number }
+  | { kind: 'A4' }
+  | { kind: 'label'; widthMm: number; heightMm: number };
+
+export interface PrintJob {
+  /** A complete HTML document. It is shown without scripts or network access. */
+  html: string;
+  title: string;
+  paper: Paper;
+  mode: 'dialog' | 'silent' | 'network';
+  ip?: string;
+  port?: number;
 }
 
-interface ReceiptData {
-  items: ReceiptItem[];
-  total: number;
-  paymentMethod: string;
-  timestamp?: string;
-  printerSettings?: {
-    ip: string;
-    port: number;
-  };
+export type PrintResponse = { ok: true } | { ok: false; code: PrintFailure };
+
+/** Printable dots across the paper of a 203 dpi receipt printer */
+const DOTS = { 58: 384, 80: 576 } as const;
+const MAX_HTML = 20_000_000;
+const HOST = /^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,253}[a-zA-Z0-9])?$/;
+
+const between = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+
+function parsePaper(value: unknown): Paper {
+  const paper = (value ?? {}) as Record<string, unknown>;
+  if (paper.kind === 'A4') return { kind: 'A4' };
+  if (paper.kind === 'label' && between(paper.widthMm, 10, 300) && between(paper.heightMm, 10, 300)) {
+    return { kind: 'label', widthMm: paper.widthMm, heightMm: paper.heightMm };
+  }
+  if (paper.kind === 'receipt' && (paper.widthMm === 58 || paper.widthMm === 80) && between(paper.cssWidth, 100, 600)) {
+    return { kind: 'receipt', widthMm: paper.widthMm, cssWidth: Math.round(paper.cssWidth) };
+  }
+  throw new PrintError('INVALID', 'paper');
 }
 
-// ESC/POS Commands (Hex)
-const ESC = '\x1B';
-const GS = '\x1D';
+/** IPC input comes from the renderer and is not trusted. */
+export function parseJob(input: unknown): PrintJob {
+  const job = (input ?? {}) as Record<string, unknown>;
+  const { html, title, mode } = job;
+  if (typeof html !== 'string' || html.length === 0 || html.length > MAX_HTML) throw new PrintError('INVALID', 'html');
+  if (typeof title !== 'string' || (mode !== 'dialog' && mode !== 'silent' && mode !== 'network')) throw new PrintError('INVALID', 'job');
+  const parsed: PrintJob = { html, title: title.slice(0, 120), mode, paper: parsePaper(job.paper) };
+  if (mode === 'network') {
+    const ip = typeof job.ip === 'string' ? job.ip.trim() : '';
+    if (!ip) throw new PrintError('NO_IP');
+    const port = job.port;
+    if (!HOST.test(ip) || !between(port, 1, 65535) || !Number.isInteger(port)) throw new PrintError('INVALID', 'address');
+    if (parsed.paper.kind !== 'receipt') throw new PrintError('INVALID', 'network paper');
+    Object.assign(parsed, { ip, port });
+  }
+  return parsed;
+}
 
-const Commands = {
-  INIT: ESC + '@', // Initialize printer
-  ALIGN_CENTER: ESC + 'a' + '1',
-  ALIGN_LEFT: ESC + 'a' + '0',
-  ALIGN_RIGHT: ESC + 'a' + '2',
-  BOLD_ON: ESC + 'E' + '1',
-  BOLD_OFF: ESC + 'E' + '0',
-  SIZE_NORMAL: GS + '!' + '\x00',
-  SIZE_DOUBLE: GS + '!' + '\x11',
-  CUT: GS + 'V' + '1', // Partial cut
-  FEED: '\n',
+const withTimeout = <T,>(work: Promise<T>, ms: number): Promise<T> => {
+  let timer: NodeJS.Timeout;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new PrintError('FAILED', 'render timeout')), ms); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 };
 
-/**
- * Format receipt text with ESC/POS commands
- */
-function formatReceipt(data: ReceiptData): string {
-  const lines: string[] = [];
-
-  // Initialize
-  lines.push(Commands.INIT);
-
-  // Header - Centered, Bold, Large
-  lines.push(Commands.ALIGN_CENTER);
-  lines.push(Commands.SIZE_DOUBLE);
-  lines.push(Commands.BOLD_ON);
-  lines.push('PULSE POS');
-  lines.push(Commands.FEED);
-  lines.push(Commands.BOLD_OFF);
-  lines.push(Commands.SIZE_NORMAL);
-  lines.push('================================');
-  lines.push(Commands.FEED);
-
-  // Timestamp
-  lines.push(Commands.ALIGN_LEFT);
-  const timestamp = data.timestamp || new Date().toLocaleString();
-  lines.push(`Date: ${timestamp}`);
-  lines.push(Commands.FEED);
-  lines.push('================================');
-  lines.push(Commands.FEED);
-
-  // Items
-  lines.push(Commands.BOLD_ON);
-  lines.push(padLine('Item', 'Qty', 'Price'));
-  lines.push(Commands.BOLD_OFF);
-  lines.push('--------------------------------');
-  lines.push(Commands.FEED);
-
-  data.items.forEach((item) => {
-    const itemName = item.name.substring(0, 20);
-    const qty = `x${item.quantity}`;
-    const price = formatCurrency(item.price * item.quantity);
-    lines.push(padLine(itemName, qty, price));
-    lines.push(Commands.FEED);
+/** Shows the document in a hidden window that can do nothing but lay it out. */
+async function withPage<T>(job: PrintJob, owner: BrowserWindow | null, use: (page: BrowserWindow, contentHeight: number) => Promise<T>): Promise<T> {
+  const file = path.join(app.getPath('temp'), `pulse-print-${randomUUID()}.html`);
+  await writeFile(file, job.html, 'utf8');
+  const page = new BrowserWindow({
+    show: false,
+    parent: job.mode === 'network' ? undefined : owner ?? undefined,
+    width: job.paper.kind === 'receipt' ? job.paper.cssWidth : 800,
+    height: 600,
+    useContentSize: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, offscreen: job.mode === 'network' },
   });
-
-  // Total
-  lines.push('================================');
-  lines.push(Commands.FEED);
-  lines.push(Commands.BOLD_ON);
-  lines.push(Commands.SIZE_DOUBLE);
-  lines.push(Commands.ALIGN_RIGHT);
-  lines.push(`TOTAL: ${formatCurrency(data.total)}`);
-  lines.push(Commands.FEED);
-  lines.push(Commands.BOLD_OFF);
-  lines.push(Commands.SIZE_NORMAL);
-  lines.push(Commands.ALIGN_LEFT);
-
-  // Payment method
-  lines.push('--------------------------------');
-  lines.push(Commands.FEED);
-  lines.push(`Payment: ${data.paymentMethod.toUpperCase()}`);
-  lines.push(Commands.FEED);
-
-  // Footer
-  lines.push('================================');
-  lines.push(Commands.FEED);
-  lines.push(Commands.ALIGN_CENTER);
-  lines.push('Thank you!');
-  lines.push(Commands.FEED);
-  lines.push('Visit us again');
-  lines.push(Commands.FEED);
-  lines.push(Commands.FEED);
-  lines.push(Commands.FEED);
-
-  // Cut paper
-  lines.push(Commands.CUT);
-
-  return lines.join('');
+  try {
+    page.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    await withTimeout(page.loadFile(file), 15_000);
+    page.webContents.on('will-navigate', (event) => event.preventDefault());
+    const height: number = await withTimeout(page.webContents.executeJavaScript('Math.ceil(document.body.getBoundingClientRect().height)'), 5_000);
+    return await use(page, Math.max(1, height));
+  } finally {
+    page.destroy();
+    await rm(file, { force: true });
+  }
 }
 
-/**
- * Pad a line with 3 columns
- */
-function padLine(col1: string, col2: string, col3: string): string {
-  const lineWidth = 32; // Standard 32 char width for thermal printers
-  const col2Width = 5;
-  const col3Width = 8;
-  const col1Width = lineWidth - col2Width - col3Width;
+const receiptHeightMm = (contentHeight: number) => Math.max(30, Math.ceil((contentHeight * 25.4) / 96) + 4);
 
-  const paddedCol1 = col1.padEnd(col1Width, ' ').substring(0, col1Width);
-  const paddedCol2 = col2.padEnd(col2Width, ' ').substring(0, col2Width);
-  const paddedCol3 = col3.padStart(col3Width, ' ').substring(0, col3Width);
-
-  return paddedCol1 + paddedCol2 + paddedCol3;
-}
-
-/**
- * Format currency (BGN)
- */
-function formatCurrency(amount: number): string {
-  return `${amount.toFixed(2)} BGN`;
-}
-
-/**
- * Send data to network printer
- */
-async function printToNetworkPrinter(
-  ip: string,
-  port: number,
-  data: string
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const client = new net.Socket();
-    
-    client.setTimeout(5000); // 5 second timeout
-
-    client.connect(port, ip, () => {
-      console.log(`Connected to printer at ${ip}:${port}`);
-      client.write(data, 'binary');
+async function printOnSystem(job: PrintJob, page: BrowserWindow, contentHeight: number): Promise<void> {
+  const silent = job.mode === 'silent';
+  if (silent && (await page.webContents.getPrintersAsync()).length === 0) throw new PrintError('NO_PRINTER');
+  const { paper } = job;
+  const microns = (mm: number) => Math.round(mm * 1000);
+  const pageSize = paper.kind === 'A4'
+    ? 'A4' as const
+    : { width: microns(paper.widthMm), height: microns(paper.kind === 'label' ? paper.heightMm : receiptHeightMm(contentHeight)) };
+  await new Promise<void>((resolve, reject) => {
+    page.webContents.print({ silent, printBackground: true, pageSize, margins: { marginType: paper.kind === 'A4' ? 'default' : 'none' } }, (success, reason) => {
+      if (success) resolve();
+      else reject(new PrintError(/cancel/i.test(reason) ? 'CANCELLED' : 'FAILED', reason));
     });
-
-    client.on('data', (response) => {
-      console.log('Printer response:', response.toString());
-      client.destroy();
-      resolve();
-    });
-
-    client.on('close', () => {
-      console.log('Connection closed');
-      resolve();
-    });
-
-    client.on('error', (err) => {
-      console.error('Printer error:', err);
-      reject(err);
-    });
-
-    client.on('timeout', () => {
-      console.error('Printer timeout');
-      client.destroy();
-      reject(new Error('Printer connection timeout'));
-    });
-
-    // Auto-close after write if no response expected
-    setTimeout(() => {
-      if (!client.destroyed) {
-        client.destroy();
-        resolve();
-      }
-    }, 1000);
   });
 }
 
-/**
- * Setup IPC handlers for printer
- */
-export function setupPrinterIPC() {
-  ipcMain.handle('print-receipt', async (_event, data: ReceiptData) => {
+/** The receipt as a picture exactly as many dots wide as the paper. */
+export async function renderRaster(job: PrintJob): Promise<Buffer> {
+  const { paper } = job;
+  if (paper.kind !== 'receipt') throw new PrintError('INVALID', 'network paper');
+  const dots = DOTS[paper.widthMm];
+  return withPage(job, null, async (page, height) => {
+    const cdp = page.webContents.debugger;
+    cdp.attach('1.3');
+    await cdp.sendCommand('Emulation.setDeviceMetricsOverride', { width: paper.cssWidth, height, deviceScaleFactor: dots / paper.cssWidth, mobile: false });
+    const shot: { data: string } = await withTimeout(cdp.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }), 15_000);
+    let image = nativeImage.createFromBuffer(Buffer.from(shot.data, 'base64'), { scaleFactor: 1 });
+    if (image.getSize().width !== dots) image = image.resize({ width: dots, quality: 'best' });
+    const size = image.getSize();
+    return rasterJob(image.toBitmap(), size.width, size.height);
+  });
+}
+
+export async function printJob(job: PrintJob, owner: BrowserWindow | null): Promise<void> {
+  if (job.mode === 'network') {
+    await sendRaw(job.ip ?? '', job.port ?? 0, await renderRaster(job));
+    return;
+  }
+  await withPage(job, owner, (page, height) => printOnSystem(job, page, height));
+}
+
+export async function renderPdf(job: PrintJob, owner: BrowserWindow | null): Promise<Buffer> {
+  const { paper } = job;
+  const inches = (mm: number) => mm / 25.4;
+  return withPage({ ...job, mode: 'dialog' }, owner, (page, height) => page.webContents.printToPDF({
+    printBackground: true,
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
+    pageSize: paper.kind === 'A4'
+      ? 'A4'
+      : { width: inches(paper.widthMm), height: inches(paper.kind === 'label' ? paper.heightMm : receiptHeightMm(height)) },
+  }));
+}
+
+async function savePdf(job: PrintJob, owner: BrowserWindow | null): Promise<void> {
+  const name = job.title.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'document';
+  const options = { defaultPath: path.join(app.getPath('documents'), `${name}.pdf`), filters: [{ name: 'PDF', extensions: ['pdf'] }] };
+  const { canceled, filePath } = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options);
+  if (canceled || !filePath) throw new PrintError('CANCELLED');
+  await writeFile(filePath, await renderPdf(job, owner));
+}
+
+const handle = (run: (job: PrintJob, owner: BrowserWindow | null) => Promise<void>) =>
+  async (event: IpcMainInvokeEvent, input: unknown): Promise<PrintResponse> => {
     try {
-      // Get printer settings from data or use defaults
-      const printerIP = data.printerSettings?.ip || '192.168.1.100';
-      const printerPort = data.printerSettings?.port || 9100;
-
-      const formattedReceipt = formatReceipt(data);
-      await printToNetworkPrinter(printerIP, printerPort, formattedReceipt);
-
-      return { success: true };
+      await run(parseJob(input), BrowserWindow.fromWebContents(event.sender));
+      return { ok: true };
     } catch (error) {
-      console.error('Print failed:', error);
-      return { success: false, error: (error as Error).message };
+      if (!(error instanceof PrintError) || error.code === 'FAILED' || error.code === 'INVALID') console.error('Print job failed:', error);
+      return { ok: false, code: error instanceof PrintError ? error.code : 'FAILED' };
     }
-  });
+  };
+
+export function setupPrinterIPC() {
+  ipcMain.handle('print:send', handle(printJob));
+  ipcMain.handle('print:pdf', handle(savePdf));
 }

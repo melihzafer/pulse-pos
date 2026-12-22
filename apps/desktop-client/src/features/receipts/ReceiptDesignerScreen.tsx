@@ -1,701 +1,420 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import clsx from 'clsx';
 import {
-  FileText,
-  Plus,
-  Save,
-  Trash2,
-  Copy,
-  Eye,
-  Settings,
-  Type,
-  Image,
-  Hash,
-  List,
-  Calculator,
-  Minus,
-  QrCode,
-  Barcode,
-  MoveUp,
-  MoveDown,
-  Check,
-  Loader2,
-  GripVertical,
+  ArrowDown, ArrowUp, Barcode, Calculator, ChevronDown, ChevronRight, Copy, Hash, Image, List, Minus, MoveVertical,
+  Pencil, Plus, Printer, QrCode, Star, Trash2, Type, Wallet, type LucideIcon,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
+import { logActivity, useAuthStore, useSettingsStore } from '@pulse/core-logic';
+import {
+  askText, Badge, Button, confirm, Field, IconButton, Input, Modal, Page, Panel, Segmented, Select, SkeletonRows, Textarea,
+} from '../../components/ui';
+import { useBusiness } from '../../hooks/useBusiness';
+import { useUnsavedChanges } from '../../lib/unsaved';
+import { printDesign } from '../../lib/print';
+import type { ScreenProps } from '../../lib/navigation';
 import { ReceiptPreview } from './ReceiptPreview';
-import { 
-  ReceiptTemplate, 
-  ReceiptComponent, 
-  DEFAULT_RECEIPT_TEMPLATE,
-  DYNAMIC_FIELDS,
-  CONDITION_OPTIONS,
-} from './types';
+import { exampleSale, lastSale, shopOf } from './receiptData';
+import { loadTemplates, saveTemplates } from './templates';
+import { CONDITIONS, FIELD_GROUPS, PART_TYPES, type ReceiptComponent, type ReceiptTemplate } from './types';
 
-const COMPONENT_TYPES = [
-  { type: 'text', label: 'Text Block', icon: Type },
-  { type: 'field', label: 'Dynamic Field', icon: Hash },
-  { type: 'logo', label: 'Store Logo', icon: Image },
-  { type: 'items', label: 'Item List', icon: List },
-  { type: 'totals', label: 'Totals Section', icon: Calculator },
-  { type: 'divider', label: 'Divider Line', icon: Minus },
-  { type: 'spacer', label: 'Spacer', icon: MoveDown },
-  { type: 'qrcode', label: 'QR Code', icon: QrCode },
-  { type: 'barcode', label: 'Barcode', icon: Barcode },
-] as const;
+const ICONS: Record<ReceiptComponent['type'], LucideIcon> = {
+  text: Type, field: Hash, logo: Image, items: List, totals: Calculator, payments: Wallet,
+  divider: Minus, spacer: MoveVertical, barcode: Barcode, qrcode: QrCode,
+};
+/** Parts whose look can be changed */
+const ALIGNABLE: ReceiptComponent['type'][] = ['text', 'field', 'logo', 'barcode', 'qrcode'];
+const TEXT_LIKE: ReceiptComponent['type'][] = ['text', 'field'];
+/** Wide enough for the printed logo, small enough to store */
+const LOGO_PIXELS = 384;
 
-export const ReceiptDesignerScreen: React.FC = () => {
-  const [templates, setTemplates] = useState<ReceiptTemplate[]>([]);
-  const [activeTemplate, setActiveTemplate] = useState<ReceiptTemplate | null>(null);
-  const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [showPreview, setShowPreview] = useState(true);
-  const [showAddComponent, setShowAddComponent] = useState(false);
+const newId = () => crypto.randomUUID();
+const copyParts = (parts: ReceiptComponent[]) => parts.map((p) => ({ ...p, id: newId() }));
+const same = (a: ReceiptTemplate, b: ReceiptTemplate) => JSON.stringify(a) === JSON.stringify(b);
 
-  // Load templates from localStorage
+async function readLogo(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, LOGO_PIXELS / bitmap.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('canvas');
+  context.fillStyle = '#fff'; // transparent areas must not print black
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+}
+
+export const ReceiptDesignerScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate }) => {
+  const { t } = useTranslation('receipts');
+  const canEdit = useAuthStore((s) => s.hasPermission)('settings.general');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const business = useBusiness();
+  const shop = useMemo(() => shopOf(business), [business]);
+
+  const [templates, setTemplates] = useState(() => loadTemplates(t('designer.defaultName')));
+  const [draft, setDraft] = useState(() => templates.find((x) => x.isDefault) ?? templates[0]);
+  const [openPart, setOpenPart] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [source, setSource] = useState<'last' | 'example'>('last');
+  const list = useRef<HTMLUListElement>(null);
+
+  const saved = templates.find((x) => x.id === draft.id) ?? draft;
+  const dirty = !same(saved, draft);
+  useUnsavedChanges(dirty);
+
+  const last = useLiveQuery(() => lastSale(workspaceId), [workspaceId]);
+  const example = useMemo(() => exampleSale(t, workspaceId), [t, workspaceId]);
+  const preview = source === 'last' && last ? last : example;
+
+  const store = (next: ReceiptTemplate[], open: ReceiptTemplate) => {
+    saveTemplates(next);
+    setTemplates(next);
+    setDraft(open);
+  };
+  const log = (action: 'create' | 'update' | 'delete', template: ReceiptTemplate, what: string) =>
+    void logActivity(action, 'receipt_template', `${what}: ${template.name}`, template.id);
+
+  const save = () => {
+    if (!draft.name.trim()) return;
+    const next = { ...draft, updatedAt: new Date().toISOString() };
+    const known = templates.some((x) => x.id === next.id);
+    store(known ? templates.map((x) => (x.id === next.id ? next : x)) : [...templates, next], next);
+    log('update', next, 'Receipt design saved');
+    toast.success(t('designer.saved', { name: next.name }));
+  };
+
+  /** Switching to another design drops the edits, so the person decides first */
+  const mayDiscard = async () =>
+    !dirty || confirm({ title: t('designer.discard.title'), message: t('designer.discard.message', { name: saved.name }), confirmLabel: t('designer.discard.confirm'), danger: true });
+
+  const open = async (id: string) => {
+    const next = templates.find((x) => x.id === id);
+    if (!next) return;
+    if (!(await mayDiscard())) return;
+    setDraft(next);
+    setOpenPart(null);
+  };
+
+  const add = (template: ReceiptTemplate, message: string) => {
+    store([...templates, template], template);
+    setOpenPart(null);
+    log('create', template, 'Receipt design created');
+    toast.success(t(message, { name: template.name }));
+  };
+  const duplicate = async () => {
+    if (dirty && !(await confirm({ title: t('designer.duplicate'), message: t('designer.copyKeepsChanges', { name: saved.name }), confirmLabel: t('designer.duplicate') }))) return;
+    const now = new Date().toISOString();
+    add({ ...draft, id: newId(), name: t('designer.copyName', { name: draft.name }), isDefault: false, components: copyParts(draft.components), createdAt: now, updatedAt: now }, 'designer.duplicated');
+  };
+  const create = async () => {
+    if (!(await mayDiscard())) return;
+    const name = await askText({ title: t('designer.new.title'), message: t('designer.new.message'), label: t('designer.name'), confirmLabel: t('designer.new.confirm'), required: true });
+    if (!name) return;
+    const now = new Date().toISOString();
+    const source = templates.find((x) => x.isDefault) ?? templates[0];
+    add({ ...source, id: newId(), name, isDefault: false, components: copyParts(source.components), createdAt: now, updatedAt: now }, 'designer.created');
+  };
+
+  const rename = async () => {
+    const name = await askText({ title: t('designer.rename.title'), label: t('designer.name'), confirmLabel: t('designer.rename.confirm'), initialValue: draft.name, required: true });
+    if (!name || name === draft.name) return;
+    const renamed = { ...saved, name };
+    const next = templates.map((x) => (x.id === draft.id ? renamed : x));
+    store(next, { ...draft, name });
+    log('update', renamed, 'Receipt design renamed');
+    toast.success(t('designer.renamed', { name }));
+  };
+
+  const setDefault = () => {
+    const next = templates.map((x) => ({ ...x, isDefault: x.id === draft.id }));
+    store(next, { ...draft, isDefault: true });
+    log('update', draft, 'Default receipt design set');
+    toast.success(t('designer.defaultSet', { name: draft.name }));
+  };
+
+  const remove = async () => {
+    if (!(await confirm({ title: t('designer.delete.title', { name: saved.name }), message: t('designer.delete.message'), confirmLabel: t('designer.delete.confirm'), danger: true }))) return;
+    let rest = templates.filter((x) => x.id !== draft.id);
+    if (!rest.some((x) => x.isDefault)) rest = rest.map((x, i) => ({ ...x, isDefault: i === 0 }));
+    store(rest, rest.find((x) => x.isDefault) ?? rest[0]);
+    setOpenPart(null);
+    log('delete', saved, 'Receipt design deleted');
+    toast.success(t('designer.deleted', { name: saved.name }));
+  };
+
+  const testPrint = async () => {
+    setPrinting(true);
+    const result = await printDesign(draft, preview);
+    setPrinting(false);
+    if (result.ok) toast.success(t('designer.testSent'));
+    else if (!result.cancelled) toast.error(result.message);
+  };
+
+  const setParts = (components: ReceiptComponent[]) => setDraft((d) => ({ ...d, components }));
+  const updatePart = (id: string, updates: Partial<ReceiptComponent>) =>
+    setDraft((d) => ({ ...d, components: d.components.map((p) => (p.id === id ? { ...p, ...updates } : p)) }));
+
+  const addPart = (type: ReceiptComponent['type']) => {
+    const added: ReceiptComponent = {
+      id: newId(), type, alignment: ALIGNABLE.includes(type) ? 'center' : 'left', fontSize: 'normal',
+      ...(type === 'text' && { content: t('designer.newText') }),
+      ...(type === 'field' && { field: 'store_name' as const }),
+      ...(type === 'spacer' && { height: 10 }),
+    };
+    const at = draft.components.findIndex((p) => p.id === openPart);
+    const parts = [...draft.components];
+    parts.splice(at < 0 ? parts.length : at + 1, 0, added);
+    setParts(parts);
+    setOpenPart(added.id);
+    setAdding(false);
+  };
+
+  const move = (index: number, by: -1 | 1) => {
+    const parts = [...draft.components];
+    const to = index + by;
+    if (to < 0 || to >= parts.length) return;
+    [parts[index], parts[to]] = [parts[to], parts[index]];
+    setParts(parts);
+  };
+
+  // A new or moved part is scrolled into view
   useEffect(() => {
-    const loadTemplates = () => {
-      try {
-        const saved = localStorage.getItem('pulse-receipt-templates');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setTemplates(parsed);
-          // Set active to default or first
-          const defaultTemplate = parsed.find((t: ReceiptTemplate) => t.isDefault) || parsed[0];
-          if (defaultTemplate) {
-            setActiveTemplate(defaultTemplate);
-          }
-        } else {
-          // Initialize with default template
-          setTemplates([DEFAULT_RECEIPT_TEMPLATE]);
-          setActiveTemplate(DEFAULT_RECEIPT_TEMPLATE);
-          localStorage.setItem('pulse-receipt-templates', JSON.stringify([DEFAULT_RECEIPT_TEMPLATE]));
-        }
-      } catch (error) {
-        console.error('Failed to load templates:', error);
-        setTemplates([DEFAULT_RECEIPT_TEMPLATE]);
-        setActiveTemplate(DEFAULT_RECEIPT_TEMPLATE);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadTemplates();
-  }, []);
+    list.current?.querySelector('[data-open="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [openPart, draft.components]);
 
-  const saveTemplates = useCallback((updatedTemplates: ReceiptTemplate[]) => {
-    localStorage.setItem('pulse-receipt-templates', JSON.stringify(updatedTemplates));
-    setTemplates(updatedTemplates);
-  }, []);
-
-  const handleSaveTemplate = async () => {
-    if (!activeTemplate) return;
-    
-    setSaving(true);
-    try {
-      const updated = {
-        ...activeTemplate,
-        updatedAt: new Date().toISOString(),
-      };
-      
-      const updatedTemplates = templates.map(t => 
-        t.id === activeTemplate.id ? updated : t
-      );
-      
-      saveTemplates(updatedTemplates);
-      setActiveTemplate(updated);
-      toast.success('Template saved successfully');
-    } catch (error) {
-      toast.error('Failed to save template');
-    } finally {
-      setSaving(false);
-    }
+  const partName = (p: ReceiptComponent) => {
+    if (p.type === 'field' && p.field) return t(`field.${p.field}`);
+    if (p.type === 'text' && p.content?.trim()) return p.content.trim();
+    return t(`part.${p.type}`);
   };
 
-  const handleCreateTemplate = () => {
-    const newTemplate: ReceiptTemplate = {
-      id: crypto.randomUUID(),
-      name: `Template ${templates.length + 1}`,
-      paperWidth: '80mm',
-      components: [...DEFAULT_RECEIPT_TEMPLATE.components.map(c => ({ ...c, id: crypto.randomUUID() }))],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    
-    const updatedTemplates = [...templates, newTemplate];
-    saveTemplates(updatedTemplates);
-    setActiveTemplate(newTemplate);
-    toast.success('New template created');
-  };
-
-  const handleDuplicateTemplate = () => {
-    if (!activeTemplate) return;
-    
-    const duplicated: ReceiptTemplate = {
-      ...activeTemplate,
-      id: crypto.randomUUID(),
-      name: `${activeTemplate.name} (Copy)`,
-      isDefault: false,
-      components: activeTemplate.components.map(c => ({ ...c, id: crypto.randomUUID() })),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    
-    const updatedTemplates = [...templates, duplicated];
-    saveTemplates(updatedTemplates);
-    setActiveTemplate(duplicated);
-    toast.success('Template duplicated');
-  };
-
-  const handleDeleteTemplate = () => {
-    if (!activeTemplate || templates.length <= 1) {
-      toast.error('Cannot delete the only template');
-      return;
-    }
-    
-    if (!confirm('Are you sure you want to delete this template?')) return;
-    
-    const updatedTemplates = templates.filter(t => t.id !== activeTemplate.id);
-    saveTemplates(updatedTemplates);
-    setActiveTemplate(updatedTemplates[0]);
-    setSelectedComponentId(null);
-    toast.success('Template deleted');
-  };
-
-  const handleSetDefault = () => {
-    if (!activeTemplate) return;
-    
-    const updatedTemplates = templates.map(t => ({
-      ...t,
-      isDefault: t.id === activeTemplate.id,
-    }));
-    
-    saveTemplates(updatedTemplates);
-    setActiveTemplate({ ...activeTemplate, isDefault: true });
-    toast.success('Default template updated');
-  };
-
-  const handleAddComponent = (type: string) => {
-    if (!activeTemplate) return;
-    
-    const newComponent: ReceiptComponent = {
-      id: crypto.randomUUID(),
-      type: type as ReceiptComponent['type'],
-      alignment: 'left',
-      fontSize: 'normal',
-    };
-    
-    // Set default content based on type
-    if (type === 'text') {
-      newComponent.content = 'New text block';
-    } else if (type === 'field') {
-      newComponent.field = 'store_name';
-    } else if (type === 'spacer') {
-      newComponent.height = 10;
-    }
-    
-    const updatedTemplate = {
-      ...activeTemplate,
-      components: [...activeTemplate.components, newComponent],
-    };
-    
-    setActiveTemplate(updatedTemplate);
-    setSelectedComponentId(newComponent.id);
-    setShowAddComponent(false);
-  };
-
-  const handleUpdateComponent = (id: string, updates: Partial<ReceiptComponent>) => {
-    if (!activeTemplate) return;
-    
-    const updatedComponents = activeTemplate.components.map(c =>
-      c.id === id ? { ...c, ...updates } : c
-    );
-    
-    setActiveTemplate({
-      ...activeTemplate,
-      components: updatedComponents,
-    });
-  };
-
-  const handleDeleteComponent = (id: string) => {
-    if (!activeTemplate) return;
-    
-    const updatedComponents = activeTemplate.components.filter(c => c.id !== id);
-    
-    setActiveTemplate({
-      ...activeTemplate,
-      components: updatedComponents,
-    });
-    
-    setSelectedComponentId(null);
-  };
-
-  const handleMoveComponent = (id: string, direction: 'up' | 'down') => {
-    if (!activeTemplate) return;
-    
-    const index = activeTemplate.components.findIndex(c => c.id === id);
-    if (index === -1) return;
-    
-    const newIndex = direction === 'up' ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= activeTemplate.components.length) return;
-    
-    const updatedComponents = [...activeTemplate.components];
-    [updatedComponents[index], updatedComponents[newIndex]] = 
-    [updatedComponents[newIndex], updatedComponents[index]];
-    
-    setActiveTemplate({
-      ...activeTemplate,
-      components: updatedComponents,
-    });
-  };
-
-  const selectedComponent = activeTemplate?.components.find(c => c.id === selectedComponentId);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-      </div>
-    );
-  }
+  const missingShop = !shop.name || !shop.address;
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl shadow-lg shadow-purple-500/20">
-              <FileText className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-gray-900 dark:text-white">Receipt Designer</h1>
-              <p className="text-sm text-gray-600 dark:text-zinc-400">
-                Customize your receipt templates
-              </p>
-            </div>
+    <Page
+      title={t('designer.title')}
+      actions={
+        <>
+          <Button icon={Printer} loading={printing} onClick={testPrint}>{t('designer.testPrint')}</Button>
+          <Button variant="primary" disabled={!canEdit || !dirty} onClick={save}>{t('designer.save')}</Button>
+        </>
+      }
+      toolbar={
+        <>
+          <Select aria-label={t('designer.design')} value={draft.id} onChange={(e) => void open(e.target.value)} className="!w-60">
+            {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+          <div className="flex items-center gap-0.5">
+            <IconButton icon={Plus} label={t('designer.new.title')} disabled={!canEdit} onClick={() => void create()} />
+            <IconButton icon={Pencil} label={t('designer.rename.title')} disabled={!canEdit} onClick={() => void rename()} />
+            <IconButton icon={Copy} label={t('designer.duplicate')} disabled={!canEdit} onClick={() => void duplicate()} />
+            <IconButton icon={Trash2} tone="danger" label={templates.length > 1 ? t('designer.delete.confirm') : t('designer.delete.last')} disabled={!canEdit || templates.length <= 1} onClick={() => void remove()} />
           </div>
-          
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowPreview(!showPreview)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-                showPreview 
-                  ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400'
-                  : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400'
-              }`}
-            >
-              <Eye className="w-4 h-4" />
-              <span className="text-sm font-medium">Preview</span>
-            </button>
-            
-            <button
-              onClick={handleSaveTemplate}
-              disabled={saving || !activeTemplate}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
-            >
-              {saving ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              <span className="font-medium">Save</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left Sidebar - Templates & Components */}
-        <div className="w-72 bg-gray-50 dark:bg-zinc-900 border-r border-gray-200 dark:border-zinc-700 flex flex-col overflow-hidden">
-          {/* Template Selector */}
-          <div className="p-4 border-b border-gray-200 dark:border-zinc-700">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300">Templates</h3>
-              <button
-                onClick={handleCreateTemplate}
-                className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors"
-                title="New Template"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
-            
-            <select
-              value={activeTemplate?.id || ''}
-              onChange={(e) => {
-                const template = templates.find(t => t.id === e.target.value);
-                if (template) {
-                  setActiveTemplate(template);
-                  setSelectedComponentId(null);
-                }
-              }}
-              className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-            >
-              {templates.map(template => (
-                <option key={template.id} value={template.id}>
-                  {template.name} {template.isDefault ? '(Default)' : ''}
-                </option>
-              ))}
-            </select>
-            
-            {activeTemplate && (
-              <div className="flex items-center gap-1 mt-2">
-                <button
-                  onClick={handleDuplicateTemplate}
-                  className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded transition-colors"
-                >
-                  <Copy className="w-3 h-3" />
-                  Duplicate
-                </button>
-                <button
-                  onClick={handleSetDefault}
-                  disabled={activeTemplate.isDefault}
-                  className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded transition-colors disabled:opacity-50"
-                >
-                  <Check className="w-3 h-3" />
-                  Set Default
-                </button>
-                <button
-                  onClick={handleDeleteTemplate}
-                  className="flex items-center justify-center px-2 py-1.5 text-xs text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Template Settings */}
-          {activeTemplate && (
-            <div className="p-4 border-b border-gray-200 dark:border-zinc-700">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-3 flex items-center gap-2">
-                <Settings className="w-4 h-4" />
-                Settings
-              </h3>
-              
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Template Name</label>
-                  <input
-                    type="text"
-                    value={activeTemplate.name}
-                    onChange={(e) => setActiveTemplate({ ...activeTemplate, name: e.target.value })}
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded"
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Paper Width</label>
-                  <select
-                    value={activeTemplate.paperWidth}
-                    onChange={(e) => setActiveTemplate({ ...activeTemplate, paperWidth: e.target.value as '58mm' | '80mm' })}
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded"
+          {draft.isDefault
+            ? <Badge tone="accent">{t('designer.isDefault')}</Badge>
+            : <Button size="sm" icon={Star} disabled={!canEdit} onClick={setDefault}>{t('designer.makeDefault')}</Button>}
+          <Segmented
+            className="ml-auto"
+            label={t('designer.paperWidth')}
+            value={draft.paperWidth}
+            onChange={(paperWidth) => setDraft((d) => ({ ...d, paperWidth }))}
+            options={[{ value: '58mm', label: t('designer.mm', { width: 58 }) }, { value: '80mm', label: t('designer.mm', { width: 80 }) }]}
+          />
+          {dirty && <span className="text-sm text-warn" role="status">{t('designer.unsaved')}</span>}
+        </>
+      }
+    >
+      <div className="flex items-start gap-4">
+        <Panel
+          title={t('designer.parts')}
+          description={t('designer.partsHint')}
+          actions={<Button size="sm" icon={Plus} disabled={!canEdit} onClick={() => setAdding(true)}>{t('designer.addPart')}</Button>}
+          flush
+          className="min-w-0 flex-1"
+        >
+          <ul ref={list} className="divide-y divide-line">
+            {draft.components.map((p, index) => {
+              const expanded = openPart === p.id;
+              const Icon = ICONS[p.type];
+              const name = partName(p);
+              return (
+                <li key={p.id} data-open={expanded}>
+                  <div
+                    className={clsx('flex items-center gap-1 pr-2', expanded && 'bg-accent-soft')}
+                    onKeyDown={(e) => {
+                      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !canEdit) return;
+                      e.preventDefault();
+                      move(index, e.key === 'ArrowUp' ? -1 : 1);
+                      const button = e.target as HTMLElement;
+                      requestAnimationFrame(() => button.focus());
+                    }}
                   >
-                    <option value="58mm">58mm (Narrow)</option>
-                    <option value="80mm">80mm (Standard)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Components List */}
-          <div className="flex-1 overflow-y-auto p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300">Components</h3>
-              <div className="relative">
-                <button
-                  onClick={() => setShowAddComponent(!showAddComponent)}
-                  className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-                
-                {showAddComponent && (
-                  <div className="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-gray-200 dark:border-zinc-700 py-1 z-10">
-                    {COMPONENT_TYPES.map(({ type, label, icon: Icon }) => (
-                      <button
-                        key={type}
-                        onClick={() => handleAddComponent(type)}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700"
-                      >
-                        <Icon className="w-4 h-4" />
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-            
-            <div className="space-y-1">
-              {activeTemplate?.components.map((component, index) => (
-                <div
-                  key={component.id}
-                  onClick={() => setSelectedComponentId(component.id)}
-                  className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-colors ${
-                    selectedComponentId === component.id
-                      ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-300'
-                  }`}
-                >
-                  <GripVertical className="w-3 h-3 text-gray-400" />
-                  <span className="text-xs flex-1 truncate">
-                    {component.type === 'text' ? component.content?.substring(0, 20) || 'Text' :
-                     component.type === 'field' ? DYNAMIC_FIELDS.find(f => f.id === component.field)?.label || component.field :
-                     COMPONENT_TYPES.find(t => t.type === component.type)?.label || component.type}
-                  </span>
-                  <div className="flex items-center gap-0.5">
                     <button
-                      onClick={(e) => { e.stopPropagation(); handleMoveComponent(component.id, 'up'); }}
-                      disabled={index === 0}
-                      className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() => setOpenPart(expanded ? null : p.id)}
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-3 text-left text-sm hover:bg-surface-sunken focus-visible:outline-offset-[-2px]"
                     >
-                      <MoveUp className="w-3 h-3" />
+                      {expanded ? <ChevronDown size={16} className="shrink-0 text-ink-faint" aria-hidden /> : <ChevronRight size={16} className="shrink-0 text-ink-faint" aria-hidden />}
+                      <Icon size={16} className="shrink-0 text-ink-muted" aria-hidden />
+                      <span className="truncate text-ink">{name}</span>
+                      {p.showIf && <span className="ml-auto shrink-0 pl-2 text-ink-faint">{t(`condition.${p.showIf}`)}</span>}
                     </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleMoveComponent(component.id, 'down'); }}
-                      disabled={index === activeTemplate.components.length - 1}
-                      className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
-                    >
-                      <MoveDown className="w-3 h-3" />
-                    </button>
+                    <IconButton size="sm" icon={ArrowUp} label={t('designer.moveUp', { name })} disabled={!canEdit || index === 0} onClick={() => move(index, -1)} />
+                    <IconButton size="sm" icon={ArrowDown} label={t('designer.moveDown', { name })} disabled={!canEdit || index === draft.components.length - 1} onClick={() => move(index, 1)} />
+                    <IconButton size="sm" icon={Trash2} tone="danger" label={t('designer.removePart', { name })} disabled={!canEdit} onClick={() => { setParts(draft.components.filter((x) => x.id !== p.id)); setOpenPart(null); }} />
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+                  {expanded && (
+                    <fieldset disabled={!canEdit} className="border-t border-line bg-surface-sunken/50 p-4">
+                      <PartEditor part={p} onChange={(updates) => updatePart(p.id, updates)} />
+                    </fieldset>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
 
-        {/* Center - Component Editor */}
-        <div className="flex-1 bg-white dark:bg-zinc-800 overflow-y-auto p-6">
-          {selectedComponent ? (
-            <ComponentEditor
-              component={selectedComponent}
-              onUpdate={(updates) => handleUpdateComponent(selectedComponent.id, updates)}
-              onDelete={() => handleDeleteComponent(selectedComponent.id)}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-zinc-500">
-              <FileText className="w-16 h-16 mb-4 opacity-20" />
-              <p className="text-lg">Select a component to edit</p>
-              <p className="text-sm">or add a new one from the sidebar</p>
-            </div>
+        <aside aria-label={t('designer.preview')} className="sticky top-0 w-[334px] shrink-0 space-y-3">
+          {last === undefined ? <SkeletonRows rows={8} /> : (
+            <>
+              <Segmented
+                className="flex"
+                label={t('designer.previewWith')}
+                value={last ? source : 'example'}
+                onChange={setSource}
+                options={last
+                  ? [{ value: 'last', label: t('designer.lastSale') }, { value: 'example', label: t('designer.exampleSale') }]
+                  : [{ value: 'example', label: t('designer.exampleSale') }]}
+              />
+              <div className="max-h-[calc(100vh-17rem)] overflow-y-auto overflow-x-hidden rounded-xl bg-surface-sunken p-2" tabIndex={0}>
+                <ReceiptPreview template={draft} data={preview} shop={shop} />
+              </div>
+              {missingShop && (
+                <p className="text-sm text-ink-muted">
+                  {t('designer.shopMissing')}{' '}
+                  {onNavigate && (
+                    <button type="button" className="rounded font-medium text-accent-ink hover:underline" onClick={() => onNavigate('settings', { section: 'business' })}>
+                      {t('designer.openSettings')}
+                    </button>
+                  )}
+                </p>
+              )}
+            </>
           )}
-        </div>
-
-        {/* Right - Live Preview */}
-        {showPreview && activeTemplate && (
-          <div className="w-96 bg-gray-100 dark:bg-zinc-900 border-l border-gray-200 dark:border-zinc-700 p-6 overflow-y-auto">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-4">Live Preview</h3>
-            <div className="flex justify-center">
-              <ReceiptPreview template={activeTemplate} scale={0.85} />
-            </div>
-          </div>
-        )}
+        </aside>
       </div>
-    </div>
+
+      <Modal open={adding} onClose={() => setAdding(false)} title={t('designer.addPart')} description={t('designer.addHint')} size="md">
+        <div className="grid grid-cols-2 gap-2">
+          {PART_TYPES.map((type) => {
+            const Icon = ICONS[type];
+            return (
+              <Button key={type} size="lg" icon={Icon} className="!justify-start" onClick={() => addPart(type)}>{t(`part.${type}`)}</Button>
+            );
+          })}
+        </div>
+      </Modal>
+    </Page>
   );
 };
 
-// Component Editor Panel
-interface ComponentEditorProps {
-  component: ReceiptComponent;
-  onUpdate: (updates: Partial<ReceiptComponent>) => void;
-  onDelete: () => void;
-}
+const PartEditor: React.FC<{ part: ReceiptComponent; onChange: (updates: Partial<ReceiptComponent>) => void }> = ({ part, onChange }) => {
+  const { t } = useTranslation('receipts');
+  const [height, setHeight] = useState(String(part.height ?? 10));
+  const file = useRef<HTMLInputElement>(null);
 
-const ComponentEditor: React.FC<ComponentEditorProps> = ({ component, onUpdate, onDelete }) => {
-  const componentTypeInfo = COMPONENT_TYPES.find(t => t.type === component.type);
-  const Icon = componentTypeInfo?.icon || FileText;
+  const chooseLogo = async (chosen: File | undefined) => {
+    if (!chosen) return;
+    try {
+      onChange({ content: await readLogo(chosen) });
+    } catch (error) {
+      console.error('Logo could not be read:', error);
+      toast.error(t('editor.logoError'));
+    }
+  };
 
   return (
-    <div className="max-w-xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-            <Icon className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              {componentTypeInfo?.label || 'Component'}
-            </h2>
-            <p className="text-sm text-gray-500 dark:text-zinc-400">
-              Edit component properties
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onDelete}
-          className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-        >
-          <Trash2 className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div className="space-y-4">
-        {/* Text Content */}
-        {component.type === 'text' && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-              Text Content
-            </label>
-            <textarea
-              value={component.content || ''}
-              onChange={(e) => onUpdate({ content: e.target.value })}
-              rows={3}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-              placeholder="Enter text..."
-            />
-          </div>
-        )}
-
-        {/* Dynamic Field Selector */}
-        {component.type === 'field' && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-              Field
-            </label>
-            <select
-              value={component.field || ''}
-              onChange={(e) => onUpdate({ field: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-            >
-              {Object.entries(
-                DYNAMIC_FIELDS.reduce((acc, field) => {
-                  if (!acc[field.category]) acc[field.category] = [];
-                  acc[field.category].push(field);
-                  return acc;
-                }, {} as Record<string, typeof DYNAMIC_FIELDS>)
-              ).map(([category, fields]) => (
-                <optgroup key={category} label={category}>
-                  {fields.map(field => (
-                    <option key={field.id} value={field.id}>{field.label}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Spacer Height */}
-        {component.type === 'spacer' && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-              Height (px)
-            </label>
-            <input
-              type="number"
-              value={component.height || 10}
-              onChange={(e) => onUpdate({ height: parseInt(e.target.value) || 10 })}
-              min={5}
-              max={50}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-            />
-          </div>
-        )}
-
-        {/* Alignment */}
-        {!['divider', 'items', 'totals'].includes(component.type) && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-              Alignment
-            </label>
-            <div className="flex gap-2">
-              {['left', 'center', 'right'].map((align) => (
-                <button
-                  key={align}
-                  onClick={() => onUpdate({ alignment: align as ReceiptComponent['alignment'] })}
-                  className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
-                    component.alignment === align
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
-                  }`}
-                >
-                  {align.charAt(0).toUpperCase() + align.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Font Size */}
-        {['text', 'field'].includes(component.type) && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-              Font Size
-            </label>
-            <select
-              value={component.fontSize || 'normal'}
-              onChange={(e) => onUpdate({ fontSize: e.target.value as ReceiptComponent['fontSize'] })}
-              className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-            >
-              <option value="small">Small</option>
-              <option value="normal">Normal</option>
-              <option value="large">Large</option>
-              <option value="xlarge">Extra Large</option>
-            </select>
-          </div>
-        )}
-
-        {/* Text Style */}
-        {['text', 'field'].includes(component.type) && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-              Style
-            </label>
-            <div className="flex gap-2">
-              <button
-                onClick={() => onUpdate({ bold: !component.bold })}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-bold transition-colors ${
-                  component.bold
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
-                }`}
-              >
-                Bold
-              </button>
-              <button
-                onClick={() => onUpdate({ italic: !component.italic })}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm italic transition-colors ${
-                  component.italic
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
-                }`}
-              >
-                Italic
-              </button>
-              <button
-                onClick={() => onUpdate({ underline: !component.underline })}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm underline transition-colors ${
-                  component.underline
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300'
-                }`}
-              >
-                Underline
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Conditional Display */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-            Show When
-          </label>
-          <select
-            value={component.showIf || ''}
-            onChange={(e) => onUpdate({ showIf: e.target.value || undefined })}
-            className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-          >
-            {CONDITION_OPTIONS.map(option => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+    <div className="grid grid-cols-2 gap-4">
+      {part.type === 'text' && (
+        <Field label={t('editor.text')} className="col-span-2">
+          <Textarea rows={2} value={part.content ?? ''} onChange={(e) => onChange({ content: e.target.value })} />
+        </Field>
+      )}
+      {part.type === 'field' && (
+        <Field label={t('editor.field')} className="col-span-2" hint={t('editor.fieldHint')}>
+          <Select value={part.field ?? ''} onChange={(e) => onChange({ field: e.target.value as ReceiptComponent['field'] })}>
+            {Object.entries(FIELD_GROUPS).map(([group, fields]) => (
+              <optgroup key={group} label={t(`fieldGroup.${group}`)}>
+                {fields.map((f) => <option key={f} value={f}>{t(`field.${f}`)}</option>)}
+              </optgroup>
             ))}
-          </select>
+          </Select>
+        </Field>
+      )}
+      {part.type === 'logo' && (
+        <div className="col-span-2 flex flex-wrap items-center gap-2">
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => { void chooseLogo(e.target.files?.[0]); e.target.value = ''; }} />
+          <Button icon={Image} onClick={() => file.current?.click()}>{part.content ? t('editor.changeLogo') : t('editor.chooseLogo')}</Button>
+          {part.content && <Button variant="danger-ghost" onClick={() => onChange({ content: undefined })}>{t('editor.removeLogo')}</Button>}
+          <p className="w-full text-sm text-ink-faint">{t('editor.logoHint')}</p>
         </div>
-      </div>
+      )}
+      {part.type === 'spacer' && (
+        <Field label={t('editor.height')} hint={t('editor.heightHint')}>
+          <Input
+            inputMode="numeric"
+            value={height}
+            onChange={(e) => {
+              const typed = e.target.value.replace(/\D/g, '');
+              setHeight(typed);
+              if (Number(typed) >= 2 && Number(typed) <= 80) onChange({ height: Number(typed) });
+            }}
+            onBlur={() => setHeight(String(part.height ?? 10))}
+          />
+        </Field>
+      )}
+      {ALIGNABLE.includes(part.type) && (
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-ink">{t('editor.alignment')}</p>
+          <Segmented
+            label={t('editor.alignment')}
+            size="lg"
+            value={part.alignment ?? 'left'}
+            onChange={(alignment) => onChange({ alignment })}
+            options={[{ value: 'left', label: t('editor.left') }, { value: 'center', label: t('editor.center') }, { value: 'right', label: t('editor.right') }]}
+          />
+        </div>
+      )}
+      {TEXT_LIKE.includes(part.type) && (
+        <>
+          <Field label={t('editor.size')}>
+            <Select value={part.fontSize ?? 'normal'} onChange={(e) => onChange({ fontSize: e.target.value as ReceiptComponent['fontSize'] })}>
+              {(['small', 'normal', 'large', 'xlarge'] as const).map((s) => <option key={s} value={s}>{t(`editor.sizes.${s}`)}</option>)}
+            </Select>
+          </Field>
+          <fieldset className="col-span-2 flex flex-wrap gap-x-6 gap-y-2">
+            <legend className="mb-1.5 text-sm font-medium text-ink">{t('editor.style')}</legend>
+            {(['bold', 'italic', 'underline'] as const).map((style) => (
+              <label key={style} className="flex min-h-8 items-center gap-2 text-sm text-ink">
+                <input type="checkbox" className="h-4 w-4 accent-accent" checked={Boolean(part[style])} onChange={(e) => onChange({ [style]: e.target.checked })} />
+                {t(`editor.${style}`)}
+              </label>
+            ))}
+          </fieldset>
+        </>
+      )}
+      <Field label={t('editor.showWhen')}>
+        <Select value={part.showIf ?? ''} onChange={(e) => onChange({ showIf: (e.target.value || undefined) as ReceiptComponent['showIf'] })}>
+          <option value="">{t('condition.always')}</option>
+          {CONDITIONS.map((c) => <option key={c} value={c}>{t(`condition.${c}`)}</option>)}
+        </Select>
+      </Field>
     </div>
   );
 };

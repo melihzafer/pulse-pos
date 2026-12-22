@@ -1,454 +1,169 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  FileText,
-  Search,
-  Filter,
-  Calendar,
-  User,
-  Clock,
-  Loader2,
-  ChevronLeft,
-  ChevronRight,
-  LogIn,
-  LogOut,
-  Edit,
-  Trash2,
-  Plus,
-  Shield,
-  DollarSign,
-  Package,
-  ShoppingCart,
-  RefreshCw,
-} from 'lucide-react';
-import { AuthService, LocalActivityLog, LocalUser } from '@pulse/core-logic';
+import React, { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useTranslation } from 'react-i18next';
+import { History } from 'lucide-react';
+import { ActivityLogActionSchema, AuthService, db, useSettingsStore, type LocalActivityLog } from '@pulse/core-logic';
+import { Button, Card, EmptyState, Field, Input, Page, SearchInput, Select, SkeletonRows } from '../../components/ui';
 import { RequirePermission } from '../../components/RequirePermission';
+import { formatTime, toDateInput } from '../../lib/format';
+import type { ScreenProps } from '../../lib/navigation';
+import { weekdayDate } from './shared';
 
-const ACTION_ICONS: Record<string, React.ReactNode> = {
-  login: <LogIn className="w-4 h-4" />,
-  logout: <LogOut className="w-4 h-4" />,
-  create: <Plus className="w-4 h-4" />,
-  update: <Edit className="w-4 h-4" />,
-  delete: <Trash2 className="w-4 h-4" />,
-  sale: <ShoppingCart className="w-4 h-4" />,
-  refund: <RefreshCw className="w-4 h-4" />,
-  inventory_adjust: <Package className="w-4 h-4" />,
-  permission_change: <Shield className="w-4 h-4" />,
-  payment: <DollarSign className="w-4 h-4" />,
-};
+const PAGE_SIZE = 100;
+/** Actions that undo or remove something stand out from the rest */
+const ATTENTION = ['delete', 'void', 'refund', 'price_override'];
+const NO_FILTERS = { person: '', action: '', type: '', from: '', to: '', search: '' };
 
-const ACTION_COLORS: Record<string, string> = {
-  login: 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400',
-  logout: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
-  create: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400',
-  update: 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400',
-  delete: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
-  sale: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400',
-  refund: 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400',
-  inventory_adjust: 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400',
-  permission_change: 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400',
-  payment: 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400',
-};
+export const ActivityLogViewer: React.FC<Partial<ScreenProps>> = () => (
+  <RequirePermission permission={['settings.users', 'reports.view']} showAccessDenied>
+    <Log />
+  </RequirePermission>
+);
 
-const ENTITY_TYPES = [
-  { value: '', label: 'All Types' },
-  { value: 'user', label: 'Users' },
-  { value: 'sale', label: 'Sales' },
-  { value: 'inventory', label: 'Inventory' },
-  { value: 'customer', label: 'Customers' },
-  { value: 'role', label: 'Roles' },
-  { value: 'settings', label: 'Settings' },
-];
+const Log: React.FC = () => {
+  const { t, i18n } = useTranslation('staff');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const filtered = Object.values(filters).some(Boolean);
 
-const ACTIONS = [
-  { value: '', label: 'All Actions' },
-  { value: 'login', label: 'Login' },
-  { value: 'logout', label: 'Logout' },
-  { value: 'create', label: 'Create' },
-  { value: 'update', label: 'Update' },
-  { value: 'delete', label: 'Delete' },
-  { value: 'sale', label: 'Sale' },
-  { value: 'refund', label: 'Refund' },
-];
+  const set = (key: keyof typeof NO_FILTERS) => (value: string) => {
+    setFilters((f) => ({ ...f, [key]: value }));
+    setLimit(PAGE_SIZE);
+  };
 
-const ITEMS_PER_PAGE = 50;
+  const people = useLiveQuery(async () => {
+    // Deleted people stay here: their past actions still need a name
+    const [cashiers, users] = await Promise.all([db.cashiers.toArray(), db.users.toArray()]);
+    return new Map([...cashiers, ...users].map((p) => [p.id, p.full_name || p.username]));
+  }, []);
+  const types = useLiveQuery(async () => (await db.activity_logs.orderBy('entity_type').uniqueKeys()).map(String), []);
 
-export const ActivityLogViewer: React.FC = () => {
-  const [logs, setLogs] = useState<LocalActivityLog[]>([]);
-  const [users, setUsers] = useState<LocalUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterUserId, setFilterUserId] = useState('');
-  const [filterAction, setFilterAction] = useState('');
-  const [filterEntityType, setFilterEntityType] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showFilters, setShowFilters] = useState(false);
+  const words = useMemo(() => ({
+    person: (id: string) => people?.get(id) ?? t('log.unknownPerson'),
+    action: (action: string) => t(`action.${action}`),
+    type: (type: string) => t(`type.${type}`, { defaultValue: type.replace(/_/g, ' ') }),
+    details: (log: LocalActivityLog) => {
+      // Sign-in lines are written by the core in English
+      if (log.entity_type === 'failed_login' || log.action === 'logout') return '';
+      if (log.action === 'login' && log.entity_type === 'user') return t(log.details?.includes('password') ? 'log.withPassword' : 'log.withPin');
+      return log.details ?? '';
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the language changes what t returns
+  }), [people, t, i18n.language]);
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [logsData, usersData] = await Promise.all([
-        AuthService.getActivityLogs({
-          limit: 500,
-          userId: filterUserId || undefined,
-          action: filterAction || undefined,
-          entityType: filterEntityType || undefined,
-          startDate: dateFrom ? new Date(dateFrom) : undefined,
-          endDate: dateTo ? new Date(dateTo + 'T23:59:59') : undefined,
-        }),
-        AuthService.getAllUsers(),
-      ]);
-      setLogs(logsData);
-      setUsers(usersData);
-      setCurrentPage(1);
-    } catch (error) {
-      console.error('Failed to load activity logs:', error);
-    } finally {
-      setLoading(false);
+  const page = useLiveQuery(() => {
+    const needle = filters.search.trim().toLocaleLowerCase();
+    return AuthService.getActivityPage({
+      workspaceId,
+      userId: filters.person,
+      action: filters.action,
+      entityType: filters.type,
+      from: filters.from ? new Date(`${filters.from}T00:00:00`).toISOString() : undefined,
+      to: filters.to ? new Date(`${filters.to}T23:59:59.999`).toISOString() : undefined,
+      matches: needle
+        ? (log) => [words.person(log.user_id), words.action(log.action), words.type(log.entity_type), words.details(log)].join(' ').toLocaleLowerCase().includes(needle)
+        : undefined,
+      limit,
+    });
+  }, [workspaceId, filters, limit, words]);
+
+  const days = useMemo(() => {
+    const grouped = new Map<string, LocalActivityLog[]>();
+    for (const log of page?.rows ?? []) {
+      const day = toDateInput(new Date(log.created_at));
+      grouped.set(day, [...(grouped.get(day) ?? []), log]);
     }
-  }, [filterUserId, filterAction, filterEntityType, dateFrom, dateTo]);
+    return [...grouped];
+  }, [page]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const getUserName = (userId: string) => {
-    const user = users.find(u => u.id === userId);
-    return user ? user.full_name : 'Unknown User';
-  };
-
-  // Filter logs by search term
-  const filteredLogs = logs.filter(log => {
-    if (!searchTerm) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      log.action.toLowerCase().includes(term) ||
-      log.entity_type.toLowerCase().includes(term) ||
-      getUserName(log.user_id).toLowerCase().includes(term) ||
-      (log.entity_id?.toLowerCase().includes(term) ?? false)
-    );
-  });
-
-  // Pagination
-  const totalPages = Math.ceil(filteredLogs.length / ITEMS_PER_PAGE);
-  const paginatedLogs = filteredLogs.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
-
-  const clearFilters = () => {
-    setFilterUserId('');
-    setFilterAction('');
-    setFilterEntityType('');
-    setDateFrom('');
-    setDateTo('');
-    setSearchTerm('');
-  };
-
-  const hasActiveFilters = filterUserId || filterAction || filterEntityType || dateFrom || dateTo;
+  const names = [...(people ?? [])].sort((a, b) => a[1].localeCompare(b[1]));
 
   return (
-    <RequirePermission permission={['admin.users', 'reports.view']} showAccessDenied>
-      <div className="flex flex-col h-full bg-gray-50 dark:bg-zinc-900">
-        {/* Header */}
-        <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg shadow-indigo-500/20">
-                <FileText className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-gray-900 dark:text-white">Activity Log</h1>
-                <p className="text-sm text-gray-600 dark:text-zinc-400">
-                  Track all system activities and changes
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-colors ${
-                showFilters || hasActiveFilters
-                  ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'
-                  : 'bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-600'
-              }`}
-            >
-              <Filter className="w-5 h-5" />
-              <span className="font-medium">Filters</span>
-              {hasActiveFilters && (
-                <span className="w-2 h-2 bg-indigo-500 rounded-full" />
-              )}
-            </button>
-          </div>
-
-          {/* Search */}
-          <div className="mt-4 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search activities..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-zinc-700 border-0 rounded-xl text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-zinc-400 focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          {/* Filters Panel */}
-          {showFilters && (
-            <div className="mt-4 p-4 bg-gray-50 dark:bg-zinc-700/50 rounded-xl">
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
-                    User
-                  </label>
-                  <select
-                    value={filterUserId}
-                    onChange={(e) => setFilterUserId(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
-                  >
-                    <option value="">All Users</option>
-                    {users.map(user => (
-                      <option key={user.id} value={user.id}>
-                        {user.full_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
-                    Action
-                  </label>
-                  <select
-                    value={filterAction}
-                    onChange={(e) => setFilterAction(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
-                  >
-                    {ACTIONS.map(action => (
-                      <option key={action.value} value={action.value}>{action.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
-                    Entity Type
-                  </label>
-                  <select
-                    value={filterEntityType}
-                    onChange={(e) => setFilterEntityType(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
-                  >
-                    {ENTITY_TYPES.map(type => (
-                      <option key={type.value} value={type.value}>{type.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
-                    From Date
-                  </label>
-                  <input
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">
-                    To Date
-                  </label>
-                  <input
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm text-gray-900 dark:text-white"
-                  />
-                </div>
-              </div>
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFilters}
-                  className="mt-3 text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
-                >
-                  Clear all filters
-                </button>
-              )}
-            </div>
-          )}
+    <Page
+      title={t('log.title')}
+      actions={filtered ? <Button variant="ghost" onClick={() => { setFilters(NO_FILTERS); setLimit(PAGE_SIZE); }}>{t('clearFilters')}</Button> : undefined}
+      toolbar={
+        <div className="grid w-full grid-cols-3 gap-3 xl:grid-cols-6">
+          <Field label={t('log.search')}>
+            <SearchInput value={filters.search} onChange={set('search')} />
+          </Field>
+          <Field label={t('log.who')}>
+            <Select value={filters.person} onChange={(e) => set('person')(e.target.value)}>
+              <option value="">{t('log.anyone')}</option>
+              {names.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('log.what')}>
+            <Select value={filters.action} onChange={(e) => set('action')(e.target.value)}>
+              <option value="">{t('log.anyAction')}</option>
+              {ActivityLogActionSchema.options.map((a) => <option key={a} value={a}>{words.action(a)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('log.item')}>
+            <Select value={filters.type} onChange={(e) => set('type')(e.target.value)}>
+              <option value="">{t('log.anyItem')}</option>
+              {types?.map((type) => <option key={type} value={type}>{words.type(type)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('log.from')}>
+            <Input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from')(e.target.value)} />
+          </Field>
+          <Field label={t('log.to')}>
+            <Input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to')(e.target.value)} />
+          </Field>
         </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-auto scrollbar-thin p-6">
-          {loading ? (
-            <div className="flex items-center justify-center h-64">
-              <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
-            </div>
-          ) : filteredLogs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64 text-center">
-              <FileText className="w-16 h-16 text-gray-300 dark:text-zinc-600 mb-4" />
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                No activities found
-              </h3>
-              <p className="text-gray-600 dark:text-zinc-400">
-                {hasActiveFilters ? 'Try adjusting your filters' : 'Activity will appear here as actions are performed'}
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Results Count */}
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm text-gray-500 dark:text-zinc-400">
-                  Showing {paginatedLogs.length} of {filteredLogs.length} activities
-                </p>
-              </div>
-
-              {/* Timeline */}
-              <div className="space-y-3">
-                {paginatedLogs.map((log, index) => {
-                  const prevLog = paginatedLogs[index - 1];
-                  const showDateHeader = !prevLog || 
-                    new Date(log.created_at).toDateString() !== new Date(prevLog.created_at).toDateString();
-
-                  return (
-                    <React.Fragment key={log.id}>
-                      {showDateHeader && (
-                        <div className="flex items-center gap-3 py-2">
-                          <Calendar className="w-4 h-4 text-gray-400" />
-                          <span className="text-sm font-medium text-gray-500 dark:text-zinc-400">
-                            {formatDateHeader(new Date(log.created_at))}
-                          </span>
-                          <div className="flex-1 h-px bg-gray-200 dark:bg-zinc-700" />
-                        </div>
-                      )}
-                      <ActivityLogItem
-                        log={log}
-                        userName={getUserName(log.user_id)}
-                      />
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-6">
-                  <button
-                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <span className="text-sm text-gray-600 dark:text-zinc-400">
-                    Page {currentPage} of {totalPages}
-                  </span>
-                  <button
-                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </RequirePermission>
-  );
-};
-
-interface ActivityLogItemProps {
-  log: LocalActivityLog;
-  userName: string;
-}
-
-const ActivityLogItem: React.FC<ActivityLogItemProps> = ({ log, userName }) => {
-  const [expanded, setExpanded] = useState(false);
-  const iconColorClass = ACTION_COLORS[log.action] || 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400';
-  const icon = ACTION_ICONS[log.action] || <FileText className="w-4 h-4" />;
-
-  return (
-    <div 
-      className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 hover:shadow-md transition-shadow cursor-pointer"
-      onClick={() => setExpanded(!expanded)}
+      }
     >
-      <div className="flex items-center gap-4">
-        {/* Icon */}
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${iconColorClass}`}>
-          {icon}
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-medium text-gray-900 dark:text-white">
-              {userName}
-            </span>
-            <span className="text-gray-500 dark:text-zinc-400">
-              {formatAction(log.action)}
-            </span>
-            {log.entity_type && (
-              <span className="px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400 rounded">
-                {log.entity_type}
-              </span>
+      <Card padding="none">
+        {!page ? (
+          <SkeletonRows />
+        ) : page.rows.length === 0 ? (
+          filtered ? (
+            <EmptyState icon={History} title={t('log.noMatch')} action={<Button onClick={() => setFilters(NO_FILTERS)}>{t('clearFilters')}</Button>} />
+          ) : (
+            <EmptyState icon={History} title={t('log.empty')} hint={t('log.emptyHint')} />
+          )
+        ) : (
+          <>
+            <table className="w-full border-collapse text-sm">
+              <caption className="sr-only">{t('log.title')}</caption>
+              <thead>
+                <tr className="border-b border-line text-left text-ink-muted">
+                  <th scope="col" className="h-10 px-4 font-medium">{t('log.time')}</th>
+                  <th scope="col" className="px-4 font-medium">{t('log.who')}</th>
+                  <th scope="col" className="px-4 font-medium">{t('log.what')}</th>
+                  <th scope="col" className="px-4 font-medium">{t('log.item')}</th>
+                  <th scope="col" className="px-4 font-medium">{t('log.details')}</th>
+                </tr>
+              </thead>
+              {days.map(([day, logs]) => (
+                <tbody key={day} className="divide-y divide-line border-b border-line last:border-b-0">
+                  <tr className="bg-surface-sunken">
+                    <th scope="rowgroup" colSpan={5} className="h-9 px-4 text-left font-semibold text-ink">{weekdayDate(`${day}T12:00:00`, true)}</th>
+                  </tr>
+                  {logs.map((log) => (
+                    <tr key={log.id} className="align-top">
+                      <td className="w-px whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-muted">{formatTime(log.created_at)}</td>
+                      <td className="w-40 px-4 py-2.5 font-medium text-ink">{words.person(log.user_id)}</td>
+                      <td className={`w-44 px-4 py-2.5 ${ATTENTION.includes(log.action) || log.entity_type === 'failed_login' ? 'text-bad' : 'text-ink'}`}>
+                        {log.entity_type === 'failed_login' ? t('log.failedSignIn') : words.action(log.action)}
+                      </td>
+                      <td className="w-36 px-4 py-2.5 text-ink-muted">{log.entity_type === 'failed_login' ? words.type('user') : words.type(log.entity_type)}</td>
+                      <td className="break-words px-4 py-2.5 text-ink-muted">{words.details(log)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+            {page.hasMore && (
+              <div className="border-t border-line p-3 text-center">
+                <Button size="sm" variant="ghost" onClick={() => setLimit((n) => n + PAGE_SIZE)}>{t('log.loadMore')}</Button>
+              </div>
             )}
-          </div>
-          <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 dark:text-zinc-500">
-            <span className="flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" />
-              {new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </span>
-            {log.entity_id && (
-              <span className="flex items-center gap-1">
-                <User className="w-3.5 h-3.5" />
-                ID: {log.entity_id.slice(0, 8)}...
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Expanded Details */}
-      {expanded && log.details && (
-        <div className="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-700">
-          <p className="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-2">Details</p>
-          <pre className="text-xs bg-gray-50 dark:bg-zinc-700/50 rounded-lg p-3 overflow-x-auto text-gray-700 dark:text-zinc-300">
-            {log.details}
-          </pre>
-        </div>
-      )}
-    </div>
+          </>
+        )}
+      </Card>
+    </Page>
   );
 };
-
-function formatDateHeader(date: Date): string {
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  if (date.toDateString() === today.toDateString()) {
-    return 'Today';
-  } else if (date.toDateString() === yesterday.toDateString()) {
-    return 'Yesterday';
-  } else {
-    return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  }
-}
-
-function formatAction(action: string): string {
-  const actionMap: Record<string, string> = {
-    login: 'logged in',
-    logout: 'logged out',
-    create: 'created',
-    update: 'updated',
-    delete: 'deleted',
-    sale: 'completed a sale',
-    refund: 'processed a refund',
-    inventory_adjust: 'adjusted inventory',
-    permission_change: 'changed permissions',
-    payment: 'processed payment',
-  };
-  return actionMap[action] || action;
-}

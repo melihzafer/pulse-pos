@@ -1,82 +1,192 @@
-import { db } from '../database/dexieDb';
-import type { Location } from '../types';
+import { db, type LocalLocation, type LocalSale } from '../database/dexieDb';
+import type { Location, SaleItem } from '../types';
+import { includedTax, roundMoney, sumMoney } from '../utils/money';
 
-export class LocationService {
-  /**
-   * Get all active locations for a workspace
-   */
-  static async getAllLocations(workspaceId: string): Promise<Location[]> {
-    return await db.locations
-      .where('workspace_id')
-      .equals(workspaceId)
-      .and(loc => loc.is_active === true)
-      .toArray();
+export type LocationErrorCode =
+  | 'NAME_REQUIRED' | 'NAME_TAKEN' | 'NOT_FOUND' | 'LAST_LOCATION' | 'THIS_TILL' | 'HAS_OPEN_TRANSFERS' | 'HAS_STOCK';
+
+export class LocationError extends Error {
+  constructor(readonly code: LocationErrorCode) {
+    super(code);
+    this.name = 'LocationError';
   }
+}
 
-  /**
-   * Get a location by ID
-   */
-  static async getLocationById(locationId: string): Promise<Location | undefined> {
-    return await db.locations.get(locationId);
-  }
+export interface LocationInput {
+  id?: string;
+  name: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+}
 
-  /**
-   * Create a new location
-   */
-  static async createLocation(location: Omit<Location, 'id' | 'created_at'>): Promise<string> {
-    const newLocation: Location = {
-      id: crypto.randomUUID(),
-      ...location,
-      created_at: new Date().toISOString(),
+export interface LocationFigures {
+  location: Location;
+  salesCount: number;
+  /** What customers paid for goods, VAT included, before refunds */
+  sales: number;
+  refunds: number;
+  /** VAT inside sales minus refunds */
+  tax: number;
+  /** sales - refunds - tax: what profit is worked out from */
+  netRevenue: number;
+  /** Cost of the goods that left, minus those returned to the shelf */
+  cost: number;
+  profit: number;
+}
+
+const byAge = (a: Location, b: Location) => (a.created_at ?? '').localeCompare(b.created_at ?? '');
+const ofWorkspace = (workspaceId: string) => db.locations.where('workspace_id').equals(workspaceId).filter((l) => !l._deleted);
+const lineTotal = (item: SaleItem) => item.price_snapshot * item.quantity - (item.discount ?? 0);
+
+export const LocationService = {
+  /** Every location, deactivated ones included, oldest first */
+  async listLocations(workspaceId: string): Promise<Location[]> {
+    return (await ofWorkspace(workspaceId).toArray()).sort(byAge);
+  },
+
+  /** The locations in use */
+  async getAllLocations(workspaceId: string): Promise<Location[]> {
+    return (await LocationService.listLocations(workspaceId)).filter((l) => l.is_active);
+  },
+
+  /** The location this computer stands in: the chosen one while it is in use, else the first */
+  async getTillLocation(workspaceId: string, chosenId?: string): Promise<Location> {
+    if (chosenId) {
+      const chosen = await db.locations.get(chosenId);
+      if (chosen && chosen.is_active && !chosen._deleted && chosen.workspace_id === workspaceId) return chosen;
+    }
+    return LocationService.getOrCreateDefaultLocation(workspaceId);
+  },
+
+  /** Adds or changes a location. Names are unique, so lists and reports stay readable. */
+  async saveLocation(workspaceId: string, input: LocationInput): Promise<Location> {
+    const name = input.name.trim();
+    if (!name) throw new LocationError('NAME_REQUIRED');
+    const details = {
+      name,
+      address: input.address?.trim() || undefined,
+      phone: input.phone?.trim() || undefined,
+      email: input.email?.trim() || undefined,
     };
-
-    await db.locations.add({
-      ...newLocation,
-      _synced: false,
-      _dirty: true,
+    return db.transaction('rw', db.locations, async () => {
+      const all = await ofWorkspace(workspaceId).toArray();
+      if (all.some((l) => l.id !== input.id && l.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        throw new LocationError('NAME_TAKEN');
+      }
+      const now = new Date().toISOString();
+      const existing = input.id ? all.find((l) => l.id === input.id) : undefined;
+      if (input.id && !existing) throw new LocationError('NOT_FOUND');
+      const location: LocalLocation = existing
+        ? { ...existing, ...details, currency: 'EUR', updated_at: now, _synced: false, _dirty: true }
+        : {
+          id: crypto.randomUUID(), workspace_id: workspaceId, ...details,
+          timezone: 'Europe/Sofia', currency: 'EUR', is_active: true, created_at: now, _synced: false, _dirty: true,
+        };
+      await db.locations.put(location);
+      return location;
     });
-
-    return newLocation.id;
-  }
+  },
 
   /**
-   * Update an existing location
+   * Takes a location out of use. Its past sales stay in the reports. Refused for the last one,
+   * for the one this computer stands in, and while stock or unfinished transfers are tied to it.
    */
-  static async updateLocation(locationId: string, updates: Partial<Location>): Promise<void> {
-    await db.locations.update(locationId, {
-      ...updates,
-      updated_at: new Date().toISOString(),
-      _dirty: true,
+  async deactivateLocation(workspaceId: string, locationId: string, tillId: string): Promise<void> {
+    await db.transaction('rw', [db.locations, db.stock_transfers, db.location_stock, db.products, db.product_variants], async () => {
+      const all = await ofWorkspace(workspaceId).toArray();
+      const location = all.find((l) => l.id === locationId);
+      if (!location) throw new LocationError('NOT_FOUND');
+      if (!all.some((l) => l.id !== locationId && l.is_active)) throw new LocationError('LAST_LOCATION');
+      if (locationId === tillId) throw new LocationError('THIS_TILL');
+      const open = await db.stock_transfers.where('workspace_id').equals(workspaceId)
+        .filter((t) => ['requested', 'approved', 'shipped'].includes(t.status)
+          && (t.from_location_id === locationId || t.to_location_id === locationId))
+        .count();
+      if (open > 0) throw new LocationError('HAS_OPEN_TRANSFERS');
+      const held = await db.location_stock.where('location_id').equals(locationId).filter((r) => r.quantity !== 0).toArray();
+      // Only stock a transfer can still take out stands in the way, not that of hidden or deleted products
+      for (const row of held) {
+        const product = await db.products.get(row.product_id);
+        if (!product || product._deleted) continue;
+        const sold = await db.product_variants.where('product_id').equals(row.product_id)
+          .filter((v) => !v._deleted && v.is_active !== false).toArray();
+        if (row.variant_id ? sold.some((v) => v.id === row.variant_id) : sold.length === 0) throw new LocationError('HAS_STOCK');
+      }
+      await db.locations.update(locationId, { is_active: false, updated_at: new Date().toISOString(), _synced: false, _dirty: true });
     });
-  }
+  },
+
+  async activateLocation(locationId: string): Promise<void> {
+    await db.locations.update(locationId, { is_active: true, updated_at: new Date().toISOString(), _synced: false, _dirty: true });
+  },
 
   /**
-   * Deactivate a location (soft delete)
+   * Sales, refunds, VAT and cost per location between two moments. Refunds count in the period
+   * they were made. Gift cards sold are money in advance and are left out. Sales stored before
+   * locations existed count for the first one.
    */
-  static async deactivateLocation(locationId: string): Promise<void> {
-    await db.locations.update(locationId, {
-      is_active: false,
-      updated_at: new Date().toISOString(),
-      _dirty: true,
+  async getFigures(workspaceId: string, from: Date, to: Date, fallbackTaxRate = 20): Promise<LocationFigures[]> {
+    const locations = await LocationService.listLocations(workspaceId);
+    if (locations.length === 0) return [];
+    const figures = new Map(locations.map((location) => [location.id, {
+      location, salesCount: 0, sales: 0, refunds: 0, tax: 0, netRevenue: 0, cost: 0, profit: 0,
+    }]));
+    const rowFor = (id?: string) => figures.get(id ?? '') ?? figures.get(locations[0].id);
+    const inPeriod = (row: { workspace_id?: string }) => (row.workspace_id ?? workspaceId) === workspaceId;
+
+    const sales: LocalSale[] = await db.sales.where('created_at').between(from.toISOString(), to.toISOString(), true, true)
+      .filter((s) => inPeriod(s) && s.status !== 'void').toArray();
+    const withoutLines = sales.filter((s) => !s.items?.length).map((s) => s.id);
+    const lines = withoutLines.length ? await db.sale_items.where('sale_id').anyOf(withoutLines).toArray() : [];
+    for (const sale of sales) {
+      const row = rowFor(sale.location_id);
+      if (!row) continue;
+      const items = sale.items?.length ? sale.items : lines.filter((l) => l.sale_id === sale.id);
+      const goods = roundMoney(sale.total_amount - sumMoney(items.filter((i) => i.gift_card_number).map(lineTotal)));
+      row.salesCount += 1;
+      row.sales += goods;
+      row.tax += sale.tax_amount ?? includedTax(goods, fallbackTaxRate);
+      row.cost += items.filter((i) => !i.gift_card_number).reduce((sum, i) => sum + (i.cost_snapshot ?? 0) * i.quantity, 0);
+    }
+
+    const returns = await db.returns.where('created_at').between(from.toISOString(), to.toISOString(), true, true)
+      .filter((r) => inPeriod(r) && r.status === 'completed').toArray();
+    const returnItems = returns.length ? await db.return_items.where('return_id').anyOf(returns.map((r) => r.id)).toArray() : [];
+    const originals = await db.sales.bulkGet(returns.map((r) => r.original_sale_id));
+    const soldLines = await db.sale_items.bulkGet(returnItems.map((r) => r.original_sale_item_id));
+    returns.forEach((back, i) => {
+      const row = rowFor(back.location_id ?? originals[i]?.location_id);
+      if (!row) return;
+      row.refunds += back.total_refund;
+      row.tax -= back.tax_amount;
+      returnItems.forEach((item, j) => {
+        // Goods that did not go back on the shelf are still paid for
+        if (item.return_id === back.id && item.restock) row.cost -= (soldLines[j]?.cost_snapshot ?? 0) * item.quantity_returned;
+      });
     });
-  }
+
+    return [...figures.values()].map((row) => {
+      const netRevenue = roundMoney(row.sales - row.refunds - row.tax);
+      const cost = roundMoney(row.cost);
+      return {
+        ...row, sales: roundMoney(row.sales), refunds: roundMoney(row.refunds), tax: roundMoney(row.tax),
+        netRevenue, cost, profit: roundMoney(netRevenue - cost),
+      };
+    });
+  },
 
   /**
    * Get or create default location for workspace
    */
-  static async getOrCreateDefaultLocation(workspaceId: string): Promise<Location> {
-    const locations = await db.locations
-      .where('workspace_id')
-      .equals(workspaceId)
-      .filter(l => !l._deleted)
-      .toArray();
+  async getOrCreateDefaultLocation(workspaceId: string): Promise<Location> {
+    const locations = await ofWorkspace(workspaceId).toArray();
 
     // The oldest open shop, so the answer does not depend on random ids
-    const byAge = locations.sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
-    const existing = byAge.find(l => l.is_active) ?? byAge[0];
+    const sorted = locations.sort(byAge);
+    const existing = sorted.find((l) => l.is_active) ?? sorted[0];
     if (existing) return existing;
 
-    // Create default location
     const defaultLocation: Location = {
       id: crypto.randomUUID(),
       workspace_id: workspaceId,
@@ -94,236 +204,5 @@ export class LocationService {
     });
 
     return defaultLocation;
-  }
-
-  /**
-   * Get stock levels across all locations for a product
-   */
-  static async getProductStockByLocation(productId: string): Promise<Array<{
-    location: Location;
-    stock: number;
-  }>> {
-    const product = await db.products.get(productId);
-    if (!product) return [];
-
-    const locations = await db.locations
-      .where('workspace_id')
-      .equals(product.workspace_id)
-      .and(loc => loc.is_active === true)
-      .toArray();
-
-    // Get products for each location
-    const stockByLocation = await Promise.all(
-      locations.map(async (location) => {
-        const locationProducts = await db.products
-          .where('[workspace_id+location_id]')
-          .equals([product.workspace_id, location.id])
-          .toArray();
-
-        const productAtLocation = locationProducts.find(p => p.id === productId);
-        
-        return {
-          location,
-          stock: productAtLocation?.stock_quantity || 0,
-        };
-      })
-    );
-
-    return stockByLocation;
-  }
-
-  /**
-   * Get location-specific pricing for a product
-   */
-  static async getLocationPricing(locationId: string, productId: string): Promise<number | null> {
-    const pricing = await db.location_pricing
-      .where('[location_id+product_id]')
-      .equals([locationId, productId])
-      .and(p => p.is_active === true)
-      .first();
-
-    return pricing?.sale_price ?? null;
-  }
-
-  /**
-   * Set location-specific pricing for a product
-   */
-  static async setLocationPricing(
-    locationId: string,
-    productId: string,
-    salePrice: number
-  ): Promise<void> {
-    const existing = await db.location_pricing
-      .where('[location_id+product_id]')
-      .equals([locationId, productId])
-      .first();
-
-    if (existing) {
-      await db.location_pricing.update(existing.id, {
-        sale_price: salePrice,
-        is_active: true,
-        updated_at: new Date().toISOString(),
-        _dirty: true,
-      });
-    } else {
-      await db.location_pricing.add({
-        id: crypto.randomUUID(),
-        location_id: locationId,
-        product_id: productId,
-        sale_price: salePrice,
-        is_active: true,
-        created_at: new Date().toISOString(),
-        _synced: false,
-        _dirty: true,
-      });
-    }
-  }
-
-  /**
-   * Remove location-specific pricing
-   */
-  static async removeLocationPricing(locationId: string, productId: string): Promise<void> {
-    const pricing = await db.location_pricing
-      .where('[location_id+product_id]')
-      .equals([locationId, productId])
-      .first();
-
-    if (pricing) {
-      await db.location_pricing.update(pricing.id, {
-        is_active: false,
-        updated_at: new Date().toISOString(),
-        _dirty: true,
-      });
-    }
-  }
-
-  /**
-   * Get sales for a location by date range
-   */
-  static async getLocationSales(locationId: string, period: 'today' | 'week' | 'month'): Promise<any[]> {
-    const now = new Date();
-    let startDate: Date;
-
-    switch (period) {
-      case 'today':
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        break;
-      case 'week':
-        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        break;
-      case 'month':
-        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-        break;
-    }
-
-    const sales = await db.sales
-      .where('location_id')
-      .equals(locationId)
-      .and(sale => sale.created_at ? new Date(sale.created_at) >= startDate : false)
-      .toArray();
-
-    // Get items for each sale
-    const salesWithItems = await Promise.all(
-      sales.map(async (sale) => {
-        const items = await db.sale_items
-          .where('sale_id')
-          .equals(sale.id)
-          .toArray();
-        return { ...sale, items };
-      })
-    );
-
-    return salesWithItems;
-  }
-
-  /**
-   * Get sales for a location within a specific date range
-   */
-  static async getLocationSalesInRange(
-    locationId: string,
-    startDate: string,
-    endDate: string
-  ): Promise<any[]> {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    end.setHours(23, 59, 59, 999); // Include the entire end date
-
-    const sales = await db.sales
-      .where('location_id')
-      .equals(locationId)
-      .and(sale => {
-        if (!sale.created_at) return false;
-        const saleDate = new Date(sale.created_at);
-        return saleDate >= start && saleDate <= end;
-      })
-      .toArray();
-
-    // Get items for each sale
-    const salesWithItems = await Promise.all(
-      sales.map(async (sale) => {
-        const items = await db.sale_items
-          .where('sale_id')
-          .equals(sale.id)
-          .toArray();
-        return { ...sale, items };
-      })
-    );
-
-    return salesWithItems;
-  }
-
-  /**
-   * Get inventory for a location
-   */
-  static async getLocationInventory(locationId: string): Promise<any[]> {
-    return await db.products
-      .where('location_id')
-      .equals(locationId)
-      .toArray();
-  }
-
-  /**
-   * Convert static methods to instance methods for easier component usage
-   */
-  async getAllLocations(workspaceId?: string): Promise<Location[]> {
-    if (workspaceId) {
-      return LocationService.getAllLocations(workspaceId);
-    }
-    // Get all locations across all workspaces
-    return await db.locations
-      .filter(loc => loc.is_active === true)
-      .toArray();
-  }
-
-  async getLocationById(locationId: string): Promise<Location | undefined> {
-    return LocationService.getLocationById(locationId);
-  }
-
-  async createLocation(location: Omit<Location, 'id' | 'created_at'>): Promise<string> {
-    return LocationService.createLocation(location);
-  }
-
-  async updateLocation(locationId: string, updates: Partial<Location>): Promise<void> {
-    return LocationService.updateLocation(locationId, updates);
-  }
-
-  async deactivateLocation(locationId: string): Promise<void> {
-    return LocationService.deactivateLocation(locationId);
-  }
-
-  async getLocationSales(locationId: string, period: 'today' | 'week' | 'month'): Promise<any[]> {
-    return LocationService.getLocationSales(locationId, period);
-  }
-
-  async getLocationSalesInRange(
-    locationId: string,
-    startDate: string,
-    endDate: string
-  ): Promise<any[]> {
-    return LocationService.getLocationSalesInRange(locationId, startDate, endDate);
-  }
-
-  async getLocationInventory(locationId: string): Promise<any[]> {
-    return LocationService.getLocationInventory(locationId);
-  }
-}
+  },
+};

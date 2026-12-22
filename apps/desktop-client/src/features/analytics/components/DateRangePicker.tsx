@@ -1,96 +1,54 @@
-import React, { useState } from 'react';
-import { Calendar } from 'lucide-react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { format, startOfDay, endOfDay, subDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
+import { Input, Segmented, Select } from '../../../components/ui';
+import { toDateInput } from '../../../lib/format';
+import { resolvePeriod, type Period, type PeriodKey } from '../../reports/period';
+
+const ALL: PeriodKey[] = ['today', 'yesterday', '7d', '30d', 'week', 'month', 'year', 'custom'];
+const QUICK: PeriodKey[] = ['today', 'yesterday', '7d', '30d', 'custom'];
 
 interface DateRangePickerProps {
-  value: { start: Date; end: Date };
-  onChange: (range: { start: Date; end: Date }) => void;
+  value: Period;
+  onChange: (period: Period) => void;
+  /** Buttons for the short list, used where the period changes all the time */
+  quick?: boolean;
 }
 
-type Preset = {
-  label: string;
-  getValue: () => { start: Date; end: Date };
-};
+export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChange, quick }) => {
+  const { t } = useTranslation('reports');
+  const label = (key: PeriodKey) => t(`period.${key}`);
 
-export const DateRangePicker: React.FC<DateRangePickerProps> = ({ value, onChange }) => {
-  const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
-
-  const presets: Preset[] = [
-    {
-      label: t('analytics.dateRange.today'),
-      getValue: () => ({ start: startOfDay(new Date()), end: endOfDay(new Date()) }),
-    },
-    {
-      label: t('analytics.dateRange.yesterday'),
-      getValue: () => {
-        const yesterday = subDays(new Date(), 1);
-        return { start: startOfDay(yesterday), end: endOfDay(yesterday) };
-      },
-    },
-    {
-      label: t('analytics.dateRange.last7Days'),
-      getValue: () => ({ start: startOfDay(subDays(new Date(), 6)), end: endOfDay(new Date()) }),
-    },
-    {
-      label: t('analytics.dateRange.last30Days'),
-      getValue: () => ({ start: startOfDay(subDays(new Date(), 29)), end: endOfDay(new Date()) }),
-    },
-    {
-      label: t('analytics.dateRange.thisWeek'),
-      getValue: () => ({ start: startOfWeek(new Date()), end: endOfWeek(new Date()) }),
-    },
-    {
-      label: t('analytics.dateRange.thisMonth'),
-      getValue: () => ({ start: startOfMonth(new Date()), end: endOfMonth(new Date()) }),
-    },
-    {
-      label: t('analytics.dateRange.thisYear'),
-      getValue: () => ({ start: startOfYear(new Date()), end: endOfYear(new Date()) }),
-    },
-  ];
-
-  const handlePresetClick = (preset: Preset) => {
-    onChange(preset.getValue());
-    setIsOpen(false);
+  const pick = (key: PeriodKey) => {
+    if (key !== 'custom') return onChange({ ...value, key });
+    // Custom starts from the dates that were on screen
+    const { from, to } = resolvePeriod(value);
+    onChange({ key, fromDate: toDateInput(from), toDate: toDateInput(to) });
   };
 
   return (
-    <div className="relative">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg hover:bg-gray-50 dark:hover:bg-zinc-700 transition-colors"
-      >
-        <Calendar size={18} className="text-gray-600 dark:text-gray-400" />
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {format(value.start, 'MMM d, yyyy')} - {format(value.end, 'MMM d, yyyy')}
-        </span>
-      </button>
-
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
-          />
-
-          {/* Dropdown */}
-          <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-xl z-50 p-2">
-            <div className="space-y-1">
-              {presets.map((preset) => (
-                <button
-                  key={preset.label}
-                  onClick={() => handlePresetClick(preset)}
-                  className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
+    <div className="flex flex-wrap items-center gap-2">
+      {quick ? (
+        <Segmented label={t('period.label')} value={value.key} onChange={pick} options={QUICK.map((key) => ({ value: key, label: label(key) }))} />
+      ) : (
+        <Select aria-label={t('period.label')} className="!w-auto min-w-40" value={value.key} onChange={(e) => pick(e.target.value as PeriodKey)}>
+          {ALL.map((key) => <option key={key} value={key}>{label(key)}</option>)}
+        </Select>
+      )}
+      {value.key === 'custom' && (
+        <div className="flex items-center gap-2">
+          {(['fromDate', 'toDate'] as const).map((field) => (
+            <Input
+              key={field}
+              type="date"
+              className="!w-auto"
+              aria-label={t(field === 'fromDate' ? 'period.from' : 'period.to')}
+              value={value[field]}
+              max={toDateInput()}
+              // An emptied date field keeps the previous day, the screen never goes blank
+              onChange={(e) => { if (e.target.value) onChange({ ...value, [field]: e.target.value }); }}
+            />
+          ))}
+        </div>
       )}
     </div>
   );

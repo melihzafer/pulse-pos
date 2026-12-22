@@ -1,667 +1,315 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Tag,
-  Barcode,
-  Search,
-  Printer,
-  Settings,
-  Package,
-  Loader2,
-  Check,
-  Plus,
-  Minus,
-  Grid,
-  List,
-} from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Package, Printer, Tags } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
-import { db } from '@pulse/core-logic';
-import type { Product } from '@pulse/core-logic';
-import JsBarcode from 'jsbarcode';
+import { db, useSettingsStore, type Product } from '@pulse/core-logic';
+import { Button, DataTable, EmptyState, Field, Input, Page, Panel, SearchInput, Segmented, Select, type Column } from '../../components/ui';
+import { formatNumber, money } from '../../lib/format';
+import { printPage } from '../../lib/print';
+import type { ScreenProps } from '../../lib/navigation';
+import { HtmlPreview } from './ReceiptPreview';
+import { DEFAULT_LABEL_SETTINGS, fitLabel, LABEL_LIMITS, LABEL_PRESETS, labelCss, renderLabel, type LabelSettings } from './labelHtml';
 
-interface LabelSettings {
-  width: number;  // mm
-  height: number; // mm
-  showBarcode: boolean;
-  showPrice: boolean;
-  showName: boolean;
-  showSku: boolean;
-  fontSize: 'small' | 'medium' | 'large';
-  copies: number;
+const STORAGE_KEY = 'pulse-label-settings';
+const MAX_LABELS = 2000;
+const PX_PER_MM = 96 / 25.4;
+const PREVIEW_HEIGHT = 190;
+
+type Measure = keyof typeof LABEL_LIMITS;
+
+const inRange = (value: number, key: Measure) => Number.isInteger(value) && value >= LABEL_LIMITS[key][0] && value <= LABEL_LIMITS[key][1];
+
+function loadSettings(): LabelSettings {
+  try {
+    const stored: Partial<LabelSettings> = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    const settings = { ...DEFAULT_LABEL_SETTINGS, ...stored };
+    // Older versions could save sizes such as 5040 mm
+    for (const key of ['width', 'height', 'copies'] as const) if (!inRange(settings[key], key)) settings[key] = DEFAULT_LABEL_SETTINGS[key];
+    return settings;
+  } catch {
+    return DEFAULT_LABEL_SETTINGS;
+  }
 }
 
-const DEFAULT_SETTINGS: LabelSettings = {
-  width: 50,
-  height: 25,
-  showBarcode: true,
-  showPrice: true,
-  showName: true,
-  showSku: false,
-  fontSize: 'medium',
-  copies: 1,
-};
+export const LabelPrintingScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate }) => {
+  const { t } = useTranslation('receipts');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const dualCurrency = useSettingsStore((s) => s.enableDualCurrencyDisplay);
+  const products = useLiveQuery(
+    async () => (await db.products.where('workspace_id').equals(workspaceId).toArray()).filter((p) => !p._deleted).sort((a, b) => a.name.localeCompare(b.name)),
+    [workspaceId]
+  );
 
-const LABEL_PRESETS = [
-  { name: 'Small (38×25mm)', width: 38, height: 25 },
-  { name: 'Medium (50×25mm)', width: 50, height: 25 },
-  { name: 'Large (60×40mm)', width: 60, height: 40 },
-  { name: 'Shelf Tag (80×50mm)', width: 80, height: 50 },
-];
-
-export const LabelPrintingScreen: React.FC = () => {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [selectedProducts, setSelectedProducts] = useState<Map<string, number>>(new Map());
-  const [searchTerm, setSearchTerm] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  /** Labels per product, as typed. A product with an entry is selected. */
+  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  const [settings, setSettings] = useState(loadSettings);
+  const [typed, setTyped] = useState(() => ({ width: String(settings.width), height: String(settings.height), copies: String(settings.copies) }));
   const [printing, setPrinting] = useState(false);
-  const [settings, setSettings] = useState<LabelSettings>(DEFAULT_SETTINGS);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [showSettings, setShowSettings] = useState(false);
 
-  useEffect(() => {
-    loadProducts();
-    // Load saved settings
-    const savedSettings = localStorage.getItem('pulse-label-settings');
-    if (savedSettings) {
-      setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) });
-    }
-  }, []);
-
-  const loadProducts = async () => {
-    try {
-      const allProducts = await db.products.toArray();
-      setProducts(allProducts);
-    } catch (error) {
-      console.error('Failed to load products:', error);
-      toast.error('Failed to load products');
-    } finally {
-      setLoading(false);
-    }
+  const change = (updates: Partial<LabelSettings>) => {
+    const next = { ...settings, ...updates };
+    setSettings(next);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   };
 
-  const saveSettings = (newSettings: LabelSettings) => {
-    setSettings(newSettings);
-    localStorage.setItem('pulse-label-settings', JSON.stringify(newSettings));
+  const errorOf = (key: Measure) => inRange(Number(typed[key]), key) ? undefined : t('labels.range', { min: LABEL_LIMITS[key][0], max: LABEL_LIMITS[key][1] });
+  const [touched, setTouched] = useState<ReadonlySet<Measure>>(new Set());
+  const commit = (key: Measure) => {
+    setTouched((s) => new Set(s).add(key));
+    if (inRange(Number(typed[key]), key)) change({ [key]: Number(typed[key]) });
+  };
+  const measure = (key: Measure, label: string) => (
+    <Field label={label} error={touched.has(key) ? errorOf(key) : undefined}>
+      <Input
+        inputMode="numeric"
+        className="tabular-nums"
+        value={typed[key]}
+        onChange={(e) => setTyped((v) => ({ ...v, [key]: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
+        onBlur={() => commit(key)}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(key); }}
+      />
+    </Field>
+  );
+
+  const preset = LABEL_PRESETS.find(([w, h]) => w === settings.width && h === settings.height);
+  const applyPreset = (value: string) => {
+    const [width, height] = value.split('x').map(Number);
+    if (!width || !height) return;
+    setTyped((v) => ({ ...v, width: String(width), height: String(height) }));
+    change({ width, height });
   };
 
-  const filteredProducts = products.filter(product => {
-    if (!searchTerm) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      product.name.toLowerCase().includes(term) ||
-      product.sku?.toLowerCase().includes(term) ||
-      product.barcode?.toLowerCase().includes(term)
-    );
-  });
+  const shown = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    if (!term) return products ?? [];
+    return (products ?? []).filter((p) => [p.name, p.sku, p.barcode].some((v) => v?.toLocaleLowerCase().includes(term)));
+  }, [products, search]);
 
-  const toggleProduct = (productId: string) => {
-    const newSelected = new Map(selectedProducts);
-    if (newSelected.has(productId)) {
-      newSelected.delete(productId);
-    } else {
-      newSelected.set(productId, settings.copies);
-    }
-    setSelectedProducts(newSelected);
-  };
+  const update = (mutate: (next: Map<string, string>) => void) =>
+    setPicked((current) => {
+      const next = new Map(current);
+      mutate(next);
+      return next;
+    });
+  const toggle = (id: string) => update((m) => { if (m.has(id)) m.delete(id); else m.set(id, String(settings.copies)); });
+  const countOf = (value: string | undefined) => Math.min(LABEL_LIMITS.copies[1], Number(value) || 0);
+  const total = [...picked.values()].reduce((sum, v) => sum + countOf(v), 0);
 
-  const updateQuantity = (productId: string, delta: number) => {
-    const newSelected = new Map(selectedProducts);
-    const current = newSelected.get(productId) || 0;
-    const newValue = Math.max(1, current + delta);
-    newSelected.set(productId, newValue);
-    setSelectedProducts(newSelected);
-  };
-
-  const selectAll = () => {
-    const newSelected = new Map<string, number>();
-    filteredProducts.forEach(p => newSelected.set(p.id, settings.copies));
-    setSelectedProducts(newSelected);
-  };
-
-  const clearSelection = () => {
-    setSelectedProducts(new Map());
-  };
-
-  const getTotalLabels = () => {
-    let total = 0;
-    selectedProducts.forEach(qty => total += qty);
-    return total;
-  };
-
-  const generateLabelHTML = (product: Product): string => {
-    const fontSizes = {
-      small: { name: '10px', price: '14px', sku: '8px' },
-      medium: { name: '12px', price: '18px', sku: '10px' },
-      large: { name: '14px', price: '24px', sku: '12px' },
-    };
-    const sizes = fontSizes[settings.fontSize];
-
-    // Generate barcode SVG
-    let barcodeHtml = '';
-    if (settings.showBarcode && product.barcode) {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      try {
-        JsBarcode(svg, product.barcode, {
-          format: 'CODE128',
-          width: 1.5,
-          height: 30,
-          displayValue: true,
-          fontSize: 10,
-          margin: 2,
-        });
-        barcodeHtml = svg.outerHTML;
-      } catch {
-        barcodeHtml = `<div style="font-size: 10px; color: #666;">${product.barcode}</div>`;
-      }
-    }
-
-    return `
-      <div style="
-        width: ${settings.width}mm;
-        height: ${settings.height}mm;
-        padding: 2mm;
-        box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid #ddd;
-        font-family: Arial, sans-serif;
-        page-break-inside: avoid;
-      ">
-        ${settings.showName ? `<div style="font-size: ${sizes.name}; font-weight: bold; text-align: center; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;">${product.name}</div>` : ''}
-        ${settings.showSku && product.sku ? `<div style="font-size: ${sizes.sku}; color: #666; margin-bottom: 2px;">SKU: ${product.sku}</div>` : ''}
-        ${settings.showPrice ? `<div style="font-size: ${sizes.price}; font-weight: bold; margin-bottom: 4px;">${product.sale_price.toFixed(2)} BGN</div>` : ''}
-        ${barcodeHtml}
-      </div>
-    `;
-  };
-
-  const handlePrint = async () => {
-    if (selectedProducts.size === 0) {
-      toast.error('Please select at least one product');
+  // A scanned barcode adds one label and clears the box for the next scan
+  const onScan = (box: HTMLInputElement) => {
+    const code = search.trim();
+    if (!code) return;
+    const match = products?.find((p) => p.barcode === code) ?? (shown.length === 1 ? shown[0] : undefined);
+    if (!match) {
+      box.select(); // the next scan types over the failed one instead of after it
+      if (shown.length === 0) toast.error(t('labels.unknownCode', { code }), { id: 'label-scan' });
       return;
     }
-
-    setPrinting(true);
-    try {
-      // Generate print content
-      let labelsHtml = '';
-      
-      for (const [productId, quantity] of selectedProducts.entries()) {
-        const product = products.find(p => p.id === productId);
-        if (!product) continue;
-        
-        for (let i = 0; i < quantity; i++) {
-          labelsHtml += generateLabelHTML(product);
-        }
-      }
-
-      // Create print window
-      const printWindow = window.open('', '_blank', 'width=800,height=600');
-      if (!printWindow) {
-        toast.error('Please allow popups to print labels');
-        return;
-      }
-
-      printWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Product Labels</title>
-          <style>
-            @media print {
-              body { margin: 0; padding: 0; }
-              @page { margin: 5mm; }
-            }
-            body {
-              display: flex;
-              flex-wrap: wrap;
-              gap: 2mm;
-              padding: 5mm;
-              font-family: Arial, sans-serif;
-            }
-          </style>
-        </head>
-        <body>
-          ${labelsHtml}
-          <script>
-            window.onload = function() {
-              window.print();
-              window.onafterprint = function() { window.close(); };
-            };
-          </script>
-        </body>
-        </html>
-      `);
-      printWindow.document.close();
-
-      toast.success(`Printing ${getTotalLabels()} labels...`);
-    } catch (error) {
-      console.error('Print error:', error);
-      toast.error('Failed to print labels');
-    } finally {
-      setPrinting(false);
-    }
+    update((m) => m.set(match.id, String(m.has(match.id) ? countOf(m.get(match.id)) + 1 : settings.copies)));
+    setSearch('');
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-      </div>
-    );
-  }
+  const texts = { sku: t('labels.sku'), dualCurrency };
+  const css = labelCss(settings);
+
+  const print = async () => {
+    if (!products) return;
+    if (total > MAX_LABELS) {
+      toast.error(t('labels.tooMany', { max: MAX_LABELS }));
+      return;
+    }
+    const html = products.map((p) => renderLabel(p, settings, texts).repeat(countOf(picked.get(p.id)))).join('');
+    setPrinting(true);
+    const result = await printPage({
+      title: t('labels.title'),
+      html,
+      css,
+      paper: settings.paper === 'a4' ? 'A4' : { widthMm: settings.width, heightMm: settings.height },
+    });
+    setPrinting(false);
+    if (result.ok) toast.success(t('labels.sent', { count: total }));
+    else if (!result.cancelled) toast.error(result.message);
+  };
+
+  const sample = products?.find((p) => picked.has(p.id)) ?? shown[0] ?? products?.[0];
+
+  // The first label that has to go without bars, among those about to print
+  const barcodeProblem = useMemo(() => {
+    const printing = products?.filter((p) => picked.has(p.id)) ?? [];
+    for (const product of printing.length ? printing : sample ? [sample] : []) {
+      const { problem } = fitLabel(product, settings, dualCurrency);
+      if (problem) return { problem, name: product.name };
+    }
+    return undefined;
+  }, [products, picked, sample, settings, dualCurrency]);
+
+  // The panel is narrower on small screens, so the preview is scaled to its real box
+  const previewBox = useRef<HTMLDivElement>(null);
+  const [previewWidth, setPreviewWidth] = useState(200);
+  useEffect(() => {
+    const box = previewBox.current;
+    if (!box) return;
+    const observer = new ResizeObserver(([entry]) => setPreviewWidth(entry.contentRect.width - 16));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+  const scale = Math.min(1.6, previewWidth / (settings.width * PX_PER_MM), PREVIEW_HEIGHT / (settings.height * PX_PER_MM));
+
+  const columns: Column<Product>[] = [
+    {
+      key: 'select',
+      header: '',
+      className: 'w-10',
+      cell: (p) => (
+        <input type="checkbox" tabIndex={-1} aria-label={p.name} className="h-4 w-4 accent-accent" checked={picked.has(p.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.id)} />
+      ),
+    },
+    {
+      key: 'name',
+      header: t('labels.product'),
+      sortValue: (p) => p.name,
+      cell: (p) => (
+        <div className="min-w-0">
+          <div className="font-medium">{p.name}</div>
+          <div className="text-ink-faint">{p.barcode ? <span className="font-mono">{p.barcode}</span> : t('labels.noBarcode')}</div>
+          <div className="tabular-nums text-ink-faint xl:hidden">{t('labels.stock')}: {formatNumber(p.stock_quantity ?? 0, 3)}</div>
+        </div>
+      ),
+    },
+    { key: 'price', header: t('labels.price'), align: 'right', sortValue: (p) => p.sale_price, cell: (p) => money(p.sale_price) },
+    { key: 'stock', header: t('labels.stock'), align: 'right', className: 'hidden xl:table-cell', sortValue: (p) => p.stock_quantity, cell: (p) => formatNumber(p.stock_quantity ?? 0, 3) },
+    {
+      key: 'count',
+      header: t('labels.labels'),
+      align: 'right',
+      className: 'w-28',
+      cell: (p) => (
+        <input
+          inputMode="numeric"
+          aria-label={t('labels.countFor', { name: p.name })}
+          className="field-control !w-20 text-right tabular-nums"
+          placeholder="0"
+          value={picked.get(p.id) ?? ''}
+          onClick={(e) => e.stopPropagation()}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => {
+            const value = e.target.value.replace(/\D/g, '').slice(0, 3);
+            // Kept while empty, so a new number can be typed over the old one
+            update((m) => { if (value === '' && !m.has(p.id)) return; m.set(p.id, value); });
+          }}
+          onBlur={() => update((m) => { if (m.has(p.id) && countOf(m.get(p.id)) === 0) m.delete(p.id); })}
+        />
+      ),
+    },
+  ];
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gradient-to-br from-cyan-500 to-teal-600 rounded-xl shadow-lg shadow-cyan-500/20">
-              <Tag className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-gray-900 dark:text-white">Label Printing</h1>
-              <p className="text-sm text-gray-600 dark:text-zinc-400">
-                Print barcode labels and price tags
-              </p>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowSettings(!showSettings)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-                showSettings 
-                  ? 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400'
-                  : 'bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-zinc-400'
-              }`}
-            >
-              <Settings className="w-4 h-4" />
-              <span className="text-sm font-medium">Settings</span>
-            </button>
-            
-            <button
-              onClick={handlePrint}
-              disabled={printing || selectedProducts.size === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors disabled:opacity-50"
-            >
-              {printing ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Printer className="w-4 h-4" />
+    <Page
+      title={t('labels.title')}
+      actions={
+        <Button variant="primary" icon={Printer} loading={printing} disabled={total === 0} onClick={print}>
+          {total > 0 ? t('labels.printCount', { count: total }) : t('labels.print')}
+        </Button>
+      }
+      toolbar={
+        <>
+          <SearchInput className="w-72" value={search} onChange={setSearch} placeholder={t('labels.search')} autoFocus onKeyDown={(e) => { if (e.key === 'Enter') onScan(e.currentTarget); }} />
+          <Button size="sm" disabled={shown.length === 0} onClick={() => update((m) => shown.forEach((p) => { if (!m.has(p.id)) m.set(p.id, String(settings.copies)); }))}>
+            {t('labels.selectAll', { count: shown.length })}
+          </Button>
+          <Button size="sm" disabled={picked.size === 0} title={t('labels.useStockHint')} onClick={() => update((m) => m.forEach((_, id) => {
+            const stock = Math.floor(products?.find((p) => p.id === id)?.stock_quantity ?? 0);
+            m.set(id, String(Math.min(LABEL_LIMITS.copies[1], Math.max(1, stock))));
+          }))}>
+            {t('labels.useStock')}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={picked.size === 0} onClick={() => setPicked(new Map())}>{t('labels.clear')}</Button>
+          {picked.size > 0 && <span className="text-sm text-ink-muted" role="status">{t('labels.selected', { count: picked.size })}</span>}
+        </>
+      }
+    >
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface">
+          <DataTable
+            caption={t('labels.title')}
+            columns={columns}
+            rows={shown}
+            rowKey={(p) => p.id}
+            loading={products === undefined}
+            onRowClick={(p) => toggle(p.id)}
+            empty={products?.length
+              ? <EmptyState icon={Package} title={t('labels.noMatch')} action={<Button onClick={() => setSearch('')}>{t('labels.clearSearch')}</Button>} />
+              : <EmptyState icon={Tags} title={t('labels.empty')} hint={t('labels.emptyHint')} action={onNavigate && <Button variant="primary" onClick={() => onNavigate('inventory', { new: '1' })}>{t('labels.addProduct')}</Button>} />}
+          />
+        </div>
+
+        <div className="sticky top-0 max-h-[calc(100vh-11rem)] w-72 shrink-0 overflow-y-auto rounded-xl xl:w-80">
+        <Panel title={t('labels.label')}>
+          <div className="space-y-4">
+            <div ref={previewBox} className="flex items-center justify-center overflow-hidden rounded-lg bg-surface-sunken" style={{ height: PREVIEW_HEIGHT + 16 }}>
+              {sample && (
+                <div style={{ width: settings.width * PX_PER_MM * scale, height: settings.height * PX_PER_MM * scale }}>
+                  <HtmlPreview
+                    label={t('labels.preview')}
+                    html={renderLabel(sample, settings, texts)}
+                    css={`${css}\n.label { margin: 0; border: 0; }`}
+                    className="shadow-raised"
+                    style={{ width: settings.width * PX_PER_MM, height: settings.height * PX_PER_MM, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+                  />
+                </div>
               )}
-              <span className="font-medium">Print ({getTotalLabels()})</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 flex overflow-hidden">
-        {/* Main Content */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Search & Controls */}
-          <div className="flex-shrink-0 p-4 bg-gray-50 dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-700">
-            <div className="flex items-center gap-4">
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search products by name, SKU, or barcode..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-600 rounded-xl text-gray-900 dark:text-white placeholder-gray-500"
-                />
-              </div>
-              
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={selectAll}
-                  className="px-3 py-2 text-sm text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
-                >
-                  Select All
-                </button>
-                <button
-                  onClick={clearSelection}
-                  className="px-3 py-2 text-sm text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
-                >
-                  Clear
-                </button>
-                <div className="h-6 w-px bg-gray-200 dark:bg-zinc-700" />
-                <div className="flex items-center bg-gray-100 dark:bg-zinc-800 rounded-lg p-1">
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded ${viewMode === 'grid' ? 'bg-white dark:bg-zinc-700 shadow' : ''}`}
-                  >
-                    <Grid className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-white dark:bg-zinc-700 shadow' : ''}`}
-                  >
-                    <List className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
             </div>
-          </div>
 
-          {/* Products */}
-          <div className="flex-1 overflow-y-auto p-4">
-            {viewMode === 'grid' ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                {filteredProducts.map(product => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    selected={selectedProducts.has(product.id)}
-                    quantity={selectedProducts.get(product.id) || 0}
-                    onToggle={() => toggleProduct(product.id)}
-                    onQuantityChange={(delta) => updateQuantity(product.id, delta)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {filteredProducts.map(product => (
-                  <ProductRow
-                    key={product.id}
-                    product={product}
-                    selected={selectedProducts.has(product.id)}
-                    quantity={selectedProducts.get(product.id) || 0}
-                    onToggle={() => toggleProduct(product.id)}
-                    onQuantityChange={(delta) => updateQuantity(product.id, delta)}
-                  />
-                ))}
-              </div>
-            )}
-            
-            {filteredProducts.length === 0 && (
-              <div className="text-center py-12 text-gray-400 dark:text-zinc-500">
-                <Package className="w-16 h-16 mx-auto mb-4 opacity-20" />
-                <p>No products found</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Settings Panel */}
-        {showSettings && (
-          <div className="w-80 bg-white dark:bg-zinc-800 border-l border-gray-200 dark:border-zinc-700 p-6 overflow-y-auto">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Label Settings</h3>
-            
-            <div className="space-y-6">
-              {/* Preset Sizes */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Label Size
-                </label>
-                <div className="space-y-2">
-                  {LABEL_PRESETS.map(preset => (
-                    <button
-                      key={preset.name}
-                      onClick={() => saveSettings({ ...settings, width: preset.width, height: preset.height })}
-                      className={`w-full px-3 py-2 text-left text-sm rounded-lg transition-colors ${
-                        settings.width === preset.width && settings.height === preset.height
-                          ? 'bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400'
-                          : 'bg-gray-50 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-600'
-                      }`}
-                    >
-                      {preset.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Custom Size */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Custom Size
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Width (mm)</label>
-                    <input
-                      type="number"
-                      value={settings.width}
-                      onChange={(e) => saveSettings({ ...settings, width: parseInt(e.target.value) || 50 })}
-                      min={20}
-                      max={100}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 dark:text-zinc-400 mb-1">Height (mm)</label>
-                    <input
-                      type="number"
-                      value={settings.height}
-                      onChange={(e) => saveSettings({ ...settings, height: parseInt(e.target.value) || 25 })}
-                      min={15}
-                      max={80}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Show Options */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Display Options
-                </label>
-                <div className="space-y-2">
-                  {[
-                    { key: 'showName', label: 'Product Name' },
-                    { key: 'showPrice', label: 'Price' },
-                    { key: 'showBarcode', label: 'Barcode' },
-                    { key: 'showSku', label: 'SKU' },
-                  ].map(option => (
-                    <label key={option.key} className="flex items-center gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings[option.key as keyof LabelSettings] as boolean}
-                        onChange={(e) => saveSettings({ ...settings, [option.key]: e.target.checked })}
-                        className="w-4 h-4 text-cyan-600 rounded border-gray-300 focus:ring-cyan-500"
-                      />
-                      <span className="text-sm text-gray-700 dark:text-zinc-300">{option.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Font Size */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Font Size
-                </label>
-                <select
-                  value={settings.fontSize}
-                  onChange={(e) => saveSettings({ ...settings, fontSize: e.target.value as LabelSettings['fontSize'] })}
-                  className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-                >
-                  <option value="small">Small</option>
-                  <option value="medium">Medium</option>
-                  <option value="large">Large</option>
-                </select>
-              </div>
-
-              {/* Default Copies */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Default Copies
-                </label>
-                <input
-                  type="number"
-                  value={settings.copies}
-                  onChange={(e) => saveSettings({ ...settings, copies: Math.max(1, parseInt(e.target.value) || 1) })}
-                  min={1}
-                  max={100}
-                  className="w-full px-3 py-2 bg-gray-50 dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 rounded-lg text-sm"
-                />
-              </div>
-
-              {/* Preview */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                  Label Preview
-                </label>
-                <div className="border border-gray-200 dark:border-zinc-700 rounded-lg p-4 bg-white flex justify-center">
-                  <div 
-                    style={{
-                      width: `${settings.width * 2}px`,
-                      height: `${settings.height * 2}px`,
-                      border: '1px solid #ddd',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '4px',
-                      fontSize: settings.fontSize === 'small' ? '8px' : settings.fontSize === 'medium' ? '10px' : '12px',
-                    }}
-                  >
-                    {settings.showName && <div style={{ fontWeight: 'bold' }}>Product Name</div>}
-                    {settings.showSku && <div style={{ fontSize: '80%', color: '#666' }}>SKU: 12345</div>}
-                    {settings.showPrice && <div style={{ fontWeight: 'bold', fontSize: '120%' }}>9.99 BGN</div>}
-                    {settings.showBarcode && (
-                      <div style={{ marginTop: '4px' }}>
-                        <Barcode className="w-12 h-6" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
+            <Field label={t('labels.size')}>
+              <Select value={preset ? `${preset[0]}x${preset[1]}` : 'custom'} onChange={(e) => applyPreset(e.target.value)}>
+                {LABEL_PRESETS.map(([w, h]) => <option key={`${w}x${h}`} value={`${w}x${h}`}>{t('labels.dimensions', { width: w, height: h })}</option>)}
+                <option value="custom" disabled={Boolean(preset)}>{t('labels.custom')}</option>
+              </Select>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              {measure('width', t('labels.width'))}
+              {measure('height', t('labels.height'))}
             </div>
+            {barcodeProblem && (
+              <p className="text-sm text-warn" role="status">{t(`labels.${barcodeProblem.problem}`, { name: barcodeProblem.name })}</p>
+            )}
+
+            <fieldset className="grid grid-cols-2 gap-x-3 gap-y-1">
+              <legend className="mb-1.5 text-sm font-medium text-ink">{t('labels.show')}</legend>
+              {(['showName', 'showPrice', 'showBarcode', 'showSku'] as const).map((key) => (
+                <label key={key} className="flex min-h-8 items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" className="h-4 w-4 accent-accent" checked={settings[key]} onChange={(e) => change({ [key]: e.target.checked })} />
+                  {t(`labels.${key}`)}
+                </label>
+              ))}
+            </fieldset>
+
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-ink">{t('labels.textSize')}</p>
+              <Segmented
+                className="flex"
+                label={t('labels.textSize')}
+                value={settings.fontSize}
+                onChange={(fontSize) => change({ fontSize })}
+                options={[{ value: 'small', label: t('labels.small') }, { value: 'medium', label: t('labels.medium') }, { value: 'large', label: t('labels.large') }]}
+              />
+            </div>
+
+            <Field label={t('labels.printOn')} hint={settings.paper === 'a4' ? t('labels.sheetHint') : t('labels.rollHint')}>
+              <Select value={settings.paper} onChange={(e) => change({ paper: e.target.value === 'a4' ? 'a4' : 'roll' })}>
+                <option value="roll">{t('labels.roll')}</option>
+                <option value="a4">{t('labels.sheet')}</option>
+              </Select>
+            </Field>
+
+            {measure('copies', t('labels.copies'))}
           </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
-// Product Card Component
-const ProductCard: React.FC<{
-  product: Product;
-  selected: boolean;
-  quantity: number;
-  onToggle: () => void;
-  onQuantityChange: (delta: number) => void;
-}> = ({ product, selected, quantity, onToggle, onQuantityChange }) => {
-  return (
-    <div
-      className={`relative bg-white dark:bg-zinc-800 rounded-xl border-2 p-4 cursor-pointer transition-all ${
-        selected
-          ? 'border-cyan-500 shadow-lg shadow-cyan-500/10'
-          : 'border-gray-200 dark:border-zinc-700 hover:border-cyan-300 dark:hover:border-cyan-700'
-      }`}
-      onClick={onToggle}
-    >
-      {selected && (
-        <div className="absolute top-2 right-2 w-6 h-6 bg-cyan-500 rounded-full flex items-center justify-center">
-          <Check className="w-4 h-4 text-white" />
-        </div>
-      )}
-      
-      <div className="text-center mb-3">
-        <Package className="w-10 h-10 mx-auto text-gray-300 dark:text-zinc-600" />
-      </div>
-      
-      <h3 className="font-medium text-gray-900 dark:text-white text-sm truncate mb-1">
-        {product.name}
-      </h3>
-      
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-gray-500 dark:text-zinc-400">
-          {product.sku || product.barcode || '-'}
-        </span>
-        <span className="font-bold text-cyan-600 dark:text-cyan-400">
-          {product.sale_price.toFixed(2)}
-        </span>
-      </div>
-      
-      {selected && (
-        <div 
-          className="flex items-center justify-center gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-zinc-700"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={() => onQuantityChange(-1)}
-            className="p-1 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
-          >
-            <Minus className="w-4 h-4" />
-          </button>
-          <span className="w-8 text-center font-medium">{quantity}</span>
-          <button
-            onClick={() => onQuantityChange(1)}
-            className="p-1 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// Product Row Component
-const ProductRow: React.FC<{
-  product: Product;
-  selected: boolean;
-  quantity: number;
-  onToggle: () => void;
-  onQuantityChange: (delta: number) => void;
-}> = ({ product, selected, quantity, onToggle, onQuantityChange }) => {
-  return (
-    <div
-      className={`flex items-center gap-4 p-4 bg-white dark:bg-zinc-800 rounded-xl border-2 cursor-pointer transition-all ${
-        selected
-          ? 'border-cyan-500'
-          : 'border-gray-200 dark:border-zinc-700 hover:border-cyan-300 dark:hover:border-cyan-700'
-      }`}
-      onClick={onToggle}
-    >
-      <div className={`w-6 h-6 rounded border-2 flex items-center justify-center ${
-        selected ? 'bg-cyan-500 border-cyan-500' : 'border-gray-300 dark:border-zinc-600'
-      }`}>
-        {selected && <Check className="w-4 h-4 text-white" />}
-      </div>
-      
-      <Package className="w-8 h-8 text-gray-300 dark:text-zinc-600" />
-      
-      <div className="flex-1">
-        <h3 className="font-medium text-gray-900 dark:text-white">{product.name}</h3>
-        <div className="text-sm text-gray-500 dark:text-zinc-400">
-          {product.sku && `SKU: ${product.sku}`}
-          {product.sku && product.barcode && ' • '}
-          {product.barcode && `Barcode: ${product.barcode}`}
+        </Panel>
         </div>
       </div>
-      
-      <div className="text-right">
-        <div className="font-bold text-cyan-600 dark:text-cyan-400">{product.sale_price.toFixed(2)} BGN</div>
-      </div>
-      
-      {selected && (
-        <div 
-          className="flex items-center gap-2"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={() => onQuantityChange(-1)}
-            className="p-1.5 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
-          >
-            <Minus className="w-4 h-4" />
-          </button>
-          <span className="w-10 text-center font-medium">{quantity}</span>
-          <button
-            onClick={() => onQuantityChange(1)}
-            className="p-1.5 bg-gray-100 dark:bg-zinc-700 rounded hover:bg-gray-200 dark:hover:bg-zinc-600"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-    </div>
+    </Page>
   );
 };
 

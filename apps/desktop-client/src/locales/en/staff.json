@@ -1,0 +1,513 @@
+{
+  "cancel": "Cancel",
+  "save": "Save",
+  "close": "Close",
+  "clearFilters": "Clear filters",
+  "language": "Language",
+  "secret": {
+    "show": "Show",
+    "hide": "Hide"
+  },
+  "roleName": {
+    "admin": "Administrator",
+    "manager": "Manager",
+    "cashier": "Cashier",
+    "stockClerk": "Stock clerk"
+  },
+  "roleAbout": {
+    "admin": "Can do everything, including users and roles",
+    "manager": "Runs the shop: refunds, discounts, stock and reports",
+    "cashier": "Sells, parks sales and looks after customers",
+    "stockClerk": "Looks after products, stock and orders"
+  },
+  "error": {
+    "MISSING": "This record no longer exists",
+    "USERNAME_SHORT": "Use at least 3 characters and no spaces",
+    "USERNAME_TAKEN": "Someone already has this username",
+    "NAME_REQUIRED": "Enter a name",
+    "ROLE_REQUIRED": "Choose a role",
+    "SECRET_REQUIRED": "Set a PIN or a password",
+    "PIN_FORMAT": "The PIN is 4 to 6 digits",
+    "PIN_WEAK": "Too easy to guess. Avoid 1111 or 1234",
+    "PASSWORD_SHORT": "Use at least 6 characters",
+    "SELF": "You cannot do this to your own account",
+    "LAST_ADMIN": "This is the only administrator. Make someone else an administrator first",
+    "ADMIN_ONLY": "Only an administrator can change an administrator",
+    "SYSTEM_ROLE": "Built-in roles cannot be changed. Duplicate it instead",
+    "ROLE_IN_USE": "People still have this role",
+    "ROLE_NAME_TAKEN": "Another role has this name",
+    "failed": "That did not work. Try again"
+  },
+  "users": {
+    "title": "Users",
+    "add": "Add user",
+    "search": "Search name, username or role",
+    "name": "Name",
+    "username": "Username",
+    "role": "Role",
+    "status": "Status",
+    "lastSignIn": "Last sign-in",
+    "hourlyRate": "Hourly rate",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive",
+    "never": "Never",
+    "you": "You",
+    "noRole": "No role",
+    "older": "Older account",
+    "resetPin": "Set new PIN",
+    "resetPassword": "Set new password",
+    "savePin": "Save PIN",
+    "savePassword": "Save password",
+    "pinSaved": "New PIN saved for {{name}}",
+    "passwordSaved": "New password saved for {{name}}",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "activated": "{{name}} can sign in again",
+    "deactivated": "{{name}} can no longer sign in",
+    "deactivateTitle": "Deactivate {{name}}?",
+    "deactivateMessage": "{{name}} will not be able to sign in until you activate the account again.",
+    "delete": "Delete user",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteMessage": "{{name}} will not be able to sign in. Past sales and hours keep the name. This cannot be undone.",
+    "deleted": "{{name}} deleted",
+    "saved": "{{name}} saved",
+    "added": "{{name}} added. They sign in as {{username}}",
+    "move": "Move to users",
+    "moveTitle": "Move {{name}} to users?",
+    "moveMessage": "The PIN, role and past sales stay the same. The older account is closed.",
+    "moved": "{{name}} is now a user",
+    "empty": "No users yet",
+    "emptyHint": "Everyone who works here gets their own sign-in.",
+    "noMatch": "No user matches",
+    "isActive": "Active",
+    "isInactive": "Inactive"
+  },
+  "userForm": {
+    "editTitle": "Edit {{name}}",
+    "fullName": "Full name",
+    "usernameHint": "Typed at sign-in",
+    "ownRole": "Someone else has to change your role",
+    "chooseRole": "Choose a role",
+    "email": "Email (optional)",
+    "pin": "PIN",
+    "newPin": "New PIN",
+    "pinRepeat": "Repeat PIN",
+    "pinHint": "4 to 6 digits",
+    "pinDiffers": "The two PINs are different",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordRepeat": "Repeat password",
+    "passwordHint": "Optional. Till staff only need the PIN",
+    "passwordRule": "At least 6 characters",
+    "passwordDiffers": "The two passwords are different",
+    "badEmail": "Check the email address",
+    "hourlyRate": "Hourly rate, € (optional)",
+    "badRate": "Enter an amount, 0 or more",
+    "commission": "Commission, %",
+    "commissionHint": "Share of their own sales",
+    "badCommission": "Enter a number from 0 to 100"
+  },
+  "roles": {
+    "title": "Roles",
+    "add": "Add role",
+    "search": "Search roles",
+    "name": "Role name",
+    "description": "Description",
+    "permissions": "Permissions",
+    "people": "People",
+    "ofTotal": "{{count}} of {{total}}",
+    "builtIn": "Built-in",
+    "needsRepair": "Needs repair",
+    "duplicate": "Duplicate",
+    "duplicateToChange": "Duplicate to change",
+    "copyName": "{{name}} copy",
+    "editTitle": "Edit {{name}}",
+    "readOnly": "A built-in role cannot be changed.",
+    "save": "Save role",
+    "saved": "{{name}} saved",
+    "delete": "Delete role",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteMessage": "Nobody has this role. This cannot be undone.",
+    "deleted": "{{name}} deleted",
+    "inUse_one": "{{count}} person has the role {{name}}. Give them another role first",
+    "inUse_other": "{{count}} people have the role {{name}}. Give them another role first",
+    "repair_one": "{{count}} entry comes from an older version and gives no access. The matching permissions are ticked below; check them and save.",
+    "repair_other": "{{count}} entries come from an older version and give no access. The matching permissions are ticked below; check them and save.",
+    "wholeGroup": "All",
+    "noMatch": "No role matches",
+    "empty": "No roles yet",
+    "emptyHint": "A role says what a person may do."
+  },
+  "group": {
+    "pos": "Register",
+    "inventory": "Products and stock",
+    "reports": "Reports",
+    "settings": "Settings",
+    "customers": "Customers",
+    "employees": "Team",
+    "suppliers": "Purchasing",
+    "locations": "Locations"
+  },
+  "perm": {
+    "pos_sell": {
+      "name": "Sell",
+      "about": "Take payment at the register"
+    },
+    "pos_refund": {
+      "name": "Refund",
+      "about": "Give money back for returned goods"
+    },
+    "pos_void": {
+      "name": "Void sales",
+      "about": "Cancel a finished sale"
+    },
+    "pos_discount": {
+      "name": "Give discounts",
+      "about": "Lower the price of a sale"
+    },
+    "pos_price_override": {
+      "name": "Change prices at the till",
+      "about": "Type a different price while selling"
+    },
+    "pos_open_drawer": {
+      "name": "Open the cash drawer",
+      "about": "Open it without a sale"
+    },
+    "pos_park_sale": {
+      "name": "Park sales",
+      "about": "Put a sale aside and finish it later"
+    },
+    "inventory_view": {
+      "name": "See products",
+      "about": "Look up products and stock"
+    },
+    "inventory_edit": {
+      "name": "Edit products",
+      "about": "Change names, prices and details"
+    },
+    "inventory_create": {
+      "name": "Add products",
+      "about": "Create new products"
+    },
+    "inventory_delete": {
+      "name": "Delete products",
+      "about": "Remove products from the list"
+    },
+    "inventory_adjust": {
+      "name": "Adjust stock",
+      "about": "Correct counts, losses and damage"
+    },
+    "reports_view": {
+      "name": "See reports",
+      "about": "Sales history, end of day and the log"
+    },
+    "reports_export": {
+      "name": "Export reports",
+      "about": "Save reports as files"
+    },
+    "reports_analytics": {
+      "name": "See analytics",
+      "about": "Profit, trends and commissions"
+    },
+    "settings_general": {
+      "name": "Shop settings",
+      "about": "Business details, receipts and preferences"
+    },
+    "settings_users": {
+      "name": "Manage users",
+      "about": "Add people, reset PINs, see the log"
+    },
+    "settings_roles": {
+      "name": "Manage roles",
+      "about": "Decide what each role may do"
+    },
+    "settings_system": {
+      "name": "System settings",
+      "about": "Printer, sync and data"
+    },
+    "customers_view": {
+      "name": "See customers",
+      "about": "Look up customers"
+    },
+    "customers_edit": {
+      "name": "Edit customers",
+      "about": "Add and change customers"
+    },
+    "customers_delete": {
+      "name": "Delete customers",
+      "about": "Remove customers"
+    },
+    "customers_credit": {
+      "name": "Customer credit and debt",
+      "about": "Give store credit and record debts"
+    },
+    "employees_view": {
+      "name": "See the team",
+      "about": "Everyone's hours in the time clock"
+    },
+    "employees_manage": {
+      "name": "Manage staff",
+      "about": "Add people and correct their hours"
+    },
+    "employees_timeclock": {
+      "name": "Time clock entries",
+      "about": "See recorded clock times"
+    },
+    "employees_approve_time": {
+      "name": "Approve hours",
+      "about": "Confirm hours before pay"
+    },
+    "suppliers_view": {
+      "name": "See suppliers",
+      "about": "Look up suppliers"
+    },
+    "suppliers_manage": {
+      "name": "Manage suppliers",
+      "about": "Add and change suppliers"
+    },
+    "suppliers_orders": {
+      "name": "Purchase orders",
+      "about": "Order goods and receive them"
+    },
+    "locations_view": {
+      "name": "See locations",
+      "about": "Look up the shops"
+    },
+    "locations_manage": {
+      "name": "Manage locations",
+      "about": "Add and change shops"
+    },
+    "locations_transfer": {
+      "name": "Move stock",
+      "about": "Send stock between shops"
+    }
+  },
+  "clock": {
+    "title": "Time clock",
+    "mine": "My time",
+    "team": "Team",
+    "colleague": "Clock a colleague",
+    "range": "{{from}} to {{to}}",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "thisWeek": "This week",
+    "duration": "{{hours}} h {{minutes}} min",
+    "notClockedIn": "{{name}}, you are not clocked in",
+    "workingSince": "{{name}}, working since {{time}}",
+    "onBreakSince": "{{name}}, on break since {{time}}",
+    "clockIn": "Clock in",
+    "clockOut": "Clock out",
+    "startBreak": "Start break",
+    "endBreak": "End break",
+    "clockedIn": "{{name}} clocked in",
+    "clockedOut": "{{name}} clocked out",
+    "breakStarted": "Break started",
+    "breakEnded": "Break ended",
+    "today": "Today",
+    "weekTotal": "This week",
+    "weekBreaks": "Breaks this week",
+    "weekOvertime": "Overtime this week",
+    "day": "Day",
+    "in": "In",
+    "out": "Out",
+    "break": "Break",
+    "breakMinutes": "Break, minutes",
+    "hours": "Hours",
+    "hoursDecimal": "Hours",
+    "days": "Days",
+    "overtime": "Overtime",
+    "running": "Working",
+    "onBreak": "On break",
+    "approved": "Approved",
+    "waiting": "To approve",
+    "yes": "Yes",
+    "no": "No",
+    "emptyWeek": "No hours this week",
+    "emptyWeekHint": "Clock in when you start work.",
+    "emptyTeamHint": "Entries appear here when people clock in.",
+    "person": "Person",
+    "since": "Since",
+    "workingNow": "Working now",
+    "nobody": "Nobody is clocked in.",
+    "teamHours": "Team hours this week",
+    "toApprove": "Waiting for approval",
+    "byPerson": "Totals by person",
+    "entries": "Entries",
+    "everyone": "Everyone",
+    "export": "Export CSV",
+    "approve": "Approve",
+    "approveAll": "Approve all ({{count}})",
+    "approveAllTitle_one": "Approve {{count}} entry?",
+    "approveAllTitle_other": "Approve {{count}} entries?",
+    "approveAllMessage": "Check the hours first. Correcting an entry later removes its approval.",
+    "correct": "Correct",
+    "choosePerson": "Choose a person",
+    "theirPin": "Their PIN",
+    "wrongPin": "Wrong PIN"
+  },
+  "entry": {
+    "title": "Correct hours",
+    "about": "{{name}}, {{date}}",
+    "startRequired": "Enter the start time",
+    "endRequired": "Enter the end time",
+    "endBeforeStart": "The end must be after the start",
+    "future": "This time has not happened yet",
+    "badBreak": "Enter whole minutes, shorter than the shift",
+    "note": "Reason",
+    "noteHint": "Stays with the entry",
+    "noteRequired": "Say why you change it",
+    "breakRunning": "On break since {{time}}, counted up to the end time",
+    "stillWorking": "Leave empty while still working",
+    "save": "Save hours",
+    "saved": "Hours of {{name}} saved"
+  },
+  "log": {
+    "title": "Activity log",
+    "search": "Search",
+    "who": "Who",
+    "what": "What",
+    "item": "Item",
+    "from": "From",
+    "to": "To",
+    "time": "Time",
+    "details": "Details",
+    "anyone": "Anyone",
+    "anyAction": "Any action",
+    "anyItem": "Anything",
+    "unknownPerson": "Unknown person",
+    "failedSignIn": "Failed sign-in",
+    "withPin": "With PIN",
+    "withPassword": "With password",
+    "loadMore": "Show older entries",
+    "noMatch": "Nothing matches these filters",
+    "empty": "Nothing logged yet",
+    "emptyHint": "Sign-ins, sales and changes appear here."
+  },
+  "action": {
+    "create": "Added",
+    "update": "Changed",
+    "delete": "Deleted",
+    "login": "Signed in",
+    "logout": "Signed out",
+    "refund": "Refunded",
+    "void": "Voided",
+    "discount": "Gave a discount",
+    "price_override": "Changed a price",
+    "stock_adjust": "Adjusted stock",
+    "permission_change": "Changed access",
+    "clock_in": "Clocked in",
+    "clock_out": "Clocked out",
+    "settings_change": "Changed settings"
+  },
+  "type": {
+    "user": "User",
+    "failed_login": "Failed sign-in",
+    "role": "Role",
+    "time_entry": "Time clock",
+    "sale": "Sale",
+    "parked_sale": "Parked sale",
+    "product": "Product",
+    "variant": "Variant",
+    "batch": "Batch",
+    "stock": "Stock",
+    "stock_count": "Stock count",
+    "inventory": "Stock",
+    "shift": "Shift",
+    "cash": "Cash drawer",
+    "gift_card": "Gift card",
+    "customer": "Customer",
+    "debt": "Customer debt",
+    "layaway": "Layaway",
+    "promotion": "Promotion",
+    "supplier": "Supplier",
+    "purchase_order": "Purchase order",
+    "location": "Location",
+    "transfer": "Stock transfer",
+    "stock_transfer": "Stock transfer",
+    "settings": "Settings",
+    "receipt_template": "Receipt design",
+    "commission_payout": "Commission payment"
+  },
+  "history": {
+    "userAdded": "Added user {{name}}",
+    "userSaved": "Changed user {{name}}",
+    "userDeleted": "Deleted user {{name}}",
+    "userMoved": "Moved the older account of {{name}} to users",
+    "roleChanged": "{{name}} now has the role {{role}}",
+    "activated": "Activated {{name}}",
+    "deactivated": "Deactivated {{name}}",
+    "pinReset": "New PIN for {{name}}",
+    "passwordReset": "New password for {{name}}",
+    "roleAdded": "Added role {{name}} with {{count}} permissions",
+    "roleSaved": "Changed role {{name}}, now {{count}} permissions",
+    "roleDeleted": "Deleted role {{name}}",
+    "clockIn": "{{name}} clocked in",
+    "clockOut": "{{name}} clocked out",
+    "corrected": "Corrected hours of {{name}}, {{date}}, {{times}}: {{note}}",
+    "approvedOne": "Approved hours of {{name}}, {{date}}",
+    "approvedMany": "Approved time entries: {{count}}"
+  },
+  "login": {
+    "title": "Sign in to continue",
+    "recent": "Recently on this computer",
+    "method": "Sign in with",
+    "keypad": "Number keys",
+    "erase": "Erase last digit",
+    "clear": "Clear",
+    "signIn": "Sign in",
+    "usernameRequired": "Enter your username",
+    "passwordRequired": "Enter your password",
+    "wrongPin": "Wrong username or PIN",
+    "wrongPassword": "Wrong username or password",
+    "forgot": "Forgot it? An administrator can set a new one under Users.",
+    "locked_one": "Too many wrong tries. Try again in {{count}} second",
+    "locked_other": "Too many wrong tries. Try again in {{count}} seconds",
+    "changeDefault": "You signed in with an old default PIN or password. Ask an administrator to set a new one."
+  },
+  "lock": {
+    "title": "Screen locked",
+    "about": "{{name}} is signed in. The sale in progress is kept.",
+    "secret": "PIN or password",
+    "unlock": "Unlock",
+    "signOut": "Sign out",
+    "wrong": "Wrong PIN or password",
+    "removed": "You were signed out because this account is no longer active"
+  },
+  "setup": {
+    "progress": "Step {{step}} of {{total}}",
+    "shop": {
+      "title": "Your shop",
+      "about": "These appear on receipts. You can change them later in Settings."
+    },
+    "owner": {
+      "title": "Owner account",
+      "about": "This person is the administrator and can do everything."
+    },
+    "start": {
+      "title": "What to start with",
+      "about": "Either way you can add your own products afterwards."
+    },
+    "shopName": "Business name",
+    "address": "Address",
+    "vatNumber": "VAT number",
+    "taxRate": "VAT rate, %",
+    "taxHint": "Shelf prices include VAT. Currency: EUR",
+    "nameRequired": "Enter the business name",
+    "badRate": "Enter a rate from 0 to 100",
+    "passwordHint": "At least {{length}} characters",
+    "passwordShort": "Use at least {{length}} characters",
+    "noRecovery": "Write the password down and keep it safe. Nobody can recover the administrator password.",
+    "empty": "Empty shop",
+    "emptyAbout": "No products yet. Add yours or import them.",
+    "sample": "Sample products and customers",
+    "sampleAbout": "For trying things out. Delete them when you start for real.",
+    "back": "Back",
+    "next": "Continue",
+    "finish": "Create shop",
+    "creating": "Creating your shop and the owner account.",
+    "creatingSample": "Creating your shop, the sample products and the owner account.",
+    "done": "Your shop is ready. Sign in as {{username}}",
+    "failed": "Setup did not finish. Nothing is lost; try again."
+  }
+}

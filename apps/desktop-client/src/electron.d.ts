@@ -1,15 +1,11 @@
-// Type definitions for Electron API exposed to renderer
+// Type definitions for the Electron API exposed to the renderer (electron/preload.ts)
+import type { PrintJob, PrintResponse } from '../electron/printer';
+
 interface ElectronAPI {
-  printReceipt: (data: {
-    items: { name: string; quantity: number; price: number }[];
-    total: number;
-    paymentMethod: string;
-    timestamp?: string;
-    printerSettings?: {
-      ip: string;
-      port: number;
-    };
-  }) => Promise<{ success: boolean; error?: string }>;
+  print: {
+    send: (job: PrintJob) => Promise<PrintResponse>;
+    savePdf: (job: PrintJob) => Promise<PrintResponse>;
+  };
   showNotification: (data: { title: string; body: string }) => Promise<void>;
 }
 

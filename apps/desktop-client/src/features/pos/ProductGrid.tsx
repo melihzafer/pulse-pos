@@ -1,340 +1,196 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, X, Star, LayoutGrid, Tag } from 'lucide-react';
-import Fuse from 'fuse.js';
-import { db, Product, MarketService, Promotion, formatMoney } from '@pulse/core-logic';
+import React, { useMemo, useState } from 'react';
 import clsx from 'clsx';
+import { Package, SearchX, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-
-const marketService = new MarketService();
+import { db, logActivity, promotionCovers, useSettingsStore, type Promotion } from '@pulse/core-logic';
+import { Button, EmptyState, Segmented, Select, Skeleton } from '../../components/ui';
+import { formatNumber, formatPercent, money } from '../../lib/format';
+import { searchProducts, type RegisterProduct, type VariantMap } from './catalog';
 
 interface ProductGridProps {
-  products: Product[];
-  onProductClick: (product: Product) => void;
-  onProductsChange?: () => void;
+  products: RegisterProduct[];
+  variants: VariantMap;
+  promotions: Promotion[];
+  loading: boolean;
+  /** What is typed in the search field; a search looks through every product */
+  query: string;
+  onClearSearch: () => void;
+  onProductClick: (product: RegisterProduct) => void;
+  /** Sits to the right of the filters */
+  status?: React.ReactNode;
 }
 
-export const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductClick, onProductsChange }) => {
-  const { t } = useTranslation();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filteredProducts, setFilteredProducts] = useState<Product[]>(products);
-  const [showSearch, setShowSearch] = useState(false);
-  const [activeTab, setActiveTab] = useState<'all' | 'favorites'>('all');
-  const [activePromotions, setActivePromotions] = useState<Promotion[]>([]);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+interface PromotionRules {
+  discount_percent?: number;
+  fixed_amount?: number;
+  buy_qty?: number;
+  get_qty?: number;
+  min_items?: number;
+  min_amount?: number;
+}
 
-  const toggleFavorite = async (e: React.MouseEvent, product: Product) => {
-    e.stopPropagation(); // Prevent triggering product click
-    
+export const ProductGrid: React.FC<ProductGridProps> = ({ products, variants, promotions, loading, query, onClearSearch, onProductClick, status }) => {
+  const { t } = useTranslation('pos');
+  const [tab, setTab] = useState<'all' | 'favorites'>('all');
+  const [category, setCategory] = useState('');
+  const allowOversell = useSettingsStore((s) => s.allowOversell);
+
+  const categories = useMemo(
+    () => [...new Set(products.map((p) => p.category?.trim()).filter((c): c is string => Boolean(c)))].sort((a, b) => a.localeCompare(b)),
+    [products]
+  );
+  const usableCategory = categories.includes(category) ? category : '';
+  const searching = query.trim() !== '';
+  const shown = searching
+    ? searchProducts(products, variants, query)
+    : products.filter((p) => (tab === 'all' || p.is_quick_key) && (!usableCategory || p.category?.trim() === usableCategory));
+
+  const toggleFavorite = async (product: RegisterProduct) => {
+    const favorite = !product.is_quick_key;
     try {
-      await db.products.update(product.id, { is_quick_key: !product.is_quick_key, _dirty: true });
-      
-      if (!product.is_quick_key) {
-        toast.success(t('pos.addedToFavorites', { name: product.name }));
-      } else {
-        toast.success(t('pos.removedFromFavorites', { name: product.name }));
-      }
-      
-      // Trigger refresh if callback provided
-      if (onProductsChange) {
-        onProductsChange();
-      }
+      await db.products.update(product.id, { is_quick_key: favorite, updated_at: new Date().toISOString(), _dirty: true, _synced: false });
     } catch (error) {
-      console.error('Failed to toggle favorite:', error);
-      toast.error(t('pos.favoriteError'));
+      console.error('Favourite was not saved:', error);
+      toast.error(t('tile.favoriteFailed'));
+      return;
+    }
+    toast.success(t(favorite ? 'tile.favoriteAdded' : 'tile.favoriteRemoved', { name: product.name }), { position: 'bottom-left' });
+    void logActivity('update', 'product', `${favorite ? 'Added to' : 'Removed from'} favourites: ${product.name}`, product.id);
+  };
+
+  /** Null for a promotion that takes nothing off, such as a type the till does not know */
+  const promoLabel = (promo: Promotion) => {
+    const rules = (promo.rules ?? {}) as PromotionRules;
+    const value = Number(rules.discount_percent ?? (promo.type === 'bogo' ? 100 : 0));
+    if (promo.type !== 'fixed_amount' && !(value > 0)) return null;
+    const percent = formatPercent(value, 0);
+    switch (promo.type) {
+      case 'bogo':
+        return value >= 100
+          ? t('promo.free', { buy: rules.buy_qty ?? 1, get: rules.get_qty ?? 1 })
+          : t('promo.bogoOff', { buy: rules.buy_qty ?? 1, percent });
+      case 'fixed_amount':
+        return t('promo.amountOff', { amount: money(Number(rules.fixed_amount) || 0) });
+      case 'bundle':
+        return t('promo.bundle', { count: rules.min_items ?? 2, percent });
+      case 'tiered':
+        return t('promo.tiered', { amount: money(Number(rules.min_amount) || 0), percent });
+      case 'discount_percent':
+      case 'happy_hour':
+        return t('promo.percentOff', { percent });
+      default:
+        return null;
     }
   };
 
-  // Fuse.js configuration for fuzzy search
-  const fuse = useMemo(() => new Fuse(products, {
-    keys: ['name', 'barcode', 'sku'],
-    threshold: 0.3,
-    includeScore: true,
-  }), [products]);
-
-  useEffect(() => {
-    if (searchQuery.trim() === '') {
-      if (activeTab === 'favorites') {
-        setFilteredProducts(products.filter(p => p.is_quick_key));
-      } else {
-        setFilteredProducts(products);
-      }
-    } else {
-      const results = fuse.search(searchQuery);
-      setFilteredProducts(results.map(result => result.item));
-    }
-  }, [searchQuery, products, activeTab, fuse]);
-
-  // Fetch active promotions
-  useEffect(() => {
-    const loadPromos = async () => {
-      const promos = await marketService.getActivePromotions();
-      setActivePromotions(promos);
-    };
-    loadPromos();
-    
-    // Reload promotions every 5 seconds to catch new ones
-    const interval = setInterval(loadPromos, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // F1 for Search
-      if (e.key === 'F1') {
-        e.preventDefault();
-        setShowSearch(true);
-        setTimeout(() => searchInputRef.current?.focus(), 100);
-      }
-      // Escape to close search
-      if (e.key === 'Escape' && showSearch) {
-        setShowSearch(false);
-        setSearchQuery('');
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSearch]);
-
-  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && filteredProducts.length > 0) {
-      onProductClick(filteredProducts[0]);
-      setSearchQuery('');
-      // Optional: Keep focus or close search?
-      // setShowSearch(false); 
-    }
-  };
-
-  const getStockColor = (quantity: number, minLevel: number) => {
-    if (quantity === 0) return 'text-red-500';
-    if (quantity <= minLevel) return 'text-orange-500';
-    return 'text-green-500';
-  };
-
-  const getProductPromo = (productId: string) => {
-    return activePromotions.find(p => {
-      // Check if this product is in the promotion's target_variants
-      if (p.target_variants && p.target_variants.length > 0) {
-        return p.target_variants.includes(productId);
-      }
-      
-      // For BOGO promotions, also check rules.product_id
-      const rules = p.rules as { product_id?: string };
-      if (rules && rules.product_id === productId) {
-        return true;
-      }
-      
-      // If no target_variants and no product_id, it applies to all products
-      return !p.target_variants || p.target_variants.length === 0;
-    });
-  };
-
-  const getPromoLabel = (promo: Promotion) => {
-    const rules = promo.rules as { 
-      buy_qty?: number; 
-      get_qty?: number; 
-      discount_percent?: number; 
-      fixed_amount?: number 
-    };
-    
-    if (promo.type === 'bogo') {
-      if (rules.discount_percent === 100) {
-        return `${rules.buy_qty}+${rules.get_qty} FREE`;
-      }
-      return `${rules.discount_percent}% OFF`;
-    } else if (promo.type === 'discount_percent' || promo.type === 'happy_hour') {
-      return `${rules.discount_percent}% OFF`;
-    } else if (promo.type === 'fixed_amount' && rules.fixed_amount !== undefined) {
-      return `${formatMoney(rules.fixed_amount)} OFF`;
-    }
-    
-    return 'PROMO';
-  };
-
-  const getPromoBadgeColor = (promo: Promotion) => {
-    // Check if expiring soon (within 3 days)
-    if (promo.end_date) {
-      const end = new Date(promo.end_date);
-      const now = new Date();
-      const daysLeft = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      
-      if (daysLeft <= 3) {
-        return 'bg-orange-500'; // Expiring soon
-      }
-    }
-    
-    // Check usage limits
-    if (promo.max_uses && promo.times_used) {
-      const usagePercent = (promo.times_used / promo.max_uses) * 100;
-      if (usagePercent >= 80) {
-        return 'bg-yellow-500'; // Almost at limit
-      }
-    }
-    
-    return 'bg-red-500'; // Default active promo
-  };
-
-  const getPromoTooltip = (promo: Promotion) => {
-    const parts = [promo.name];
-    
-    if (promo.end_date) {
-      const end = new Date(promo.end_date);
-      const now = new Date();
-      const daysLeft = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      if (daysLeft > 0) {
-        parts.push(`Ends in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}`);
-      }
-    }
-    
-    if (promo.max_uses && promo.times_used !== undefined) {
-      parts.push(`${promo.max_uses - promo.times_used} uses left`);
-    }
-    
-    return parts.join(' • ');
+  const tile = (product: RegisterProduct) => {
+    const options = variants.get(product.id);
+    const stock = options ? options.reduce((sum, v) => sum + Math.max(0, v.stock_quantity), 0) : product.stock_quantity ?? 0;
+    const out = stock <= 0;
+    const low = !out && !options && stock <= product.min_stock_level;
+    const prices = options?.map((v) => v.sale_price);
+    const from = prices && Math.min(...prices) !== Math.max(...prices);
+    const offer = promotions
+      .filter((p) => promotionCovers(p, product.id))
+      .map((p) => ({ name: p.name, label: promoLabel(p) }))
+      .find((o) => o.label !== null);
+    return (
+      <li key={product.id} className="relative flex">
+        <button
+          type="button"
+          data-tile
+          onClick={() => onProductClick(product)}
+          disabled={out && !allowOversell}
+          className="flex min-h-28 w-full flex-col justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left transition-colors hover:border-accent active:bg-accent-soft disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:hover:border-line"
+        >
+          <span className={clsx('line-clamp-2 min-h-10 break-words pr-6 text-base font-medium leading-5', out && 'text-ink-muted')}>
+            {product.quick_key_color && (
+              <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: product.quick_key_color }} aria-hidden />
+            )}
+            {product.name}
+          </span>
+          <span className="block w-full space-y-1.5">
+            {offer && (
+              <span className="block truncate text-sm font-medium text-good" title={offer.name}>{offer.label}</span>
+            )}
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className={clsx('text-lg font-semibold tabular-nums', out && 'text-ink-muted')}>
+                {from ? t('tile.from', { price: money(Math.min(...(prices ?? []))) }) : money(prices ? prices[0] : product.sale_price)}
+              </span>
+              {out ? (
+                <span className="text-sm font-medium text-bad">{t('tile.out')}</span>
+              ) : low ? (
+                <span className="text-sm font-medium text-warn">{t('tile.left', { count: stock, n: formatNumber(stock, 3) })}</span>
+              ) : options ? (
+                <span className="text-sm text-ink-faint">{t('tile.options', { count: options.length })}</span>
+              ) : null}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void toggleFavorite(product)}
+          aria-pressed={product.is_quick_key}
+          aria-label={t(product.is_quick_key ? 'tile.removeFavorite' : 'tile.addFavorite', { name: product.name })}
+          title={t(product.is_quick_key ? 'tile.removeFavorite' : 'tile.addFavorite', { name: product.name })}
+          className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-ink-faint transition-colors hover:text-ink"
+        >
+          <Star size={18} className={clsx(product.is_quick_key && 'fill-current text-accent-ink')} aria-hidden />
+        </button>
+      </li>
+    );
   };
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Search Bar */}
-      {showSearch && (
-        <div className="mb-4 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-400" size={20} />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder={t('pos.searchPlaceholder')}
-            className="w-full pl-10 pr-10 py-3 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:focus:ring-blue-400 focus:border-transparent transition-colors"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-zinc-400 dark:hover:text-white transition-colors"
-            >
-              <X size={20} />
-            </button>
-          )}
-        </div>
-      )}
-
-      {!showSearch && (
-        <div className="flex gap-2 mb-4">
-           <button
-            onClick={() => setShowSearch(true)}
-            className="flex-1 py-3 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-gray-600 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-white hover:border-blue-300 dark:hover:border-blue-500 transition-colors flex items-center justify-center gap-2"
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-3 px-4 pt-3">
+        <Segmented
+          label={t('filter.label')}
+          size="lg"
+          value={tab}
+          onChange={(next) => { setTab(next); onClearSearch(); }}
+          options={[{ value: 'all', label: t('filter.all') }, { value: 'favorites', label: t('filter.favorites') }]}
+        />
+        {categories.length > 1 && (
+          <Select
+            aria-label={t('filter.category')}
+            value={usableCategory}
+            onChange={(e) => { setCategory(e.target.value); onClearSearch(); }}
+            className="!h-11 !w-52 min-w-0"
           >
-            <Search size={20} />
-            <span>{t('pos.searchButton')}</span>
-          </button>
-        </div>
-      )}
-      
-      {/* Tabs */}
-      {!showSearch && !searchQuery && (
-        <div className="flex gap-2 mb-4">
-          <button
-            onClick={() => setActiveTab('all')}
-            className={clsx(
-              "flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors font-medium",
-              activeTab === 'all' 
-                ? "bg-blue-600 text-white" 
-                : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-700 border border-gray-200 dark:border-zinc-700"
-            )}
-          >
-            <LayoutGrid size={18} />
-            {t('pos.allProducts')}
-          </button>
-          <button
-            onClick={() => setActiveTab('favorites')}
-            className={clsx(
-              "flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-colors font-medium",
-              activeTab === 'favorites' 
-                ? "bg-amber-500 text-white" 
-                : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-700 border border-gray-200 dark:border-zinc-700"
-            )}
-          >
-            <Star size={18} />
-            {t('pos.favorites')}
-          </button>
-        </div>
-      )}
-
-      {/* Product Grid */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pb-4 auto-rows-max content-start">
-        {filteredProducts.map((product) => {
-          const stockQty = product.stock_quantity ?? 0;
-          return (
-          <button
-            key={product.id}
-            onClick={() => onProductClick(product)}
-            style={product.is_quick_key && product.quick_key_color ? { borderColor: product.quick_key_color, borderWidth: '2px' } : {}}
-            className={clsx(
-              "glass-panel p-3 rounded-lg transition-colors max-h-44 hover:border-blue-300 dark:hover:border-blue-500 text-left group relative overflow-hidden",
-              stockQty === 0 && "opacity-50 cursor-not-allowed"
-            )}
-            disabled={stockQty === 0}
-          >
-            {/* Favorite Toggle Button */}
-            <button
-              onClick={(e) => toggleFavorite(e, product)}
-              className="absolute top-2 right-2 p-1.5 rounded-full bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 transition-colors z-30 shadow-sm group/fav"
-              title={product.is_quick_key ? t('pos.removeFromFavorites') : t('pos.addToFavorites')}
-            >
-              <Star 
-                size={16} 
-                className={clsx(
-                  "transition-all",
-                  product.is_quick_key 
-                    ? "text-amber-500 fill-amber-500" 
-                    : "text-gray-400 dark:text-zinc-500 group-hover/fav:text-amber-400"
-                )}
-              />
-            </button>
-
-            {getProductPromo(product.id) && (
-              <div 
-                className={`absolute top-0 left-0 ${getPromoBadgeColor(getProductPromo(product.id)!)} text-white text-[10px] font-bold px-2 py-1 rounded-br-lg z-20 flex items-center gap-1 shadow-sm`}
-                title={getPromoTooltip(getProductPromo(product.id)!)}
-              >
-                <Tag size={10} />
-                {getPromoLabel(getProductPromo(product.id)!)}
-              </div>
-            )}
-            {product.is_quick_key && product.quick_key_color && (
-              <div 
-                className="absolute inset-0 opacity-10 pointer-events-none" 
-                style={{ backgroundColor: product.quick_key_color }} 
-              />
-            )}
-            <h3 className="font-semibold text-gray-900 dark:text-white mb-1 line-clamp-2 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors relative z-10 pr-6 text-sm">{product.name}</h3>
-            <p className="text-blue-600 dark:text-blue-400 font-mono tabular-nums text-base font-bold mb-1.5 relative z-10">
-              {formatMoney(product.sale_price)}
-            </p>
-            <div className="flex items-center justify-between text-xs relative z-10">
-              <span className="text-gray-500 dark:text-zinc-400">{t('pos.stock')}:</span>
-              <span className={clsx("font-semibold", getStockColor(stockQty, product.min_stock_level))}>
-                {typeof product.stock_quantity === 'number' ? product.stock_quantity : (
-                  <span className="text-amber-600 dark:text-amber-400">No Stock</span>
-                )}
-              </span>
-            </div>
-            {product.barcode && (
-              <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1 font-mono tabular-nums relative z-10">{product.barcode}</p>
-            )}
-          </button>
-          );
-        })}
+            <option value="">{t('filter.anyCategory')}</option>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </Select>
+        )}
+        <div className="ml-auto min-w-0">{status}</div>
       </div>
 
-      {filteredProducts.length === 0 && (
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-gray-400 dark:text-zinc-500 text-lg">{t('pos.noProducts')}</p>
-        </div>
-      )}
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-3">
+        {loading ? (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3" role="status" aria-busy="true">
+            {Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+          </div>
+        ) : shown.length > 0 ? (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">{shown.map(tile)}</ul>
+        ) : searching ? (
+          <EmptyState
+            icon={SearchX}
+            title={t('grid.noMatch', { query: query.trim() })}
+            hint={t('grid.noMatchHint')}
+            action={<Button size="lg" onClick={onClearSearch}>{t('grid.clearSearch')}</Button>}
+          />
+        ) : products.length === 0 ? (
+          <EmptyState icon={Package} title={t('grid.noProducts')} hint={t('grid.noProductsHint')} />
+        ) : (
+          <EmptyState
+            icon={Star}
+            title={t(tab === 'favorites' ? 'grid.noFavorites' : 'grid.noneInCategory')}
+            hint={tab === 'favorites' ? t('grid.noFavoritesHint') : undefined}
+            action={<Button size="lg" onClick={() => { setTab('all'); setCategory(''); }}>{t('grid.showAll')}</Button>}
+          />
+        )}
+      </div>
     </div>
   );
 };

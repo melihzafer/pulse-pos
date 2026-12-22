@@ -1,16 +1,50 @@
-import { db } from '../database';
+import { db, LocalProduct, LocalProductSupplier, LocalPurchaseOrder, LocalSupplier } from '../database/dexieDb';
 import type { Supplier, ProductSupplier } from '../types';
+import { roundMoney, sumMoney } from '../utils/money';
+import { isOpenOrder, lineTotal, purchaseOrderState, roundUnitCost } from './PurchaseOrderService';
 import { v4 as uuidv4 } from 'uuid';
+
+type SupplierInput = Omit<Supplier, 'id' | 'workspace_id' | 'created_at'>;
+type LinkInput = Omit<ProductSupplier, 'id' | 'product_id' | 'supplier_id'>;
+
+const changed = () => ({ _dirty: true, _synced: false });
+
+const ordersOf = async (supplierId: string) =>
+  (await db.purchase_orders.where('supplier_id').equals(supplierId).toArray()).filter((po) => !po._deleted);
+
+/**
+ * Deactivating used to delete the row as well. A supplier that is marked deleted but has
+ * orders is one of those (deleting is only allowed without orders), so it stays readable.
+ */
+async function isVisible(supplier: LocalSupplier): Promise<boolean> {
+  return !supplier._deleted || (await ordersOf(supplier.id)).length > 0;
+}
+
+const asVisible = (supplier: LocalSupplier): LocalSupplier => (supplier._deleted ? { ...supplier, is_active: false } : supplier);
+
+/** What an order that was received really cost: a closed short delivery counts only what came */
+async function spentOn(po: LocalPurchaseOrder): Promise<number> {
+  const items = (await db.purchase_order_items.where('po_id').equals(po.id).toArray()).filter((i) => !i._deleted);
+  if (items.every((i) => i.quantity_received >= i.quantity_ordered)) return po.total || 0;
+  const goods = sumMoney(items.map((i) => lineTotal(i.quantity_received, i.unit_cost)));
+  const share = po.subtotal > 0 ? goods / po.subtotal : 0;
+  return sumMoney([goods, roundMoney((po.tax || 0) * share), po.shipping || 0]);
+}
+
+/** A product has one preferred supplier */
+async function clearPreferred(productId: string, keepId: string) {
+  await db.product_suppliers.where('product_id').equals(productId)
+    .filter((l) => l.id !== keepId && Boolean(l.is_preferred))
+    .modify({ is_preferred: false, ...changed() });
+}
 
 export class SupplierService {
   /**
    * Create a new supplier
    */
-  static async createSupplier(
-    workspaceId: string,
-    data: Omit<Supplier, 'id' | 'workspace_id' | 'created_at'>
-  ): Promise<Supplier> {
-    const supplier: Supplier = {
+  static async createSupplier(workspaceId: string, data: SupplierInput): Promise<LocalSupplier> {
+    const now = new Date().toISOString();
+    const supplier: LocalSupplier = {
       id: uuidv4(),
       workspace_id: workspaceId,
       name: data.name,
@@ -22,128 +56,112 @@ export class SupplierService {
       lead_time_days: data.lead_time_days,
       is_active: data.is_active ?? true,
       notes: data.notes,
-      created_at: new Date().toISOString(),
+      created_at: now,
+      updated_at: now,
+      ...changed(),
     };
-
-    await db.suppliers.add({
-      ...supplier,
-      _synced: false,
-      _dirty: true,
-    });
-
+    await db.suppliers.add(supplier);
     return supplier;
   }
 
   /**
    * Update an existing supplier
    */
-  static async updateSupplier(
-    supplierId: string,
-    updates: Partial<Omit<Supplier, 'id' | 'workspace_id' | 'created_at'>>
-  ): Promise<void> {
-    await db.suppliers.update(supplierId, {
-      ...updates,
-      _dirty: true,
-      _synced: false,
-    });
+  static async updateSupplier(supplierId: string, updates: Partial<SupplierInput>): Promise<void> {
+    await db.suppliers.update(supplierId, { ...updates, updated_at: new Date().toISOString(), ...changed() });
   }
 
   /**
-   * Deactivate a supplier (soft delete)
+   * Stop using a supplier. Only a flag: orders keep their supplier, and it can be turned back on.
    */
   static async deactivateSupplier(supplierId: string): Promise<void> {
-    await db.suppliers.update(supplierId, {
-      is_active: false,
-      _dirty: true,
-      _synced: false,
-      _deleted: true,
+    await this.updateSupplier(supplierId, { is_active: false });
+  }
+
+  static async reactivateSupplier(supplierId: string): Promise<void> {
+    await db.suppliers.update(supplierId, { is_active: true, _deleted: false, updated_at: new Date().toISOString(), ...changed() });
+  }
+
+  /** How much history a supplier has. Only a supplier with none may be deleted. */
+  static async getSupplierUsage(supplierId: string): Promise<{ orders: number; products: number; batches: number }> {
+    const [orders, products, batches] = await Promise.all([
+      ordersOf(supplierId),
+      this.getProductsForSupplier(supplierId),
+      db.product_batches.filter((b) => b.supplier_id === supplierId).count(),
+    ]);
+    return { orders: orders.length, products: products.length, batches };
+  }
+
+  static async deleteSupplier(supplierId: string): Promise<void> {
+    await db.transaction('rw', [db.suppliers, db.purchase_orders, db.product_suppliers, db.products, db.product_batches], async () => {
+      const usage = await this.getSupplierUsage(supplierId);
+      if (usage.orders + usage.products + usage.batches > 0) throw new Error('SUPPLIER_IN_USE');
+      await db.suppliers.update(supplierId, { _deleted: true, ...changed() });
     });
   }
 
   /**
    * Get all suppliers for a workspace
    */
-  static async getSuppliers(
-    workspaceId: string,
-    options?: { activeOnly?: boolean }
-  ): Promise<Supplier[]> {
-    let query = db.suppliers.where('workspace_id').equals(workspaceId);
-
-    if (options?.activeOnly) {
-      const all = await query.toArray();
-      return all.filter((s) => s.is_active && !s._deleted);
+  static async getSuppliers(workspaceId: string, options?: { activeOnly?: boolean }): Promise<LocalSupplier[]> {
+    const rows = await db.suppliers.where('workspace_id').equals(workspaceId).toArray();
+    const visible: LocalSupplier[] = [];
+    for (const row of rows) {
+      if (await isVisible(row)) visible.push(asVisible(row));
     }
-
-    const suppliers = await query.toArray();
-    return suppliers.filter((s) => !s._deleted);
+    return options?.activeOnly ? visible.filter((s) => s.is_active) : visible;
   }
 
   /**
    * Get a single supplier by ID
    */
-  static async getSupplierById(supplierId: string): Promise<Supplier | undefined> {
+  static async getSupplierById(supplierId: string): Promise<LocalSupplier | undefined> {
     const supplier = await db.suppliers.get(supplierId);
-    if (supplier && !supplier._deleted) {
-      return supplier;
-    }
-    return undefined;
+    return supplier && (await isVisible(supplier)) ? asVisible(supplier) : undefined;
   }
 
   /**
-   * Search suppliers by name
+   * Search active suppliers by name, contact or email
    */
-  static async searchSuppliers(
-    workspaceId: string,
-    searchTerm: string
-  ): Promise<Supplier[]> {
+  static async searchSuppliers(workspaceId: string, searchTerm: string): Promise<LocalSupplier[]> {
     const suppliers = await this.getSuppliers(workspaceId, { activeOnly: true });
     const term = searchTerm.toLowerCase();
-    return suppliers.filter(
-      (s) =>
-        s.name.toLowerCase().includes(term) ||
-        s.contact_person?.toLowerCase().includes(term) ||
-        s.email?.toLowerCase().includes(term)
-    );
+    return suppliers.filter((s) => [s.name, s.contact_person, s.email].some((v) => v?.toLowerCase().includes(term)));
   }
 
   /**
-   * Link a product to a supplier
+   * Link a product to a supplier. A product already linked gets the new price and code.
    */
-  static async linkProductToSupplier(
-    productId: string,
-    supplierId: string,
-    data: Omit<ProductSupplier, 'id' | 'product_id' | 'supplier_id'>
-  ): Promise<ProductSupplier> {
-    const productSupplier: ProductSupplier = {
-      id: uuidv4(),
-      product_id: productId,
-      supplier_id: supplierId,
-      supplier_sku: data.supplier_sku,
-      cost_price: data.cost_price,
-      is_preferred: data.is_preferred ?? false,
-      min_order_quantity: data.min_order_quantity ?? 1,
-    };
-
-    await db.product_suppliers.add({
-      ...productSupplier,
-      _synced: false,
-      _dirty: true,
+  static async linkProductToSupplier(productId: string, supplierId: string, data: LinkInput): Promise<LocalProductSupplier> {
+    return db.transaction('rw', db.product_suppliers, async () => {
+      const existing = await db.product_suppliers.where('product_id').equals(productId)
+        .filter((l) => l.supplier_id === supplierId && !l._deleted).first();
+      const link: LocalProductSupplier = {
+        id: existing?.id ?? uuidv4(),
+        product_id: productId,
+        supplier_id: supplierId,
+        supplier_sku: data.supplier_sku,
+        cost_price: roundUnitCost(data.cost_price),
+        is_preferred: data.is_preferred ?? false,
+        min_order_quantity: data.min_order_quantity ?? 1,
+        created_at: existing?.created_at ?? new Date().toISOString(),
+        ...changed(),
+      };
+      await db.product_suppliers.put(link);
+      if (link.is_preferred) await clearPreferred(productId, link.id);
+      return link;
     });
-
-    return productSupplier;
   }
 
   /**
    * Update product-supplier relationship
    */
-  static async updateProductSupplier(
-    productSupplierId: string,
-    updates: Partial<Omit<ProductSupplier, 'id' | 'product_id' | 'supplier_id'>>
-  ): Promise<void> {
-    await db.product_suppliers.update(productSupplierId, {
-      ...updates,
-      _dirty: true,
-      _synced: false,
+  static async updateProductSupplier(productSupplierId: string, updates: Partial<LinkInput>): Promise<void> {
+    await db.transaction('rw', db.product_suppliers, async () => {
+      const link = await db.product_suppliers.get(productSupplierId);
+      if (!link) throw new Error('LINK_NOT_FOUND');
+      await db.product_suppliers.update(productSupplierId, { ...updates, ...changed() });
+      if (updates.is_preferred) await clearPreferred(link.product_id, link.id);
     });
   }
 
@@ -151,107 +169,58 @@ export class SupplierService {
    * Unlink a product from a supplier
    */
   static async unlinkProductFromSupplier(productSupplierId: string): Promise<void> {
-    await db.product_suppliers.update(productSupplierId, {
-      _dirty: true,
-      _synced: false,
-      _deleted: true,
-    });
+    await db.product_suppliers.update(productSupplierId, { _deleted: true, ...changed() });
   }
 
   /**
    * Get all suppliers for a product
    */
-  static async getSuppliersForProduct(productId: string): Promise<
-    Array<{
-      supplier: Supplier;
-      supplierProduct: ProductSupplier;
-    }>
-  > {
-    const productSuppliers = await db.product_suppliers
-      .where('product_id')
-      .equals(productId)
-      .toArray();
-
-    const activeSuppliersData = productSuppliers.filter((ps) => !ps._deleted);
-
-    const results = await Promise.all(
-      activeSuppliersData.map(async (ps) => {
-        const supplier = await db.suppliers.get(ps.supplier_id);
-        return {
-          supplier: supplier!,
-          supplierProduct: ps,
-        };
-      })
-    );
-
-    return results.filter((r) => r.supplier && !r.supplier._deleted);
+  static async getSuppliersForProduct(productId: string): Promise<Array<{ supplier: LocalSupplier; supplierProduct: LocalProductSupplier }>> {
+    const links = (await db.product_suppliers.where('product_id').equals(productId).toArray()).filter((l) => !l._deleted);
+    const results: Array<{ supplier: LocalSupplier; supplierProduct: LocalProductSupplier }> = [];
+    for (const link of links) {
+      const supplier = await this.getSupplierById(link.supplier_id);
+      if (supplier) results.push({ supplier, supplierProduct: link });
+    }
+    return results;
   }
 
   /**
-   * Get the preferred supplier for a product
+   * Get the preferred supplier for a product, among the ones still in use
    */
-  static async getPreferredSupplier(productId: string): Promise<{
-    supplier: Supplier;
-    supplierProduct: ProductSupplier;
-  } | null> {
-    const suppliers = await this.getSuppliersForProduct(productId);
-    const preferred = suppliers.find((s) => s.supplierProduct.is_preferred);
-    return preferred || (suppliers.length > 0 ? suppliers[0] : null);
+  static async getPreferredSupplier(productId: string): Promise<{ supplier: LocalSupplier; supplierProduct: LocalProductSupplier } | null> {
+    const suppliers = (await this.getSuppliersForProduct(productId)).filter((s) => s.supplier.is_active);
+    return suppliers.find((s) => s.supplierProduct.is_preferred) ?? suppliers[0] ?? null;
   }
 
   /**
    * Get all products for a supplier
    */
-  static async getProductsForSupplier(supplierId: string): Promise<
-    Array<{
-      product: any; // Product type
-      supplierProduct: ProductSupplier;
-    }>
-  > {
-    const productSuppliers = await db.product_suppliers
-      .where('supplier_id')
-      .equals(supplierId)
-      .toArray();
-
-    const activeProducts = productSuppliers.filter((ps) => !ps._deleted);
-
-    const results = await Promise.all(
-      activeProducts.map(async (ps) => {
-        const product = await db.products.get(ps.product_id);
-        return {
-          product: product!,
-          supplierProduct: ps,
-        };
-      })
-    );
-
-    return results.filter((r) => r.product && !r.product._deleted);
+  static async getProductsForSupplier(supplierId: string): Promise<Array<{ product: LocalProduct; supplierProduct: LocalProductSupplier }>> {
+    const links = (await db.product_suppliers.where('supplier_id').equals(supplierId).toArray()).filter((l) => !l._deleted);
+    const products = await db.products.bulkGet(links.map((l) => l.product_id));
+    return links.flatMap((link, index) => {
+      const product = products[index];
+      return product && !product._deleted ? [{ product, supplierProduct: link }] : [];
+    });
   }
 
   /**
-   * Get supplier statistics
+   * Figures for the supplier list. Spend counts received orders only.
    */
   static async getSupplierStats(supplierId: string): Promise<{
     totalProducts: number;
     totalPurchaseOrders: number;
+    openOrders: number;
     totalSpend: number;
   }> {
-    const products = await this.getProductsForSupplier(supplierId);
-    
-    // Get purchase orders for this supplier
-    const purchaseOrders = await db.purchase_orders
-      .where('supplier_id')
-      .equals(supplierId)
-      .toArray();
-    
-    const activePOs = purchaseOrders.filter((po) => !po._deleted);
-    
-    const totalSpend = activePOs.reduce((sum, po) => sum + (po.total || 0), 0);
-
+    const [products, orders] = await Promise.all([this.getProductsForSupplier(supplierId), ordersOf(supplierId)]);
+    const received = orders.filter((po) => purchaseOrderState(po.status) === 'received');
     return {
       totalProducts: products.length,
-      totalPurchaseOrders: activePOs.length,
-      totalSpend,
+      totalPurchaseOrders: orders.length,
+      openOrders: orders.filter((po) => isOpenOrder(po.status)).length,
+      totalSpend: sumMoney(await Promise.all(received.map(spentOn))),
     };
   }
 }

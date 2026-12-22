@@ -1,42 +1,34 @@
 import { Product, CartItem } from '../types';
 
+/** What tends to go with what. Matched against product names. */
+const PAIRS: Array<{ when: string[]; offer: string[] }> = [
+  { when: ['coffee'], offer: ['muffin', 'croissant', 'chocolate', 'cookie'] },
+  { when: ['sandwich', 'burger', 'pizza'], offer: ['coke', 'cola', 'water', 'juice', 'soda'] },
+];
+const IMPULSE = ['gum', 'mint', 'candy'];
+
+/**
+ * At most two products worth offering with this cart. Only products that can be added
+ * with one tap: in stock and without an age check.
+ */
 export const getUpsellProducts = (cartItems: CartItem[], allProducts: Product[]): Product[] => {
   if (cartItems.length === 0) return [];
 
-  const cartProductIds = new Set(cartItems.map(item => item.product.id));
-  const suggestions: Product[] = [];
+  const inCart = new Set(cartItems.map(item => item.product.id));
+  const names = cartItems.map(item => item.product.name.toLowerCase());
+  const candidates = allProducts.filter(p => !inCart.has(p.id) && p.stock_quantity > 0 && !p.age_restricted);
+  const find = (keywords: string[]) => {
+    for (const keyword of keywords) {
+      const match = candidates.find(p => p.name.toLowerCase().includes(keyword));
+      if (match) return match;
+    }
+    return undefined;
+  };
 
-  // Helper to find product by keyword
-  const findByKeyword = (keyword: string) => 
-    allProducts.find(p => 
-      p.name.toLowerCase().includes(keyword.toLowerCase()) && 
-      !cartProductIds.has(p.id)
-    );
+  const suggestions = PAIRS
+    .filter(pair => names.some(name => pair.when.some(word => name.includes(word))))
+    .map(pair => find(pair.offer));
+  if (suggestions.filter(Boolean).length < 2) suggestions.push(find(IMPULSE));
 
-  // Rule 1: If buying Coffee, suggest Bakery/Chocolate
-  const hasCoffee = cartItems.some(item => item.product.name.toLowerCase().includes('coffee'));
-  if (hasCoffee) {
-    const snack = findByKeyword('muffin') || findByKeyword('croissant') || findByKeyword('chocolate') || findByKeyword('cookie');
-    if (snack) suggestions.push(snack);
-  }
-
-  // Rule 2: If buying Sandwich/Burger, suggest Drink
-  const hasFood = cartItems.some(item => 
-    item.product.name.toLowerCase().includes('sandwich') || 
-    item.product.name.toLowerCase().includes('burger') ||
-    item.product.name.toLowerCase().includes('pizza')
-  );
-  if (hasFood) {
-    const drink = findByKeyword('coke') || findByKeyword('water') || findByKeyword('juice') || findByKeyword('soda');
-    if (drink) suggestions.push(drink);
-  }
-
-  // Rule 3: Impulse buys (Gum, Candy) if not already in cart
-  if (suggestions.length < 2) {
-    const impulse = findByKeyword('gum') || findByKeyword('mint') || findByKeyword('candy');
-    if (impulse) suggestions.push(impulse);
-  }
-
-  // Deduplicate and limit
-  return Array.from(new Set(suggestions)).slice(0, 2);
+  return [...new Set(suggestions.filter((p): p is Product => Boolean(p)))].slice(0, 2);
 };

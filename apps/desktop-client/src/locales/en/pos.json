@@ -1,0 +1,170 @@
+{
+  "title": "Register",
+  "search": {
+    "placeholder": "Search or scan (F1)"
+  },
+  "top": {
+    "shift": "Shift",
+    "giftCard": "Gift card",
+    "display": "Customer display",
+    "shortcuts": "Keyboard shortcuts (?)"
+  },
+  "shiftNotice": {
+    "text": "No shift is open.",
+    "open": "Open shift"
+  },
+  "filter": {
+    "label": "Which products",
+    "all": "All",
+    "favorites": "Favorites",
+    "category": "Category",
+    "anyCategory": "All categories"
+  },
+  "tile": {
+    "out": "Out of stock",
+    "left_one": "{{n}} left",
+    "left_other": "{{n}} left",
+    "from": "From {{price}}",
+    "options_one": "{{count}} option",
+    "options_other": "{{count}} options",
+    "addFavorite": "Add {{name}} to favorites",
+    "removeFavorite": "Remove {{name}} from favorites",
+    "favoriteAdded": "{{name}} added to favorites",
+    "favoriteRemoved": "{{name}} removed from favorites",
+    "favoriteFailed": "Favorite not saved. Try again."
+  },
+  "promo": {
+    "percentOff": "{{percent}} off",
+    "amountOff": "{{amount}} off",
+    "free": "Buy {{buy}}, get {{get}} free",
+    "bogoOff": "Buy {{buy}}, save {{percent}}",
+    "bundle": "{{percent}} off {{count}} or more",
+    "tiered": "{{percent}} off over {{amount}}"
+  },
+  "grid": {
+    "noMatch": "No product matches \"{{query}}\"",
+    "noMatchHint": "Check the spelling, or scan the barcode.",
+    "clearSearch": "Clear search",
+    "noProducts": "No products yet",
+    "noProductsHint": "Products you add on the Products screen appear here.",
+    "noFavorites": "No favorites yet",
+    "noFavoritesHint": "Tap the star on a product to keep it here.",
+    "noneInCategory": "No products in this view",
+    "showAll": "Show all products"
+  },
+  "variant": {
+    "hint": "Choose an option to add."
+  },
+  "add": {
+    "done": "{{name}} added",
+    "failed": "{{name}} was not added. Try again.",
+    "blocked": "Not added. Close the open window first.",
+    "unknownCode": "No product has the code {{code}}",
+    "lookupFailed": "The code could not be looked up. Scan it again.",
+    "noMatch": "Nothing added. No product matches \"{{query}}\".",
+    "several_one": "{{count}} product matches. Tap it or type more.",
+    "several_other": "{{count}} products match. Tap one or type more."
+  },
+  "stock": {
+    "none": "{{name}} is out of stock",
+    "allInCart": "All {{n}} of {{name}} are already in the sale",
+    "capped": "Only {{n}} of {{name}} in stock"
+  },
+  "age": {
+    "title": "Check the customer's age",
+    "message": "{{name}} is age restricted. Ask for ID if you are not sure.",
+    "confirm": "Age confirmed"
+  },
+  "cart": {
+    "title": "Current sale",
+    "count_one": "{{n}} item",
+    "count_other": "{{n}} items",
+    "parked": "Parked",
+    "payItForward": "Pay it forward",
+    "clear": "Clear",
+    "chooseCustomer": "Choose customer",
+    "changeCustomer": "Change customer",
+    "profile": "Profile",
+    "removeCustomer": "Remove customer",
+    "emptyTitle": "The sale is empty",
+    "emptyScan": "Scan a barcode",
+    "emptyTap": "Tap a product",
+    "emptySearch": "Or press F1, type a name and press Enter",
+    "each": "{{price}} each",
+    "donation": "Paid for someone else",
+    "freeGift": "Already paid",
+    "discount": "Discount",
+    "quantity": "Quantity of {{name}}",
+    "quantityFixed": "Quantity {{n}}",
+    "decrease": "One less {{name}}",
+    "increase": "One more {{name}}",
+    "remove": "Remove {{name}}",
+    "removed": "{{name}} removed",
+    "cleared": "Sale cleared",
+    "undo": "Undo",
+    "suggestions": "Often bought together",
+    "youSave": "Discounts",
+    "total": "Total",
+    "park": "Park",
+    "pay": "Pay"
+  },
+  "park": {
+    "title": "Park this sale",
+    "message": "Bring it back later from Parked (F7).",
+    "note": "Note (optional)",
+    "confirm": "Park sale",
+    "done": "Sale of {{total}} parked",
+    "failed": "The sale was not parked. Try again."
+  },
+  "parked": {
+    "title": "Parked sales",
+    "empty": "No parked sales",
+    "emptyHint": "Press F4 to set a sale aside while you serve someone else.",
+    "restore": "Restore",
+    "delete": "Delete parked sale",
+    "deleteTitle": "Delete parked sale?",
+    "deleteMessage": "The sale of {{total}} parked at {{time}} is removed. This cannot be undone.",
+    "deleteConfirm": "Delete sale",
+    "deleted": "Parked sale deleted",
+    "restored": "Parked sale restored",
+    "swapped": "Parked sale restored. The one you had is now parked.",
+    "restoreFailed": "The sale was not restored. Try again."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "hint": "A barcode scanner works at any time, also while a field is selected.",
+    "search": "Go to search",
+    "addFromSearch": "Add the product you searched for",
+    "customer": "Choose customer",
+    "park": "Park the sale",
+    "parked": "Parked sales",
+    "pay": "Take payment",
+    "close": "Close a window or clear the search",
+    "screens": "Find a screen",
+    "help": "Show this list"
+  },
+  "notify": {
+    "highValueTitle": "Large sale",
+    "highValue": "Sale of {{amount}}",
+    "lowStockTitle": "Low stock",
+    "lowStock": "{{name}}: {{n}} left"
+  },
+  "status": {
+    "online": "Online",
+    "offline": "Offline",
+    "syncing": "Syncing...",
+    "error": "Sync problem",
+    "offlineHint": "Sales are saved on this computer",
+    "errorHint": "Sales are saved on this computer",
+    "lastSync": "Last synced: {{time}}"
+  },
+  "display": {
+    "thankYou": "Thank you",
+    "change": "Your change",
+    "paidTotal": "Total paid: {{total}}",
+    "welcome": "Welcome",
+    "saved": "You save {{amount}}",
+    "vatIncluded": "Includes VAT {{amount}} ({{rate}})",
+    "total": "Total"
+  }
+}

@@ -1,460 +1,400 @@
-import React, { useEffect, useState } from 'react';
-import { ProductGrid } from './ProductGrid';
-import { Cart } from './Cart';
-import { PaymentModal } from './PaymentModal';
-import { ReceiptModal } from './ReceiptModal';
-import { ShiftModal } from './ShiftModal';
-import { CustomerModal } from './CustomerModal';
-import { SellGiftCardModal } from './SellGiftCardModal';
-import { CustomerProfileScreen } from '../customers/CustomerProfileScreen';
-
-import { db, useCartStore, useAuthStore, Product, PaymentMethod, MarketService, SalesService, formatCurrency, LoyaltyService } from '@pulse/core-logic';
+import React, { useEffect, useRef, useState } from 'react';
+import { HelpCircle, Gift, Monitor, Wallet, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { toast } from 'sonner';
-import { Monitor, Lock, Settings, Gift } from 'lucide-react';
-import { sendNotification } from '../../utils/notifications';
+import {
+  db, DrawerService, logActivity, MarketService, SalesService, useAuthStore, useCartStore, usePerson, useSettingsStore,
+  type CompletedSale, type ParkedSale, type Product, type ProductVariant, type SalePayment, type ScannedItemResult,
+} from '@pulse/core-logic';
+import { askText, Button, confirm, IconButton, isModalOpen, SearchInput } from '../../components/ui';
 import { ConnectionStatus } from '../../components/common/ConnectionStatus';
+import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
+import { formatNumber, money } from '../../lib/format';
+import type { ScreenProps } from '../../lib/navigation';
+import { sendNotification } from '../../utils/notifications';
+import { announcePayment, startDisplayFeed } from '../customer-display/displayChannel';
+import { Cart } from './Cart';
+import { searchProducts, useRegisterProducts, useRunningPromotions } from './catalog';
+import { CustomerModal } from './CustomerModal';
+import { feedback, undoMessage } from './notify';
+import { ParkedSalesModal } from './ParkedSalesModal';
+import { PayItForwardModal } from './PayItForwardModal';
+import { PaymentModal } from './PaymentModal';
+import { ProductGrid } from './ProductGrid';
+import { ReceiptModal } from './ReceiptModal';
+import { SellGiftCardModal } from './SellGiftCardModal';
+import { ShiftModal } from './ShiftModal';
 import { ShortcutsHelpModal } from './ShortcutsHelpModal';
-import { useSettingsStore } from '../settings/store';
+import { VariantPicker } from './VariantPicker';
 
 const marketService = new MarketService();
 
-interface POSScreenProps {
-  onNavigate?: (tab: string) => void;
+type Dialog = 'payment' | 'customer' | 'parked' | 'help' | 'shift' | 'giftCard' | 'payItForward';
+
+interface AddRequest {
+  quantity?: number;
+  variant?: ProductVariant;
+  priceOverride?: number;
+  /** Say what was added, for adds the cashier did not tap */
+  announce?: boolean;
 }
 
-export const POSScreen: React.FC<POSScreenProps> = ({ onNavigate }) => {
-  const { t } = useTranslation();
-  const { workspaceId } = useSettingsStore();
-  const storedProducts = useLiveQuery(
-    () => db.products.where('workspace_id').equals(workspaceId).sortBy('name'),
-    [workspaceId]
-  );
-  const products: Product[] = storedProducts ?? [];
-  const loading = storedProducts === undefined;
+const TopButton: React.FC<{ icon: LucideIcon; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
+  <Button size="lg" icon={icon} onClick={onClick} title={label} aria-label={label} className="!px-3">
+    <span className="hidden min-[1200px]:inline">{label}</span>
+  </Button>
+);
 
-  const { addToCart, clearCart, getTotal, items, customer } = useCartStore();
-  const { currentUser, currentCashier } = useAuthStore();
-  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
-  const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
-  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
-  const [isGiftCardModalOpen, setIsGiftCardModalOpen] = useState(false);
-  const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
-  const [viewingCustomerId, setViewingCustomerId] = useState<string | null>(null);
-  const [lastChange, setLastChange] = useState(0);
-  const [lastTotal, setLastTotal] = useState(0);
-  const [lastSaleId, setLastSaleId] = useState<string | undefined>(undefined);
-  const [lastSaleItems, setLastSaleItems] = useState<typeof items>([]);
-  const [lastPaymentMethod, setLastPaymentMethod] = useState<PaymentMethod>('cash');
-  const [enableShifts, setEnableShifts] = useState(true);
+export const POSScreen: React.FC<ScreenProps> = ({ onNavigate, params }) => {
+  const { t } = useTranslation('pos');
+  const { workspaceId, locationId, enableShifts } = useSettingsStore();
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const person = usePerson();
+  const canSell = hasPermission('pos.sell');
+  const canPark = hasPermission('pos.park_sale');
 
-  // ... (Settings and effect logic remains the same)
+  const items = useCartStore((s) => s.items);
+  const customer = useCartStore((s) => s.customer);
+  const { products, variants, loading } = useRegisterProducts(workspaceId);
+  const promotions = useRunningPromotions();
+  const parkedCount = useLiveQuery(() => db.parked_sales.count(), []) ?? 0;
+  // undefined while loading, null when there is no open shift
+  const openShift = useLiveQuery(async () => (await DrawerService.getOpenShift(workspaceId)) ?? null, [workspaceId]);
+
+  const [query, setQuery] = useState('');
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [choosing, setChoosing] = useState<Product | null>(null);
+  const [saleId, setSaleId] = useState<string | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const ageCheck = useRef<Promise<boolean> | null>(null);
+  const saving = useRef<Promise<CompletedSale> | null>(null);
+  const close = () => setDialog(null);
+
+  useEffect(() => startDisplayFeed(), []);
+
   useEffect(() => {
-    const loadSettings = () => {
-      const savedSettings = localStorage.getItem('pulse-settings');
-      if (savedSettings) {
-        try {
-          const parsed = JSON.parse(savedSettings);
-          if (parsed.enableShifts !== undefined) {
-            setEnableShifts(parsed.enableShifts);
+    if (params?.giftCard === '1') setDialog('giftCard');
+    else if (params?.shift === '1') setDialog('shift');
+  }, [params]);
+
+  // The age is confirmed once per sale
+  useEffect(() => {
+    if (items.length === 0) ageCheck.current = null;
+  }, [items.length]);
+
+  // Prices follow promotions that start or end while lines are in the cart. Setting a line
+  // to the quantity it already has reprices the whole cart without racing other changes.
+  const runningKey = promotions.map((p) => p.id).join();
+  useEffect(() => {
+    const { items: lines, updateQuantity } = useCartStore.getState();
+    const line = lines.find((i) => !i.giftCard && !i.redeemedFromPifId);
+    if (line) void updateQuantity(line.id, line.quantity);
+  }, [runningKey]);
+
+  const confirmAge = async (product: Product) => {
+    ageCheck.current ??= confirm({
+      title: t('age.title'),
+      message: t('age.message', { name: product.name }),
+      confirmLabel: t('age.confirm'),
+    });
+    const ok = await ageCheck.current;
+    if (!ok) ageCheck.current = null;
+    return ok;
+  };
+
+  const add = async (product: Product, { quantity = 1, variant, priceOverride, announce }: AddRequest = {}) => {
+    if (!canSell) return;
+    if (!variant && variants.has(product.id)) {
+      setChoosing(product);
+      return;
+    }
+    const name = variant ? `${product.name} (${variant.name})` : product.name;
+    try {
+      if (product.age_restricted && !(await confirmAge(product))) return;
+      const result = await useCartStore.getState().addToCart(product, quantity, { variant, priceOverride });
+      const available = formatNumber(result.available ?? 0, 3);
+      if (!result.added) {
+        feedback.show('error', result.available ? t('stock.allInCart', { name, n: available }) : t('stock.none', { name }));
+      } else if (result.available !== undefined) {
+        feedback.show('warning', t('stock.capped', { name, n: available }));
+      } else if (announce) {
+        feedback.show('success', t('add.done', { name: quantity === 1 ? name : `${formatNumber(quantity, 3)} × ${name}` }));
+      }
+    } catch (error) {
+      console.error('Product was not added:', error);
+      feedback.show('error', t('add.failed', { name }));
+    }
+  };
+
+  const addFound = (found: ScannedItemResult) =>
+    add(found.product, { quantity: found.quantity, variant: found.variant, priceOverride: found.priceOverride, announce: true });
+
+  useBarcodeScanner({
+    onScan: (code, { blocked }) => {
+      if (blocked || dialog !== null) {
+        feedback.show('warning', t('add.blocked'));
+        return;
+      }
+      void marketService.findProduct(code).then(
+        (found) => {
+          if (!found) {
+            feedback.show('error', t('add.unknownCode', { code }));
+            return;
           }
-        } catch (e) {
-          console.error('Failed to load settings:', e);
-        }
-      }
-    };
-
-    loadSettings();
-
-    const handleSettingsChange = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      if (customEvent.detail && customEvent.detail.enableShifts !== undefined) {
-        setEnableShifts(customEvent.detail.enableShifts);
-      } else {
-        loadSettings();
-      }
-    };
-
-    window.addEventListener('pulse-settings-changed', handleSettingsChange);
-    return () => window.removeEventListener('pulse-settings-changed', handleSettingsChange);
-  }, []);
-
-  // Global keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F5') {
-        e.preventDefault();
-        if (items.length > 0) {
-          setIsPaymentModalOpen(true);
-        }
-      }
-
-      if (e.key === 'Escape' && !isPaymentModalOpen && !isReceiptModalOpen) {
-        const confirmClear = window.confirm(t('cart.clearConfirm'));
-        if (confirmClear) {
-          clearCart();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [clearCart, t, items.length, isPaymentModalOpen, isReceiptModalOpen]);
-
-  // Handle keyboard shortcuts and barcode scanner
-  useEffect(() => {
-    let buffer = '';
-    let lastKeyTime = Date.now();
-
-    const handleGlobalKeyDown = async (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return;
-      }
-
-      if (e.key === 'F1') {
-        e.preventDefault();
-        setIsHelpModalOpen(true);
-        return;
-      }
-
-      if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
-         e.preventDefault();
-         setIsHelpModalOpen(true);
-         return;
-      }
-
-      if (e.key === 'F5') {
-        e.preventDefault();
-        if (items.length > 0) {
-          setIsPaymentModalOpen(true);
-        }
-        return;
-      }
-
-      if (e.key === 'F6') {
-        e.preventDefault();
-        if (items.length > 0) {
-          const note = window.prompt(t('cart.parkNote'));
-          // @ts-ignore - parkOrder is in useCartStore, ignore tsc complaint for now if any
-          useCartStore.getState().parkOrder(note || undefined);
-          toast.success(t('cart.parkSuccess'));
-        }
-        return;
-      }
-
-      const currentTime = Date.now();
-      if (currentTime - lastKeyTime > 100) {
-        buffer = '';
-      }
-      lastKeyTime = currentTime;
-
-      if (e.key === 'Enter') {
-        if (buffer.length > 2) {
-          try {
-            const result = await marketService.findProduct(buffer);
-            
-            if (result) {
-              await addToCart(result.product, result.quantity, { priceOverride: result.priceOverride });
-              
-              if (result.isScaleItem) {
-                toast.success(`${result.product.name} (${result.quantity} ${result.product.sale_price ? 'kg' : 'units'})`);
-              } else if (result.quantity > 1) {
-                toast.success(`${result.product.name} (x${result.quantity})`);
-              } else {
-                toast.success(t('pos.addedToCart'));
-              }
-            } else {
-              toast.error(t('pos.productNotFound'));
-            }
-          } catch (error) {
-            console.error('Error finding product:', error);
-            toast.error(t('pos.productNotFound'));
-          }
-        }
-        buffer = '';
-      } else if (e.key.length === 1) {
-        buffer += e.key;
-      }
-    };
-
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [items.length, addToCart, t]);
-
-  // Broadcast cart changes
-  useEffect(() => {
-    const channel = new BroadcastChannel('customer-display');
-    const broadcastCart = () => {
-      channel.postMessage({
-        type: 'CART_UPDATE',
-        payload: {
-          items: items,
-          total: getTotal(),
+          setQuery('');
+          return addFound(found);
         },
-      });
-    };
-    broadcastCart();
-    return () => channel.close();
-  }, [items, getTotal]);
+        (error) => {
+          console.error('Barcode lookup failed:', error);
+          feedback.show('error', t('add.lookupFailed'));
+        }
+      );
+    },
+  });
 
-  const handleProductClick = async (product: Product) => {
-    try {
-      await addToCart(product, 1);
-    } catch (error) {
-      console.error('Failed to add product to cart:', error);
-      toast.error(t('cart.addError', 'Failed to add product to cart'));
+  /** Enter in the search field. Adds only when it is certain which product is meant. */
+  const submitSearch = async () => {
+    const text = query.trim();
+    if (!text) return;
+    const sku = text.toLowerCase();
+    const bySku = products.find((p) => p.sku?.toLowerCase() === sku);
+    const found = (await marketService.findProduct(text)) ?? (bySku ? { product: bySku, quantity: 1 } : null);
+    // A long number is a code: a part of another product's barcode must not count
+    const matches = found || /^\d{6,}$/.test(text) ? [] : searchProducts(products, variants, text);
+    if (found) {
+      setQuery('');
+      await addFound(found);
+    } else if (matches.length === 1) {
+      setQuery('');
+      await add(matches[0], { announce: true });
+    } else if (matches.length > 1) {
+      feedback.show('warning', t('add.several', { count: matches.length }));
+    } else {
+      feedback.show('error', t('add.noMatch', { query: text }));
     }
   };
 
-  const handleGiftCardSold = (amount: number, cardNumber: string) => {
-    const giftCardProduct: Product = {
-      id: `giftcard-${cardNumber}`,
-      workspace_id: workspaceId,
-      name: `Gift Card - ${cardNumber}`,
-      barcode: cardNumber,
-      sku: cardNumber,
-      sale_price: amount,
-      cost_price: 0,
-      stock_quantity: 1,
-      min_stock_level: 0,
-      is_quick_key: false,
-      age_restricted: false,
-    };
-
-    addToCart(giftCardProduct, 1);
-    toast.success(t('giftCard.addedToCart', { defaultValue: 'Gift card added to cart' }));
+  const pay = () => {
+    if (!canSell || useCartStore.getState().items.length === 0) return;
+    setDialog('payment');
   };
 
-  /** Returns false when the sale was not stored; the cart and payment window then stay open. */
-  const handlePaymentComplete = async (
-    method: PaymentMethod,
-    _amountTendered: number,
-    change: number,
-    payments?: { method: PaymentMethod, amount: number }[],
-    storeCredit?: number
-  ): Promise<boolean> => {
-    let completed: Awaited<ReturnType<typeof SalesService.completeSale>>;
+  const park = async () => {
+    if (!canPark || useCartStore.getState().items.length === 0) return;
+    const note = await askText({
+      title: t('park.title'),
+      message: t('park.message'),
+      label: t('park.note'),
+      confirmLabel: t('park.confirm'),
+    });
+    if (note === null) return;
+    const total = money(useCartStore.getState().getTotal());
     try {
-      completed = await SalesService.completeSale({
-        workspaceId,
-        items,
-        paymentMethod: method,
-        payments,
-        userId: currentUser?.id ?? currentCashier?.id,
-        customerId: customer?.id,
-        storeCredit,
-      });
+      if (!(await useCartStore.getState().parkOrder(note || undefined, person?.id))) return;
     } catch (error) {
-      console.error('Sale was not stored:', error);
-      toast.error(t('payment.error'));
-      return false;
+      console.error('Sale was not parked:', error);
+      feedback.show('error', t('park.failed'));
+      return;
     }
+    undoMessage.dismiss();
+    feedback.show('success', t('park.done', { total }));
+    void logActivity('create', 'parked_sale', `Parked a sale of ${total}${note ? `: ${note}` : ''}`);
+  };
+
+  const restore = async (parked: ParkedSale) => {
+    const hadLines = useCartStore.getState().items.length > 0;
+    try {
+      await useCartStore.getState().restoreOrder(parked);
+    } catch (error) {
+      console.error('Parked sale was not restored:', error);
+      feedback.show('error', t('parked.restoreFailed'));
+      return;
+    }
+    // Another customer now: only a restored sale that already holds such a line has been checked
+    ageCheck.current = parked.items.some((i) => i.product.age_restricted) ? Promise.resolve(true) : null;
+    close();
+    undoMessage.dismiss();
+    feedback.show('success', t(hadLines ? 'parked.swapped' : 'parked.restored'));
+  };
+
+  const storeSale = async (input: { payments: SalePayment[]; cashTendered?: number }) => {
+    const cart = useCartStore.getState();
+    const completed = await SalesService.completeSale({
+      workspaceId,
+      locationId,
+      items: cart.items,
+      payments: input.payments,
+      cashTendered: input.cashTendered,
+      userId: person?.id,
+      customerId: cart.customer?.id,
+    });
 
     // The sale is stored. Nothing below may turn it into a failure.
     const { sale, stock } = completed;
-    setLastTotal(sale.total_amount);
-    setLastChange(change);
-    setLastSaleId(sale.id);
-    setLastSaleItems([...items]);
-    setLastPaymentMethod(method);
-    toast.success(t('payment.success'));
-    setIsPaymentModalOpen(false);
-    setIsReceiptModalOpen(true);
-    clearCart();
-
+    useCartStore.getState().clearCart();
+    undoMessage.dismiss();
+    setDialog(null);
+    setSaleId(sale.id);
+    setQuery('');
     try {
-      await LoyaltyService.processSale(sale);
-    } catch (error) {
-      console.error('Loyalty processing failed:', error);
-    }
-
-    try {
-      announceSale(sale.total_amount, change, stock);
+      announcePayment({ total: sale.total_amount, change: sale.change_given ?? 0 });
+      const { notifications } = useSettingsStore.getState();
+      if (sale.total_amount > notifications.highValueThreshold) {
+        sendNotification({
+          title: t('notify.highValueTitle'),
+          message: t('notify.highValue', { amount: money(sale.total_amount) }),
+          type: 'info',
+          category: 'highValueSale',
+        });
+      }
+      for (const { name, quantity } of stock) {
+        if (quantity > notifications.lowStockThreshold) continue;
+        sendNotification({
+          title: t('notify.lowStockTitle'),
+          message: t('notify.lowStock', { name, n: formatNumber(quantity, 3) }),
+          type: 'warning',
+          category: 'lowStock',
+        });
+      }
     } catch (error) {
       console.error('Sale notifications failed:', error);
     }
-    return true;
+    void logActivity('create', 'sale', `Sale ${sale.receipt_number ?? ''} of ${money(sale.total_amount)}`, sale.id);
+    return completed;
   };
 
-  const announceSale = (total: number, change: number, stock: { name: string; quantity: number }[]) => {
-    const channel = new BroadcastChannel('customer-display');
-    channel.postMessage({ type: 'PAYMENT_COMPLETE', payload: { change, total } });
-    channel.close();
-
-    const settingsStr = localStorage.getItem('pulse-settings');
-    const settings = settingsStr ? JSON.parse(settingsStr) : {};
-
-    if (total > (settings.notifications?.highValueThreshold || 1000)) {
-      sendNotification({
-        title: t('notifications.highValueSale', 'High Value Sale'),
-        message: t('notifications.highValueMessage', 'Sale amount: {{amount}}', { amount: formatCurrency(total) }),
-        type: 'info',
-        category: 'highValueSale'
-      });
-    }
-
-    const lowStockThreshold = settings.notifications?.lowStockThreshold || 5;
-    for (const { name, quantity } of stock) {
-      if (quantity > lowStockThreshold) continue;
-      sendNotification({
-        title: t('notifications.lowStock', 'Low Stock Alert'),
-        message: t('notifications.lowStockMessage', 'Product {{product}} is low on stock ({{quantity}})', { product: name, quantity }),
-        type: 'warning',
-        category: 'lowStock'
-      });
-    }
+  /** A second call while the first is saving gets the same sale, never a second one */
+  const completeSale = (input: { payments: SalePayment[]; cashTendered?: number }) => {
+    saving.current ??= storeSale(input).finally(() => { saving.current = null; });
+    return saving.current;
   };
 
   const openCustomerDisplay = () => {
     const url = new URL(window.location.href);
     url.searchParams.set('mode', 'customer-display');
-    window.open(url.toString(), 'CustomerDisplay', 'width=800,height=600,menubar=no,toolbar=no');
+    window.open(url.toString(), 'CustomerDisplay', 'width=900,height=650,menubar=no,toolbar=no');
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full bg-gray-50 dark:bg-zinc-900">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
+  const focusSearch = () => {
+    search.current?.focus();
+    search.current?.select();
+  };
 
-  if (viewingCustomerId) {
-    return (
-      <CustomerProfileScreen
-        customerId={viewingCustomerId}
-        onBack={() => setViewingCustomerId(null)}
-      />
-    );
-  }
+  // Re-attached on every render, so the actions always see current state
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (dialog !== null || isModalOpen() || e.ctrlKey || e.altKey || e.metaKey) return;
+      const field = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+      const actions: Record<string, () => void> = {
+        F1: focusSearch,
+        F2: () => setDialog('customer'),
+        F4: () => void park(),
+        F5: pay,
+        F6: () => void park(),
+        F7: () => { if (canPark) setDialog('parked'); },
+        F9: pay,
+      };
+      // In the empty search field a question mark asks for help too
+      if (e.key === '?' && (!field || (e.target === search.current && !query))) actions['?'] = () => setDialog('help');
+      const action = actions[e.key];
+      if (!action) return;
+      e.preventDefault();
+      if (!e.repeat) action();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   return (
-    <div className="flex h-full bg-gray-50 dark:bg-zinc-900 overflow-hidden">
-      {/* Left Side: Product Grid */}
-      <div className="flex-1 flex flex-col min-w-0 max-w-[calc(100%-440px)]">
-        {/* Header Bar */}
-        <div className="h-14 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 m-3 mb-1 rounded-xl flex items-center justify-between px-4 shrink-0 z-20">
-          {/* Cashier Info */}
-          {currentCashier && (
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-sm">
-                {currentCashier.full_name.charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <p className="font-semibold text-gray-900 dark:text-white text-sm leading-tight">{currentCashier.full_name}</p>
-                <div className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-                  <p className="text-xs text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-                    {t(`cashiers.role.${currentCashier.role}`, currentCashier.role)}
-                  </p>
-                </div>
-              </div>
+    <div className="flex h-full min-h-0">
+      <h1 className="sr-only">{t('title')}</h1>
+      <section className="flex min-w-0 flex-1 flex-col">
+        <div className="shrink-0 space-y-3 border-b border-line bg-surface p-4 pb-3">
+          <div className="flex items-center gap-2">
+            <SearchInput
+              ref={search}
+              autoFocus
+              value={query}
+              onChange={setQuery}
+              placeholder={t('search.placeholder')}
+              className="flex-1 [&_input:placeholder-shown]:pr-2 [&_input]:h-12 [&_input]:text-base"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void submitSearch();
+                if (e.key === 'Escape') setQuery('');
+              }}
+            />
+            {enableShifts && <TopButton icon={Wallet} label={t('top.shift')} onClick={() => setDialog('shift')} />}
+            {canSell && <TopButton icon={Gift} label={t('top.giftCard')} onClick={() => setDialog('giftCard')} />}
+            <TopButton icon={Monitor} label={t('top.display')} onClick={openCustomerDisplay} />
+            <IconButton icon={HelpCircle} size="lg" label={t('top.shortcuts')} onClick={() => setDialog('help')} />
+          </div>
+          {enableShifts && openShift === null && (
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-sunken py-1.5 pl-3 pr-1.5">
+              <p className="text-sm text-ink-muted">{t('shiftNotice.text')}</p>
+              <Button className="!h-11" onClick={() => setDialog('shift')}>{t('shiftNotice.open')}</Button>
             </div>
           )}
-          <div className="flex gap-2 items-center">
-            <button
-              onClick={() => setIsGiftCardModalOpen(true)}
-              className="w-9 h-9 p-2 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg text-purple-600 dark:text-purple-400 transition-colors border border-transparent hover:border-purple-200 dark:hover:border-purple-800/50"
-              title={t('giftCard.sell', 'Sell Gift Card')}
-              aria-label="Sell gift card"
-            >
-              <Gift size={20} />
-            </button>
-            <button
-              onClick={openCustomerDisplay}
-              className="w-9 h-9 p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg text-gray-600 dark:text-zinc-300 transition-colors border border-transparent hover:border-gray-200 dark:hover:border-zinc-600"
-              title={t('customerDisplay.display')}
-              aria-label="Customer display"
-            >
-              <Monitor size={18} />
-            </button>
-            <div className="w-px h-5 bg-gray-200 dark:bg-zinc-700" />
-            {enableShifts && (
-              <button
-                onClick={() => setIsShiftModalOpen(true)}
-                className="w-9 h-9 p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg text-gray-600 dark:text-zinc-300 transition-colors border border-transparent hover:border-gray-200 dark:hover:border-zinc-600"
-                title={t('shift.management')}
-                aria-label="Manage shift"
-              >
-                <Lock size={18} />
-              </button>
-            )}
-            <button
-              onClick={() => onNavigate?.('settings')}
-              className="w-9 h-9 p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg text-gray-600 dark:text-zinc-300 transition-colors border border-transparent hover:border-gray-200 dark:hover:border-zinc-600"
-              title={t('settings.title')}
-              aria-label="Settings"
-            >
-              <Settings size={18} />
-            </button>
-            <div className="w-px h-5 bg-gray-200 dark:bg-zinc-700" />
-            <ConnectionStatus />
-          </div>
         </div>
 
-        <div className="flex-1 p-3 pt-1 overflow-hidden">
-          <div className="h-full bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl overflow-hidden p-4">
-             <ProductGrid 
-              products={products} 
-              onProductClick={handleProductClick}
-            />
-          </div>
-        </div>
-      </div>
+        <ProductGrid
+          products={products}
+          variants={variants}
+          promotions={promotions}
+          loading={loading}
+          query={query}
+          onClearSearch={() => setQuery('')}
+          onProductClick={(product) => void add(product)}
+          status={<ConnectionStatus />}
+        />
+      </section>
 
-      {/* Right Side: Cart */}
-      <div className="w-[440px] top-0 right-0 h-full p-3 pl-0">
-        <div className="h-full bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl flex flex-col overflow-hidden">
-          <Cart
-            onPay={() => setIsPaymentModalOpen(true)} 
-            products={products}
-            onViewCustomerProfile={(customerId) => setViewingCustomerId(customerId)}
-          />
-        </div>
-      </div>
+      <aside className="w-[340px] shrink-0 border-l border-line bg-surface min-[1200px]:w-[380px]">
+        <Cart
+          products={products.filter((p) => !variants.has(p.id))}
+          promotions={promotions}
+          parkedCount={parkedCount}
+          canPark={canPark}
+          canSell={canSell}
+          onPay={pay}
+          onPark={() => void park()}
+          onShowParked={() => setDialog('parked')}
+          onPayItForward={() => setDialog('payItForward')}
+          onChooseCustomer={() => setDialog('customer')}
+          onViewCustomerProfile={hasPermission('customers.view') ? (id) => onNavigate('customers', { id }) : undefined}
+          onAddProduct={(product) => void add(product)}
+        />
+      </aside>
 
+      <VariantPicker
+        product={choosing}
+        variants={choosing ? variants.get(choosing.id) ?? [] : []}
+        onClose={() => setChoosing(null)}
+        onPick={(variant) => {
+          const product = choosing;
+          setChoosing(null);
+          if (product) void add(product, { variant });
+        }}
+      />
       <PaymentModal
-        isOpen={isPaymentModalOpen}
-        onClose={() => setIsPaymentModalOpen(false)}
-        total={getTotal()}
-        onComplete={handlePaymentComplete}
+        isOpen={dialog === 'payment'}
+        onClose={close}
+        total={useCartStore.getState().getTotal()}
+        items={items}
+        onPay={completeSale}
       />
-
-      <ReceiptModal
-        isOpen={isReceiptModalOpen}
-        onClose={() => setIsReceiptModalOpen(false)}
-        change={lastChange}
-        total={lastTotal}
-        items={lastSaleItems}
-        saleId={lastSaleId}
-        paymentMethod={lastPaymentMethod}
-        cashierName={currentUser?.full_name ?? currentCashier?.full_name}
-        onPrint={() => toast.success(t('receipt.printing'))}
-        onEmail={(email) => toast.success(t('receipt.emailSent', { email }))}
-      />
-
-      <ShiftModal
-        isOpen={isShiftModalOpen}
-        onClose={() => setIsShiftModalOpen(false)}
-      />
-
+      <ReceiptModal saleId={saleId} onClose={() => setSaleId(null)} />
+      <ShiftModal isOpen={dialog === 'shift'} onClose={close} />
       <CustomerModal
-        isOpen={isCustomerModalOpen}
-        onClose={() => setIsCustomerModalOpen(false)}
-        onViewProfile={(customerId) => setViewingCustomerId(customerId)}
+        isOpen={dialog === 'customer'}
+        onClose={close}
+        onViewProfile={(id) => { close(); onNavigate('customers', { id }); }}
       />
-
-      <SellGiftCardModal
-        isOpen={isGiftCardModalOpen}
-        onClose={() => setIsGiftCardModalOpen(false)}
-        onSold={handleGiftCardSold}
-      />
-      <ShortcutsHelpModal
-        isOpen={isHelpModalOpen}
-        onClose={() => setIsHelpModalOpen(false)}
-      />
+      <SellGiftCardModal isOpen={dialog === 'giftCard'} onClose={close} />
+      <PayItForwardModal isOpen={dialog === 'payItForward'} onClose={close} products={products} />
+      <ParkedSalesModal isOpen={dialog === 'parked'} onClose={close} onRestore={restore} />
+      <ShortcutsHelpModal isOpen={dialog === 'help'} onClose={close} />
+      {/* Read by screen readers when a customer is attached */}
+      <p className="sr-only" aria-live="polite">{customer?.name}</p>
     </div>
   );
 };

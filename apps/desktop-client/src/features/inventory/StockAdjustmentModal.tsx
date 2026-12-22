@@ -1,9 +1,15 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { X, Package, AlertTriangle, History, Plus, Minus, FileText } from 'lucide-react';
+import React, { useState } from 'react';
+import { History } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { db, Product, StockMovement, StockService } from '@pulse/core-logic';
-import clsx from 'clsx';
-import { format, subDays } from 'date-fns';
+import { toast } from 'sonner';
+import {
+  LocationService, StockAdjustmentReasonSchema, StockService, VariantService, db, logActivity, signedInPerson, useAuthStore, useSettingsStore,
+} from '@pulse/core-logic';
+import type { Product, StockAdjustmentReason, StockHistoryEntry } from '@pulse/core-logic';
+import { Button, DataTable, EmptyState, Field, Input, Modal, Segmented, Select, Textarea, type Column } from '../../components/ui';
+import { formatDate, formatTime } from '../../lib/format';
+import { parseQuantity, quantityText } from './products/catalog';
 
 interface StockAdjustmentModalProps {
   isOpen: boolean;
@@ -12,403 +18,218 @@ interface StockAdjustmentModalProps {
   onAdjustmentComplete?: () => void;
 }
 
-const ADJUSTMENT_REASONS = [
-  { value: 'damaged', label: 'Damaged', icon: '💔', color: 'text-red-600 bg-red-50 dark:bg-red-900/20' },
-  { value: 'expired', label: 'Expired', icon: '⏰', color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
-  { value: 'theft', label: 'Theft/Shrinkage', icon: '🚨', color: 'text-red-700 bg-red-100 dark:bg-red-900/30' },
-  { value: 'counting_error', label: 'Counting Error', icon: '🔢', color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/20' },
-  { value: 'promotion', label: 'Promotional Use', icon: '🎁', color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
-  { value: 'sample', label: 'Sample/Tester', icon: '🧪', color: 'text-cyan-600 bg-cyan-50 dark:bg-cyan-900/20' },
-  { value: 'other', label: 'Other', icon: '📝', color: 'text-gray-600 bg-gray-50 dark:bg-gray-700' },
-] as const;
+type Mode = 'add' | 'remove' | 'set';
+type Tab = 'adjust' | 'history';
 
-type AdjustmentReason = typeof ADJUSTMENT_REASONS[number]['value'];
+export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({ isOpen, product, ...rest }) =>
+  isOpen && product ? <AdjustmentDialog key={product.id} product={product} {...rest} /> : null;
 
-export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
-  isOpen,
-  onClose,
-  product,
-  onAdjustmentComplete,
+const AdjustmentDialog: React.FC<Omit<StockAdjustmentModalProps, 'isOpen' | 'product'> & { product: Product }> = ({
+  product, onClose, onAdjustmentComplete,
 }) => {
-  useTranslation(); // For future i18n
-  const [adjustmentType, setAdjustmentType] = useState<'add' | 'remove'>('remove');
-  const [quantity, setQuantity] = useState<number>(1);
-  const [reason, setReason] = useState<AdjustmentReason>('damaged');
+  const { t } = useTranslation('products');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const canAdjust = useAuthStore((s) => s.hasPermission)('inventory.adjust');
+  const [tab, setTab] = useState<Tab>(canAdjust ? 'adjust' : 'history');
+  const [variantId, setVariantId] = useState('');
+  const [mode, setMode] = useState<Mode>('add');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState<StockAdjustmentReason | ''>('');
   const [notes, setNotes] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [adjustmentHistory, setAdjustmentHistory] = useState<StockMovement[]>([]);
+  const [errors, setErrors] = useState<{ variant?: string; amount?: string; reason?: string }>({});
+  const [saving, setSaving] = useState(false);
 
-  // Load adjustment history for this product
-  const loadHistory = useCallback(async () => {
-    if (!product) return;
-    
+  const variants = useLiveQuery(() => VariantService.getVariantsByProduct(product.id), [product.id]);
+  const history = useLiveQuery(() => StockService.getHistory(product.id), [product.id]);
+  const variant = variants?.find((v) => v.id === variantId);
+  const needsVariant = Boolean(variants?.length);
+  const allVariants = useLiveQuery(() => db.product_variants.where('product_id').equals(product.id).filter((v) => !v._deleted).toArray(), [product.id]);
+  const unassigned = needsVariant && allVariants ? VariantService.unassignedStock(product, allVariants) : 0;
+  const current = needsVariant ? variant?.stock_quantity : product.stock_quantity ?? 0;
+
+  const quantity = parseQuantity(amount);
+  const after = current === undefined || Number.isNaN(quantity)
+    ? undefined
+    : Math.round((mode === 'set' ? quantity : mode === 'add' ? current + quantity : current - quantity) * 1000) / 1000;
+  const tooMuch = mode === 'remove' && current !== undefined && after !== undefined && after < 0;
+  // A count that differs from the books is what "set to" is for, so that one reason is filled in
+  const chosenReason = reason || (mode === 'set' ? 'counting_error' : '');
+  const name = variant ? `${product.name} (${variant.name})` : product.name;
+
+  const submit = async () => {
+    if (saving || tab !== 'adjust' || !canAdjust) return;
+    const found: typeof errors = {};
+    if (needsVariant && !variant) found.variant = t('stock.variantRequired');
+    if (Number.isNaN(quantity) || (mode !== 'set' && quantity === 0)) found.amount = t('stock.quantityRequired');
+    else if (tooMuch) found.amount = t('stock.tooMuch', { quantity: quantityText(current ?? 0) });
+    else if (mode === 'set' && after === current) found.amount = t('stock.unchanged');
+    if (!chosenReason) found.reason = t('stock.reasonRequired');
+    setErrors(found);
+    if (Object.keys(found).length > 0 || !chosenReason) return;
+
+    setSaving(true);
     try {
-      const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-      const movements = await db.stock_movements
-        .where('product_id')
-        .equals(product.id)
-        .filter(m => m.reason === 'correction' && (m.created_at ?? '') >= thirtyDaysAgo)
-        .toArray();
-      
-      setAdjustmentHistory(movements.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')));
-    } catch (error) {
-      console.error('Failed to load adjustment history:', error);
-    }
-  }, [product]);
-
-  useEffect(() => {
-    if (isOpen && product) {
-      loadHistory();
-      // Reset form
-      setAdjustmentType('remove');
-      setQuantity(1);
-      setReason('damaged');
-      setNotes('');
-      setShowHistory(false);
-    }
-  }, [isOpen, product, loadHistory]);
-
-  const handleSubmit = async () => {
-    if (!product || quantity <= 0) return;
-
-    setLoading(true);
-    try {
-      const quantityChange = adjustmentType === 'add' ? quantity : -quantity;
-      // Handle schema mismatch (quantity_on_hand in data vs stock_quantity in type)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const currentQty = product.stock_quantity ?? 0;
-      const newQuantity = currentQty + quantityChange;
-
-      // Don't allow negative stock
-      if (newQuantity < 0) {
-        alert('Cannot reduce stock below 0');
-        setLoading(false);
-        return;
-      }
-
-      // Movement and product are written together
-      await StockService.adjustStock({
+      const location = await LocationService.getOrCreateDefaultLocation(workspaceId);
+      const change = mode === 'set' ? { setTo: quantity } : { quantityChange: mode === 'add' ? quantity : -quantity };
+      const level = await StockService.adjustStock({
+        ...change,
         productId: product.id,
-        quantityChange,
-        reason,
-        notes: notes || undefined,
+        variantId: variant?.id,
+        reason: chosenReason,
+        notes: notes.trim() || undefined,
+        userId: signedInPerson()?.id,
+        locationId: location.id,
       });
-
+      await logActivity('stock_adjust', 'product', t('log.adjusted', { name, from: quantityText(current ?? 0), to: quantityText(level), reason: t(`reason.${chosenReason}`) }), product.id);
+      toast.success(t('stock.saved', { name, quantity: quantityText(level) }));
       onAdjustmentComplete?.();
       onClose();
     } catch (error) {
-      console.error('Failed to adjust stock:', error);
-      alert('Failed to adjust stock. Please try again.');
-    } finally {
-      setLoading(false);
+      console.error('Stock was not adjusted:', error);
+      toast.error(t('stock.failed', { name }));
+      setSaving(false);
     }
   };
 
-  const getReasonInfo = (reasonValue: string) => {
-    return ADJUSTMENT_REASONS.find((r) => r.value === reasonValue) || ADJUSTMENT_REASONS[6];
-  };
+  const why = (m: StockHistoryEntry) =>
+    m.reason === 'correction' && m.adjustment_reason ? t(`reason.${m.adjustment_reason}`) : t(`movement.${m.reason}`);
 
-  if (!isOpen || !product) return null;
+  const columns: Column<StockHistoryEntry>[] = [
+    {
+      key: 'when',
+      header: t('history.when'),
+      className: 'whitespace-nowrap align-top',
+      cell: (m) => (
+        <>
+          {formatDate(m.created_at)}
+          <span className="block text-ink-faint">{formatTime(m.created_at)}</span>
+        </>
+      ),
+    },
+    {
+      key: 'change',
+      header: t('history.change'),
+      align: 'right',
+      className: 'align-top font-medium',
+      cell: (m) => `${m.quantity_change > 0 ? '+' : '−'}${quantityText(Math.abs(m.quantity_change))}`,
+    },
+    {
+      key: 'why',
+      header: t('history.why'),
+      className: 'align-top',
+      cell: (m) => (
+        <>
+          {why(m)}
+          {m.variantName && <span className="block text-ink-muted">{m.variantName}</span>}
+          {m.adjustment_notes && <span className="block break-words text-ink-faint">{m.adjustment_notes}</span>}
+        </>
+      ),
+    },
+    { key: 'who', header: t('history.who'), className: 'align-top', cell: (m) => m.by ?? <span className="text-ink-faint">–</span> },
+  ];
 
-  // Handle schema mismatch (quantity_on_hand in data vs stock_quantity in type)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const currentStock = product.stock_quantity ?? 0;
-  const projectedStock = adjustmentType === 'add' 
-    ? currentStock + quantity 
-    : currentStock - quantity;
+  const action = Number.isNaN(quantity) ? t('stock.save') : t(`stock.confirm.${mode}`, { quantity: quantityText(quantity) });
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-zinc-700 overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-amber-500 to-orange-500 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-white/20 backdrop-blur rounded-xl flex items-center justify-center">
-                <Package className="w-5 h-5 text-white" />
+    <Modal
+      open
+      size="md"
+      title={t('stock.title')}
+      description={product.name}
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      dismissible={!saving}
+      flush
+      footer={
+        tab === 'adjust' ? (
+          <>
+            <Button onClick={onClose} disabled={saving}>{t('form.cancel')}</Button>
+            <Button type="submit" variant="primary" loading={saving}>{action}</Button>
+          </>
+        ) : (
+          <Button onClick={onClose}>{t('history.close')}</Button>
+        )
+      }
+    >
+      {canAdjust && (
+        <div className="px-5 pt-4">
+          <Segmented<Tab>
+            label={t('stock.title')}
+            value={tab}
+            onChange={setTab}
+            options={[{ value: 'adjust', label: t('stock.tab') }, { value: 'history', label: t('history.tab') }]}
+          />
+        </div>
+      )}
+
+      {tab === 'history' ? (
+        <div className="pt-2">
+          <DataTable
+            caption={t('history.tab')}
+            columns={columns}
+            rows={history ?? []}
+            rowKey={(m) => m.id}
+            loading={!history}
+            pageSize={30}
+            empty={<EmptyState icon={History} title={t('history.emptyTitle')} hint={t('history.emptyHint')} />}
+          />
+        </div>
+      ) : (
+        <div className="space-y-4 p-5 pt-4">
+          {unassigned > 0 && <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">{t('stock.unassigned', { quantity: quantityText(unassigned) })}</p>}
+          {needsVariant && (
+            <Field label={t('stock.variant')} error={errors.variant} required>
+              <Select value={variantId} onChange={(e) => { setVariantId(e.target.value); setErrors({}); }}>
+                <option value="">{t('stock.chooseVariant')}</option>
+                {variants?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </Select>
+            </Field>
+          )}
+          <Segmented<Mode>
+            label={t('stock.mode')}
+            value={mode}
+            onChange={(next) => { setMode(next); setErrors({}); }}
+            size="lg"
+            className="flex w-full"
+            options={[
+              { value: 'add', label: t('stock.add') },
+              { value: 'remove', label: t('stock.remove') },
+              { value: 'set', label: t('stock.set') },
+            ]}
+          />
+          <div className="grid grid-cols-2 items-start gap-4">
+            <Field label={mode === 'set' ? t('stock.newLevel') : t('stock.quantity')} error={errors.amount} required>
+              <Input
+                data-autofocus
+                value={amount}
+                onChange={(e) => { setAmount(e.target.value); setErrors({}); }}
+                inputMode="decimal"
+                autoComplete="off"
+                className="!h-12 text-right !text-xl font-semibold"
+              />
+            </Field>
+            <dl className="grid grid-cols-2 gap-4" aria-live="polite">
+              <div>
+                <dt className="mb-1.5 text-sm font-medium text-ink-muted">{t('stock.now')}</dt>
+                <dd className="flex h-12 items-center text-xl font-semibold tabular-nums">{current === undefined ? '–' : quantityText(current)}</dd>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">Stock Adjustment</h2>
-                <p className="text-amber-100 text-sm">{product.name}</p>
+                <dt className="mb-1.5 text-sm font-medium text-ink-muted">{t('stock.after')}</dt>
+                <dd className={`flex h-12 items-center text-xl font-semibold tabular-nums ${tooMuch ? 'text-bad' : ''}`}>{after === undefined ? '–' : quantityText(after)}</dd>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowHistory(!showHistory)}
-                className={clsx(
-                  'px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5',
-                  showHistory 
-                    ? 'bg-white text-amber-600' 
-                    : 'bg-white/20 text-white hover:bg-white/30'
-                )}
-              >
-                <History size={16} />
-                History
-              </button>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5 text-white" />
-              </button>
-            </div>
+            </dl>
           </div>
+          <Field label={t('stock.reason')} error={errors.reason} required>
+            <Select value={chosenReason} onChange={(e) => { setReason(e.target.value as StockAdjustmentReason | ''); setErrors({}); }}>
+              <option value="">{t('stock.chooseReason')}</option>
+              {StockAdjustmentReasonSchema.options.map((value) => <option key={value} value={value}>{t(`reason.${value}`)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('stock.note')}>
+            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+          </Field>
         </div>
-
-        {showHistory ? (
-          /* Adjustment History View */
-          <div className="p-6 max-h-[60vh] overflow-auto scrollbar-thin">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-4 flex items-center gap-2">
-              <FileText size={16} />
-              Recent Adjustments (Last 30 Days)
-            </h3>
-            
-            {adjustmentHistory.length === 0 ? (
-              <div className="text-center py-8 text-gray-500 dark:text-zinc-400">
-                No stock adjustments recorded for this product
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {adjustmentHistory.map((movement) => {
-                  const reasonInfo = getReasonInfo(movement.adjustment_reason || 'other');
-                  return (
-                    <div
-                      key={movement.id}
-                      className={clsx(
-                        'p-4 rounded-xl border',
-                        movement.quantity_change > 0
-                          ? 'border-green-200 bg-green-50/50 dark:border-green-800 dark:bg-green-900/20'
-                          : 'border-red-200 bg-red-50/50 dark:border-red-800 dark:bg-red-900/20'
-                      )}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <span className="text-2xl">{reasonInfo.icon}</span>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className={clsx(
-                                'font-bold font-mono',
-                                movement.quantity_change > 0 ? 'text-green-600' : 'text-red-600'
-                              )}>
-                                {movement.quantity_change > 0 ? '+' : ''}{movement.quantity_change}
-                              </span>
-                              <span className={clsx(
-                                'px-2 py-0.5 rounded-full text-xs font-medium',
-                                reasonInfo.color
-                              )}>
-                                {reasonInfo.label}
-                              </span>
-                            </div>
-                            {movement.adjustment_notes && (
-                              <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1">
-                                "{movement.adjustment_notes}"
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right text-sm text-gray-500 dark:text-zinc-400">
-                          {movement.created_at && format(new Date(movement.created_at), 'MMM d, yyyy')}
-                          <br />
-                          {movement.created_at && format(new Date(movement.created_at), 'HH:mm')}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : (
-          /* Adjustment Form */
-          <div className="p-6 space-y-6">
-            {/* Current Stock Display */}
-            <div className="flex items-center justify-center gap-8 py-4 bg-gray-50 dark:bg-zinc-800/50 rounded-xl">
-              <div className="text-center">
-                <p className="text-xs text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Current Stock</p>
-                <p className="text-3xl font-bold text-gray-900 dark:text-white font-mono">{currentStock}</p>
-              </div>
-              <div className="text-2xl text-gray-400">→</div>
-              <div className="text-center">
-                <p className="text-xs text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">After Adjustment</p>
-                <p className={clsx(
-                  'text-3xl font-bold font-mono',
-                  projectedStock < 0 ? 'text-red-500' :
-                  projectedStock === 0 ? 'text-amber-500' : 'text-green-500'
-                )}>
-                  {projectedStock}
-                </p>
-              </div>
-            </div>
-
-            {/* Adjustment Type Toggle */}
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setAdjustmentType('remove')}
-                className={clsx(
-                  'flex-1 py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2',
-                  adjustmentType === 'remove'
-                    ? 'bg-red-600 text-white shadow-lg shadow-red-500/30'
-                    : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700'
-                )}
-              >
-                <Minus size={20} />
-                Remove Stock
-              </button>
-              <button
-                type="button"
-                onClick={() => setAdjustmentType('add')}
-                className={clsx(
-                  'flex-1 py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2',
-                  adjustmentType === 'add'
-                    ? 'bg-green-600 text-white shadow-lg shadow-green-500/30'
-                    : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700'
-                )}
-              >
-                <Plus size={20} />
-                Add Stock
-              </button>
-            </div>
-
-            {/* Quantity Input */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                Quantity
-              </label>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 flex items-center justify-center text-gray-600 dark:text-zinc-300 font-bold text-xl transition-colors"
-                >
-                  -
-                </button>
-                <input
-                  type="number"
-                  min="1"
-                  max={adjustmentType === 'remove' ? currentStock : 9999}
-                  value={quantity}
-                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="flex-1 text-center text-2xl font-bold font-mono py-3 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none dark:text-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 flex items-center justify-center text-gray-600 dark:text-zinc-300 font-bold text-xl transition-colors"
-                >
-                  +
-                </button>
-              </div>
-              {/* Quick quantity buttons */}
-              <div className="flex gap-2 mt-2">
-                {[1, 5, 10, 25].map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => setQuantity(q)}
-                    className={clsx(
-                      'px-3 py-1 rounded-lg text-sm font-medium transition-all',
-                      quantity === q
-                        ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
-                        : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-200 dark:hover:bg-zinc-700'
-                    )}
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Reason Selection */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                Reason <span className="text-red-500">*</span>
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {ADJUSTMENT_REASONS.map((r) => (
-                  <button
-                    key={r.value}
-                    type="button"
-                    onClick={() => setReason(r.value)}
-                    className={clsx(
-                      'p-3 rounded-xl text-left transition-all border-2',
-                      reason === r.value
-                        ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                        : 'border-transparent bg-gray-50 dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700'
-                    )}
-                  >
-                    <span className="text-xl block mb-1">{r.icon}</span>
-                    <span className="text-xs font-medium text-gray-700 dark:text-zinc-300">{r.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Notes Input */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-2">
-                Notes (optional)
-              </label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={3}
-                placeholder="Add any additional details about this adjustment..."
-                className="w-full px-4 py-3 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none dark:text-white resize-none"
-              />
-            </div>
-
-            {/* Warning for negative stock */}
-            {projectedStock < 0 && (
-              <div className="flex items-center gap-3 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-red-700 dark:text-red-300">
-                <AlertTriangle className="w-5 h-5 flex-shrink-0" />
-                <p className="text-sm">
-                  This adjustment would result in negative stock. Please reduce the quantity.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Footer */}
-        {!showHistory && (
-          <div className="p-4 border-t border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2.5 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-xl font-medium transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={loading || quantity <= 0 || projectedStock < 0}
-              className={clsx(
-                'px-6 py-2.5 rounded-xl font-semibold transition-all flex items-center gap-2',
-                loading || quantity <= 0 || projectedStock < 0
-                  ? 'bg-gray-300 dark:bg-zinc-600 text-gray-500 dark:text-zinc-400 cursor-not-allowed'
-                  : adjustmentType === 'remove'
-                    ? 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-500/30'
-                    : 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-500/30'
-              )}
-            >
-              {loading ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                <>
-                  {adjustmentType === 'remove' ? <Minus size={18} /> : <Plus size={18} />}
-                  Confirm Adjustment
-                </>
-              )}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 };

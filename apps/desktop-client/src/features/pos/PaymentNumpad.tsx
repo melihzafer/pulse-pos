@@ -1,67 +1,40 @@
+import React from 'react';
+import { Delete } from 'lucide-react';
+
 interface PaymentNumpadProps {
   onDigit: (digit: string) => void;
-  onClear: () => void;
+  onDecimal: () => void;
   onBackspace: () => void;
-  quickAmounts?: number[];
-  onQuickAmount?: (amount: number) => void;
-  currencySymbol?: string;
+  /** The decimal separator of the app language */
+  decimalLabel: string;
+  backspaceLabel: string;
+  label: string;
 }
 
-export function PaymentNumpad({
-  onDigit,
-  onClear,
-  onBackspace,
-  quickAmounts = [5, 10, 20, 50, 100, 200],
-  onQuickAmount,
-  currencySymbol = '€',
-}: PaymentNumpadProps) {
-  const digits = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '00'];
+const KEY = 'flex h-12 items-center justify-center rounded-lg border border-line bg-surface text-lg font-medium text-ink transition-colors hover:bg-surface-sunken active:bg-line';
 
+/** Keys for the touch screen. Keyboard users type into the amount field, so these are not tab stops. */
+export function PaymentNumpad({ onDigit, onDecimal, onBackspace, decimalLabel, backspaceLabel, label }: PaymentNumpadProps) {
+  const key = (content: React.ReactNode, onClick: () => void, name?: string) => (
+    <button
+      key={name ?? String(content)}
+      type="button"
+      tabIndex={-1}
+      aria-label={name}
+      // Keeps the caret in the amount field
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={KEY}
+    >
+      {content}
+    </button>
+  );
   return (
-    <div className="space-y-3">
-      {/* Quick Cash Buttons */}
-      {onQuickAmount && quickAmounts.length > 0 && (
-        <div className="grid grid-cols-3 gap-2">
-          {quickAmounts.map((amount) => (
-            <button
-              key={amount}
-              onClick={() => onQuickAmount(amount)}
-              className="px-3 py-2 text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-100 active:bg-emerald-200 transition-colors dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800 dark:hover:bg-emerald-900/40"
-            >
-              {currencySymbol}{amount}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Numpad Grid */}
-      <div className="grid grid-cols-3 gap-2">
-        {digits.map((digit) => (
-          <button
-            key={digit}
-            onClick={() => onDigit(digit)}
-            className="h-12 text-lg font-semibold bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 active:bg-gray-300 transition-colors dark:bg-slate-700 dark:text-gray-200 dark:hover:bg-slate-600"
-          >
-            {digit}
-          </button>
-        ))}
-      </div>
-
-      {/* Action Buttons */}
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          onClick={onBackspace}
-          className="h-10 text-sm font-medium bg-amber-50 text-amber-700 border border-amber-200 rounded-lg hover:bg-amber-100 active:bg-amber-200 transition-colors dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800"
-        >
-          ← Back
-        </button>
-        <button
-          onClick={onClear}
-          className="h-10 text-sm font-medium bg-red-50 text-red-700 border border-red-200 rounded-lg hover:bg-red-100 active:bg-red-200 transition-colors dark:bg-red-900/20 dark:text-red-400 dark:border-red-800"
-        >
-          Clear
-        </button>
-      </div>
+    <div role="group" aria-label={label} className="grid grid-cols-3 gap-2">
+      {['7', '8', '9', '4', '5', '6', '1', '2', '3'].map((d) => key(d, () => onDigit(d)))}
+      {key(decimalLabel, onDecimal)}
+      {key('0', () => onDigit('0'))}
+      {key(<Delete size={20} aria-hidden />, onBackspace, backspaceLabel)}
     </div>
   );
 }

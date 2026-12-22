@@ -1,30 +1,10 @@
 import { ipcRenderer, contextBridge } from 'electron'
 
-// --------- Expose some API to the Renderer process ---------
-contextBridge.exposeInMainWorld('ipcRenderer', {
-  on(...args: Parameters<typeof ipcRenderer.on>) {
-    const [channel, listener] = args
-    return ipcRenderer.on(channel, (event, ...args) => listener(event, ...args))
-  },
-  off(...args: Parameters<typeof ipcRenderer.off>) {
-    const [channel, ...omit] = args
-    return ipcRenderer.off(channel, ...omit)
-  },
-  send(...args: Parameters<typeof ipcRenderer.send>) {
-    const [channel, ...omit] = args
-    return ipcRenderer.send(channel, ...omit)
-  },
-  invoke(...args: Parameters<typeof ipcRenderer.invoke>) {
-    const [channel, ...omit] = args
-    return ipcRenderer.invoke(channel, ...omit)
-  },
-
-  // You can expose other APTs you need here.
-  // ...
-})
-
-// Expose Electron API for Pulse app
+// Only named calls are exposed: page code cannot reach other IPC channels
 contextBridge.exposeInMainWorld('electronAPI', {
-  printReceipt: (data: any) => ipcRenderer.invoke('print-receipt', data),
+  print: {
+    send: (job: unknown) => ipcRenderer.invoke('print:send', job),
+    savePdf: (job: unknown) => ipcRenderer.invoke('print:pdf', job),
+  },
   showNotification: (data: { title: string; body: string }) => ipcRenderer.invoke('show-notification', data),
 })

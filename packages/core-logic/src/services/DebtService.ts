@@ -1,5 +1,16 @@
 import { db, LocalCustomerDebtAccount, LocalDebtTransaction } from '../database/dexieDb';
 import type { CustomerDebtAccount, DebtTransaction, DebtTransactionType } from '../types';
+import { roundMoney } from '../utils/money';
+import { DrawerService } from './DrawerService';
+
+/** A limit of 0 means no limit */
+const checkedLimit = (limit: number) => {
+  const rounded = roundMoney(limit);
+  if (!(rounded >= 0)) throw new Error('INVALID_LIMIT');
+  return rounded;
+};
+
+const ledger = () => [db.customer_debt_accounts, db.debt_transactions];
 
 export const DebtService = {
   async createAccount(data: {
@@ -7,6 +18,7 @@ export const DebtService = {
     customerId: string;
     creditLimit?: number;
   }): Promise<CustomerDebtAccount> {
+    const creditLimit = checkedLimit(data.creditLimit ?? 0);
     const existing = await db.customer_debt_accounts
       .where('customer_id')
       .equals(data.customerId)
@@ -20,7 +32,7 @@ export const DebtService = {
       id: crypto.randomUUID(),
       workspace_id: data.workspaceId,
       customer_id: data.customerId,
-      credit_limit: data.creditLimit ?? 0,
+      credit_limit: creditLimit,
       current_balance: 0,
       is_active: true,
       status: 'active',
@@ -54,6 +66,10 @@ export const DebtService = {
       .toArray();
   },
 
+  /**
+   * One line of the ledger and the new balance. It writes two records, so call it inside a
+   * transaction: takePayment and addCharge do that.
+   */
   async recordTransaction(data: {
     workspaceId: string;
     accountId: string;
@@ -65,20 +81,21 @@ export const DebtService = {
     notes?: string;
     createdBy: string;
   }): Promise<DebtTransaction> {
-    if (data.amount <= 0) throw new Error('AMOUNT_MUST_BE_POSITIVE');
+    const amount = roundMoney(data.amount);
+    if (!(amount > 0)) throw new Error('AMOUNT_MUST_BE_POSITIVE');
 
     const account = await db.customer_debt_accounts.get(data.accountId);
     if (!account) throw new Error('ACCOUNT_NOT_FOUND');
-    if (account.status !== 'active') throw new Error('ACCOUNT_NOT_ACTIVE');
 
-    // Calculate signed amount: charge adds debt, payment reduces
-    const signedAmount = ['charge', 'interest'].includes(data.type) ? Math.abs(data.amount) : -Math.abs(data.amount);
-    const newBalance = account.current_balance + signedAmount;
+    // A charge adds debt, everything else takes it away
+    const adds = data.type === 'charge' || data.type === 'interest';
+    // A suspended account cannot borrow more, but can still be paid off
+    if (account.status === 'closed' || (adds && account.status !== 'active')) throw new Error('ACCOUNT_NOT_ACTIVE');
 
-    // Check credit limit for charges
-    if (signedAmount > 0 && account.credit_limit > 0 && newBalance > account.credit_limit) {
-      throw new Error('CREDIT_LIMIT_EXCEEDED');
-    }
+    const signedAmount = adds ? amount : -amount;
+    const newBalance = roundMoney(account.current_balance + signedAmount);
+    if (!adds && newBalance < 0) throw new Error('PAYMENT_EXCEEDS_BALANCE');
+    if (adds && account.credit_limit > 0 && newBalance > account.credit_limit) throw new Error('CREDIT_LIMIT_EXCEEDED');
 
     const now = new Date().toISOString();
 
@@ -104,18 +121,71 @@ export const DebtService = {
       current_balance: newBalance,
       last_transaction_at: now,
       updated_at: now,
+      _synced: false,
       _dirty: true,
     });
 
     return transaction;
   },
 
+  /** Money the customer pays back: the ledger line and the drawer movement, together. */
+  async takePayment(data: {
+    accountId: string;
+    amount: number;
+    method: 'cash' | 'card';
+    notes?: string;
+    userId: string;
+    /** Shown beside the movement in the drawer list */
+    reason?: string;
+  }): Promise<DebtTransaction> {
+    return db.transaction('rw', [...ledger(), ...DrawerService.tables], async () => {
+      const account = await db.customer_debt_accounts.get(data.accountId);
+      if (!account) throw new Error('ACCOUNT_NOT_FOUND');
+      const transaction = await this.recordTransaction({
+        workspaceId: account.workspace_id,
+        accountId: account.id,
+        customerId: account.customer_id,
+        type: 'payment',
+        amount: data.amount,
+        notes: data.notes,
+        createdBy: data.userId,
+      });
+      await DrawerService.recordMovement({
+        workspaceId: account.workspace_id,
+        type: 'pay_in',
+        source: 'debt',
+        method: data.method,
+        amount: -transaction.amount,
+        reason: data.reason,
+        referenceId: transaction.id,
+        userId: data.userId,
+      });
+      return transaction;
+    });
+  },
+
+  /** Debt that did not come from a sale at the register, such as a balance from the old notebook. */
+  async addCharge(data: { accountId: string; amount: number; notes: string; userId: string }): Promise<DebtTransaction> {
+    return db.transaction('rw', ledger(), async () => {
+      const account = await db.customer_debt_accounts.get(data.accountId);
+      if (!account) throw new Error('ACCOUNT_NOT_FOUND');
+      return this.recordTransaction({
+        workspaceId: account.workspace_id,
+        accountId: account.id,
+        customerId: account.customer_id,
+        type: 'charge',
+        amount: data.amount,
+        notes: data.notes,
+        referenceType: 'manual',
+        createdBy: data.userId,
+      });
+    });
+  },
+
+  /** Newest first */
   async getTransactions(accountId: string): Promise<DebtTransaction[]> {
-    return db.debt_transactions
-      .where('account_id')
-      .equals(accountId)
-      .reverse()
-      .sortBy('created_at');
+    const rows = await db.debt_transactions.where('account_id').equals(accountId).toArray();
+    return rows.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
   },
 
   async getBalance(accountId: string): Promise<number> {
@@ -128,6 +198,7 @@ export const DebtService = {
       status: 'suspended',
       is_active: false,
       updated_at: new Date().toISOString(),
+      _synced: false,
       _dirty: true,
     });
   },
@@ -137,6 +208,7 @@ export const DebtService = {
       status: 'active',
       is_active: true,
       updated_at: new Date().toISOString(),
+      _synced: false,
       _dirty: true,
     });
   },
@@ -144,20 +216,22 @@ export const DebtService = {
   async closeAccount(accountId: string): Promise<void> {
     const account = await db.customer_debt_accounts.get(accountId);
     if (!account) throw new Error('ACCOUNT_NOT_FOUND');
-    if (account.current_balance !== 0) throw new Error('BALANCE_NOT_ZERO');
+    if (roundMoney(account.current_balance) !== 0) throw new Error('BALANCE_NOT_ZERO');
 
     await db.customer_debt_accounts.update(accountId, {
       status: 'closed',
       is_active: false,
       updated_at: new Date().toISOString(),
+      _synced: false,
       _dirty: true,
     });
   },
 
   async updateCreditLimit(accountId: string, newLimit: number): Promise<void> {
     await db.customer_debt_accounts.update(accountId, {
-      credit_limit: newLimit,
+      credit_limit: checkedLimit(newLimit),
       updated_at: new Date().toISOString(),
+      _synced: false,
       _dirty: true,
     });
   },

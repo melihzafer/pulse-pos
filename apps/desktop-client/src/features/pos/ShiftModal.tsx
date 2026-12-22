@@ -1,386 +1,414 @@
-import React, { useState, useEffect } from 'react';
-import { X, DollarSign, Lock, Unlock, AlertTriangle, History } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { db, Shift, CashTransaction, formatCurrency, useSettingsStore } from '@pulse/core-logic';
+import { ArrowDownToLine, ArrowUpFromLine, Printer } from 'lucide-react';
 import { toast } from 'sonner';
-import clsx from 'clsx';
+import {
+  db, DrawerService, logActivity, useAuthStore, useSettingsStore, usePerson,
+  type CashTransaction, type PeriodSummary,
+} from '@pulse/core-logic';
+import { Button, confirm, Field, Input, Modal, Segmented, SkeletonRows, Textarea } from '../../components/ui';
+import { formatDateTime, formatTime, money, parseAmount } from '../../lib/format';
+import { printPage } from '../../lib/print';
+import { useBusiness } from '../../hooks/useBusiness';
+import { countedTotal, DenominationCounter, type Counts } from '../dashboard/DenominationCounter';
+import {
+  cashLines, closeShift, differenceOf, differenceText, differenceTone, REPORT_CSS, reportHtml, saveShiftNote,
+  usePeopleNames, type ShiftSnapshot, type StoredShift,
+} from '../dashboard/shiftReport';
 
 interface ShiftModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Goes straight to counting, for "Close shift" buttons outside this window */
+  startWith?: 'close';
 }
 
-export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
-  const { t } = useTranslation();
-  const [currentShift, setCurrentShift] = useState<Shift | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [startCash, setStartCash] = useState('');
-  const [endCash, setEndCash] = useState('');
-  const [transactions, setTransactions] = useState<CashTransaction[]>([]);
-  const [payInOutAmount, setPayInOutAmount] = useState('');
-  const [payInOutReason, setPayInOutReason] = useState('');
-  const [showPayInOut, setShowPayInOut] = useState<'in' | 'out' | null>(null);
-  const [blindClose, setBlindClose] = useState(false);
-  const [requirePayReason, setRequirePayReason] = useState(true);
+/** Above this the drawer difference has to be explained */
+const NOTE_LIMIT = 1;
+const MAX_AMOUNT = 1_000_000;
 
-  useEffect(() => {
-    const loadSettings = () => {
-      const savedSettings = localStorage.getItem('pulse-settings');
-      if (savedSettings) {
-        try {
-          const parsed = JSON.parse(savedSettings);
-          if (parsed.blindClose !== undefined) setBlindClose(parsed.blindClose);
-          if (parsed.requirePayReason !== undefined) setRequirePayReason(parsed.requirePayReason);
-        } catch (e) {
-          console.error('Failed to load settings:', e);
-        }
-      }
-    };
+export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, ...rest }) => (isOpen ? <ShiftDialog {...rest} /> : null);
 
-    loadSettings();
+/** confirm() focuses its action button; here a repeated Enter must land on Cancel instead */
+const confirmFromCancel = (options: Parameters<typeof confirm>[0]) => {
+  const answer = confirm(options);
+  window.setTimeout(() => [...document.querySelectorAll('[role=dialog]')].at(-1)?.querySelector<HTMLElement>('footer button')?.focus(), 50);
+  return answer;
+};
 
-    const handleSettingsChange = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      if (customEvent.detail) {
-        if (customEvent.detail.blindClose !== undefined) setBlindClose(customEvent.detail.blindClose);
-        if (customEvent.detail.requirePayReason !== undefined) setRequirePayReason(customEvent.detail.requirePayReason);
-      } else {
-        loadSettings();
-      }
-    };
+type View = 'main' | 'pay_in' | 'pay_out' | 'count' | 'review';
 
-    window.addEventListener('pulse-settings-changed', handleSettingsChange);
-    return () => window.removeEventListener('pulse-settings-changed', handleSettingsChange);
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) {
-      loadCurrentShift();
-    }
-  }, [isOpen]);
-
-  const loadCurrentShift = async () => {
-    setLoading(true);
-    try {
-      // Find open shift
-      const openShift = await db.shifts.where('status').equals('open').first();
-      
-      if (openShift) {
-        setCurrentShift(openShift);
-        // Load transactions for this shift
-        const txs = await db.cash_transactions.where('shift_id').equals(openShift.id).toArray();
-        setTransactions(txs);
-      } else {
-        setCurrentShift(null);
-      }
-    } catch (error) {
-      console.error('Failed to load shift:', error);
-      toast.error('Failed to load shift data');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleStartShift = async () => {
-    const amount = parseFloat(startCash);
-    if (isNaN(amount) || amount < 0) {
-      toast.error('Invalid start cash amount');
-      return;
-    }
-
-    try {
-      const newShift: Shift = {
-        id: crypto.randomUUID(),
-        workspace_id: useSettingsStore.getState().workspaceId,
-        start_time: new Date().toISOString(),
-        start_cash: amount,
-        status: 'open',
-      };
-
-      await db.shifts.add(newShift);
-      setCurrentShift(newShift);
-      setStartCash('');
-      toast.success(t('shift.messages.started'));
-    } catch (error) {
-      console.error('Failed to start shift:', error);
-      toast.error(t('shift.messages.startError'));
-    }
-  };
-
-  const handleEndShift = async () => {
-    if (!currentShift) return;
-
-    const actualCash = parseFloat(endCash);
-    if (isNaN(actualCash) || actualCash < 0) {
-      toast.error(t('shift.messages.invalidAmount'));
-      return;
-    }
-
-    try {
-      // Calculate expected cash
-      // Start Cash + Sales (Cash) + Pay Ins - Pay Outs - Refunds (Cash)
-      // For now, we'll just sum transactions. Ideally we query sales too.
-      
-      // Get cash sales for this shift period
-      const sales = await db.sales
-        .where('created_at')
-        .aboveOrEqual(currentShift.start_time)
-        .and(sale => sale.payment_method === 'cash' || (sale.payments?.some(p => p.method === 'cash') ?? false))
-        .toArray();
-
-      let cashSalesTotal = 0;
-      sales.forEach(sale => {
-        if (sale.payment_method === 'cash') {
-          cashSalesTotal += sale.total_amount;
-        } else if (sale.payments) {
-          const cashPayment = sale.payments.find(p => p.method === 'cash');
-          if (cashPayment) cashSalesTotal += cashPayment.amount;
-        }
-      });
-
-      const payIns = transactions.filter(t => t.type === 'pay_in').reduce((sum, t) => sum + t.amount, 0);
-      const payOuts = transactions.filter(t => t.type === 'pay_out').reduce((sum, t) => sum + t.amount, 0);
-      
-      const expectedCash = currentShift.start_cash + cashSalesTotal + payIns - payOuts;
-      const difference = actualCash - expectedCash;
-
-      await db.shifts.update(currentShift.id, {
-        end_time: new Date().toISOString(),
-        end_cash_actual: actualCash,
-        end_cash_expected: expectedCash,
-        status: 'closed',
-      });
-
-      setCurrentShift(null);
-      setEndCash('');
-      setTransactions([]);
-      
-      if (blindClose) {
-        toast.success(t('shift.messages.closed'));
-      } else {
-        if (Math.abs(difference) > 0.01) {
-          toast.warning(`${t('shift.messages.closedWithDifference')} ${formatCurrency(difference)}`);
-        } else {
-          toast.success(t('shift.messages.closed'));
-        }
-      }
-      onClose();
-    } catch (error) {
-      console.error('Failed to end shift:', error);
-      toast.error(t('shift.messages.closeError'));
-    }
-  };
-
-  const handlePayInOut = async () => {
-    if (!currentShift || !showPayInOut) return;
-
-    const amount = parseFloat(payInOutAmount);
-    if (isNaN(amount) || amount <= 0) {
-      toast.error(t('shift.messages.amountInvalid'));
-      return;
-    }
-
-    if (requirePayReason && !payInOutReason.trim()) {
-      toast.error(t('shift.messages.reasonRequired'));
-      return;
-    }
-
-    try {
-      const tx: CashTransaction = {
-        id: crypto.randomUUID(),
-        shift_id: currentShift.id,
-        type: showPayInOut === 'in' ? 'pay_in' : 'pay_out',
-        amount,
-        reason: payInOutReason,
-        created_at: new Date().toISOString(),
-      };
-
-      await db.cash_transactions.add(tx);
-      setTransactions([...transactions, tx]);
-      setShowPayInOut(null);
-      setPayInOutAmount('');
-      setPayInOutReason('');
-      toast.success(showPayInOut === 'in' ? t('shift.messages.cashInRecorded') : t('shift.messages.cashOutRecorded'));
-    } catch (error) {
-      console.error('Failed to record transaction:', error);
-      toast.error(t('shift.messages.transactionError'));
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="p-4 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center bg-gray-50 dark:bg-zinc-800/50">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            {currentShift ? <Unlock className="text-green-500" /> : <Lock className="text-red-500" />}
-            {currentShift ? t('shift.management') : t('shift.start')}
-          </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white">
-            <X size={24} />
-          </button>
-        </div>
-
-        <div className="p-6 overflow-y-auto">
-          {loading ? (
-            <div className="text-center py-8 text-gray-500">{t('common.loading')}</div>
-          ) : !currentShift ? (
-            <div className="space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800">
-                <p className="text-blue-800 dark:text-blue-200 mb-2 font-medium">{t('shift.enterStartCash')}</p>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                  <input
-                    type="number"
-                    value={startCash}
-                    onChange={(e) => setStartCash(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-lg font-mono"
-                    placeholder="0.00"
-                    autoFocus
-                  />
-                </div>
-              </div>
-              <button
-                onClick={handleStartShift}
-                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg transition-colors"
-              >
-                {t('shift.openShift')}
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl">
-                  <p className="text-sm text-gray-500 dark:text-zinc-400">{t('shift.startTime')}</p>
-                  <p className="font-mono font-bold text-gray-900 dark:text-white">
-                    {new Date(currentShift.start_time).toLocaleTimeString()}
-                  </p>
-                </div>
-                <div className="bg-gray-50 dark:bg-zinc-800 p-3 rounded-xl">
-                  <p className="text-sm text-gray-500 dark:text-zinc-400">{t('shift.startCash')}</p>
-                  <p className="font-mono font-bold text-gray-900 dark:text-white">
-                    {formatCurrency(currentShift.start_cash)}
-                  </p>
-                </div>
-              </div>
-
-              {/* Cash Management Actions */}
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => setShowPayInOut('in')}
-                  className="p-3 border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 rounded-xl font-medium hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors"
-                >
-                  {t('shift.payIn')}
-                </button>
-                <button
-                  onClick={() => setShowPayInOut('out')}
-                  className="p-3 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl font-medium hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
-                >
-                  {t('shift.payOut')}
-                </button>
-              </div>
-
-              {/* Pay In/Out Form */}
-              {showPayInOut && (
-                <div className="bg-gray-50 dark:bg-zinc-800 p-4 rounded-xl animate-in slide-in-from-top-2">
-                  <h3 className="font-bold mb-3 text-gray-900 dark:text-white">
-                    {showPayInOut === 'in' ? t('shift.payIn') : t('shift.payOut')}
-                  </h3>
-                  <div className="space-y-3">
-                    <input
-                      type="number"
-                      value={payInOutAmount}
-                      onChange={(e) => setPayInOutAmount(e.target.value)}
-                      placeholder={t('common.amount')}
-                      className="w-full p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900"
-                      autoFocus
-                    />
-                    <input
-                      type="text"
-                      value={payInOutReason}
-                      onChange={(e) => setPayInOutReason(e.target.value)}
-                      placeholder={t('common.reason')}
-                      className="w-full p-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setShowPayInOut(null)}
-                        className="flex-1 py-2 bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg"
-                      >
-                        {t('common.cancel')}
-                      </button>
-                      <button
-                        onClick={handlePayInOut}
-                        className="flex-1 py-2 bg-blue-600 text-white rounded-lg"
-                      >
-                        {t('common.save')}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Recent Transactions */}
-              {transactions.length > 0 && (
-                <div>
-                  <h3 className="font-bold mb-2 text-gray-900 dark:text-white flex items-center gap-2">
-                    <History size={16} />
-                    {t('shift.transactions')}
-                  </h3>
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
-                    {transactions.map((tx) => (
-                      <div key={tx.id} className="flex justify-between items-center p-2 bg-gray-50 dark:bg-zinc-800 rounded-lg text-sm">
-                        <div>
-                          <span className={clsx(
-                            "font-bold mr-2",
-                            tx.type === 'pay_in' ? "text-green-600" : "text-red-600"
-                          )}>
-                            {tx.type === 'pay_in' ? '+' : '-'}{formatCurrency(tx.amount)}
-                          </span>
-                          <span className="text-gray-500 dark:text-zinc-400">{tx.reason || t('common.noReason')}</span>
-                        </div>
-                        <span className="text-gray-400 text-xs">
-                          {new Date(tx.created_at).toLocaleTimeString()}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <hr className="border-gray-200 dark:border-zinc-700" />
-
-              {/* Close Shift */}
-              <div>
-                <h3 className="font-bold mb-3 text-gray-900 dark:text-white">{t('shift.closeShift')}</h3>
-                <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl border border-orange-100 dark:border-orange-800 mb-4">
-                  <p className="text-orange-800 dark:text-orange-200 mb-2 font-medium flex items-center gap-2">
-                    <AlertTriangle size={18} />
-                    {t('shift.countCashDrawer')}
-                  </p>
-                  <div className="relative">
-                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                    <input
-                      type="number"
-                      value={endCash}
-                      onChange={(e) => setEndCash(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-lg font-mono"
-                      placeholder="0.00"
-                    />
-                  </div>
-                </div>
-                <button
-                  onClick={handleEndShift}
-                  className="w-full py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-lg transition-colors"
-                >
-                  {t('shift.closeShift')}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+const Lines: React.FC<{ rows: { key: string; label: string; value: string; strong?: boolean; tone?: string }[] }> = ({ rows }) => (
+  <dl className="divide-y divide-line text-sm">
+    {rows.map((r) => (
+      <div key={r.key} className="flex items-baseline justify-between gap-4 py-1.5">
+        <dt className={r.strong ? 'font-semibold text-ink' : 'text-ink-muted'}>{r.label}</dt>
+        <dd className={`text-right tabular-nums ${r.strong ? 'text-base font-semibold' : ''} ${r.tone ?? 'text-ink'}`}>{r.value}</dd>
       </div>
-    </div>
+    ))}
+  </dl>
+);
+
+const ShiftDialog: React.FC<Omit<ShiftModalProps, 'isOpen'>> = ({ onClose, startWith }) => {
+  const { t } = useTranslation('cash');
+  const person = usePerson();
+  const business = useBusiness();
+  const nameOf = usePeopleNames();
+  const { workspaceId, locationId, blindClose, requirePayReason, enableDualCurrencyDisplay } = useSettingsStore();
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canWorkShift = hasPermission('pos.sell') || hasPermission('pos.open_drawer');
+  const canMoveCash = hasPermission('pos.open_drawer');
+
+  const shift = useLiveQuery<StoredShift | null>(async () => (await DrawerService.getOpenShift(workspaceId)) ?? null, [workspaceId]);
+  const summary = useLiveQuery<PeriodSummary | null>(async () => (shift ? DrawerService.summarizeShift(shift) : null), [shift?.id]);
+  const movements = useLiveQuery<CashTransaction[]>(
+    async () => (shift ? (await db.cash_transactions.where('shift_id').equals(shift.id).toArray())
+      .filter((m) => (m.method ?? 'cash') === 'cash')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)) : []),
+    [shift?.id],
+  );
+
+  const [view, setView] = useState<View>(startWith === 'close' ? 'count' : 'main');
+  const [amount, setAmount] = useState('');
+  // Kept apart from the pay in/out amount so that going back does not lose a count
+  const [countText, setCountText] = useState('');
+  const [reason, setReason] = useState('');
+  const [mode, setMode] = useState<'total' | 'pieces'>('total');
+  const [counts, setCounts] = useState<Counts>({});
+  const [note, setNote] = useState('');
+  const [errors, setErrors] = useState<{ amount?: string; reason?: string; note?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const [closed, setClosed] = useState<{ shift: StoredShift; report: ShiftSnapshot } | null>(null);
+
+  const show = (next: View) => { setErrors({}); setView(next); };
+
+  useEffect(() => {
+    // Keeps the keyboard inside the step that has just appeared
+    const id = window.setTimeout(() => document.querySelector<HTMLElement>('[role=dialog] [data-step-focus]')?.focus(), 0);
+    return () => window.clearTimeout(id);
+  }, [view, mode, shift?.id, summary !== undefined && summary !== null, closed]);
+
+  const run = async (work: () => Promise<void>) => {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      await work();
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      if (code === 'NOT_ENOUGH_CASH') setErrors({ amount: t('move.notEnough') });
+      else if (code === 'SHIFT_ALREADY_OPEN') toast.error(t('open.already'));
+      else if (code === 'SHIFT_NOT_OPEN') toast.error(t('close.already'));
+      else {
+        console.error(error);
+        toast.error(t('saveFailed'));
+      }
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  /** Reads the amount field. Zero is a real count but not a real pay-in. */
+  const readAmount = (allowZero: boolean, text = amount): number | null => {
+    const value = parseAmount(text);
+    if (Number.isNaN(value) || (!allowZero && value === 0)) setErrors({ amount: t(allowZero ? 'amountRequired' : 'amountPositive') });
+    else if (value > MAX_AMOUNT) setErrors({ amount: t('amountTooLarge') });
+    else return value;
+    return null;
+  };
+
+  const openShift = () => run(async () => {
+    const value = readAmount(true);
+    if (value === null) return;
+    const location = locationId || (await db.locations.filter((l) => !l._deleted).first())?.id;
+    const opened = await DrawerService.openShift({ workspaceId, userId: person?.id, locationId: location, startCash: value });
+    await logActivity('create', 'shift', `Shift opened with ${money(opened.start_cash)}`, opened.id);
+    toast.success(t('open.done', { amount: money(opened.start_cash) }));
+    onClose();
+  });
+
+  const saveMovement = (type: 'pay_in' | 'pay_out') => run(async () => {
+    if (!canMoveCash) return;
+    const value = readAmount(false);
+    if (value === null) return;
+    if (requirePayReason && !reason.trim()) {
+      setErrors({ reason: t('move.reasonRequired') });
+      return;
+    }
+    const movement = await DrawerService.recordMovement({ workspaceId, type, amount: value, reason: reason.trim() || undefined, userId: person?.id });
+    await logActivity('create', 'cash', `${type === 'pay_in' ? 'Paid in' : 'Paid out'} ${money(movement.amount)}${movement.reason ? `: ${movement.reason}` : ''}`, movement.id);
+    toast.success(t(type === 'pay_in' ? 'move.savedIn' : 'move.savedOut', { amount: money(movement.amount) }));
+    setAmount('');
+    setReason('');
+    show('main');
+  });
+
+  const counted = mode === 'pieces' ? countedTotal(counts) : parseAmount(countText);
+
+  const finish = () => run(async () => {
+    if (!shift || Number.isNaN(counted)) return;
+    // With blind close the difference is unknown until the count is stored, so the note comes afterwards
+    if (!blindClose && summary && Math.abs(differenceOf(counted, summary.cash.expected)) > NOTE_LIMIT && !note.trim()) {
+      setErrors({ note: t('close.noteRequired') });
+      return;
+    }
+    setClosed(await closeShift(shift.id, counted, note));
+    setNote('');
+    setErrors({});
+  });
+
+  const submitCount = async () => {
+    const empty = mode === 'pieces' ? !Object.values(counts).some(Boolean) : countText.trim() === '';
+    if (empty) return setErrors({ amount: t(mode === 'pieces' ? 'close.countSomething' : 'amountRequired') });
+    if (mode === 'total' && readAmount(true, countText) === null) return;
+    if (!blindClose) return show('review');
+    // A blind count has no review step, so the number is named once before it becomes final
+    const sure = await confirmFromCancel({
+      title: t('close.confirmTitle', { amount: money(counted) }),
+      message: t('close.confirmMessage'),
+      confirmLabel: t('close.action'),
+    });
+    if (sure) await finish();
+  };
+
+  const typed = [amount, reason, countText, note, ...Object.values(counts)].some((text) => text.trim() !== '');
+  /** Escape, a click outside and the close button must not throw typed work away unasked */
+  const leave = async () => {
+    if (typed && !(await confirmFromCancel({
+      title: t('discard.title'),
+      message: t('discard.message'),
+      confirmLabel: t('discard.action'),
+      danger: true,
+    }))) return;
+    onClose();
+  };
+
+  const print = async () => {
+    if (!closed) return;
+    const result = await printPage({
+      title: t('z.title'),
+      paper: 'receipt',
+      css: REPORT_CSS,
+      html: reportHtml(t, {
+        shopName: business.business_name ?? '',
+        title: t('print.shiftReport'),
+        period: `${formatDateTime(closed.shift.start_time)} – ${formatDateTime(closed.shift.end_time)}`,
+        summary: closed.report.summary,
+        cancelled: closed.report.cancelled,
+        showMoneyDrawer: true,
+        drawer: { counted: closed.shift.end_cash_actual, note: closed.shift.notes },
+        dualCurrency: enableDualCurrencyDisplay,
+      }),
+    });
+    if (!result.ok && !result.cancelled) toast.error(result.message);
+  };
+
+  const cancelButton = <Button onClick={leave} disabled={saving}>{t('common.close', { ns: 'translation' })}</Button>;
+  const backButton = (to: View) => (
+    <Button onClick={() => { setAmount(''); setReason(''); show(to); }} disabled={saving}>{t('back')}</Button>
+  );
+
+  // After closing
+  if (closed) {
+    const expected = closed.report.summary.cash.expected;
+    const actual = closed.shift.end_cash_actual ?? 0;
+    const difference = differenceOf(actual, expected);
+    const needsNote = Math.abs(difference) > NOTE_LIMIT && !closed.shift.notes;
+    const storeNote = () => run(async () => {
+      if (!note.trim()) {
+        setErrors({ note: t('close.noteRequired') });
+        return;
+      }
+      await saveShiftNote(closed.shift.id, note);
+      setClosed({ ...closed, shift: { ...closed.shift, notes: note.trim() } });
+      setErrors({});
+    });
+    return (
+      <Modal
+        open
+        title={t('close.doneTitle')}
+        onClose={onClose}
+        dismissible={!saving && !needsNote}
+        onSubmit={needsNote ? storeNote : onClose}
+        footer={
+          needsNote ? <Button type="submit" variant="primary" loading={saving}>{t('close.saveNote')}</Button> : (
+            <>
+              <Button icon={Printer} onClick={print}>{t('print.button')}</Button>
+              <Button type="submit" variant="primary" data-step-focus>{t('done')}</Button>
+            </>
+          )
+        }
+      >
+        <Lines rows={[
+          { key: 'expected', label: t('cash.expected'), value: money(expected) },
+          { key: 'counted', label: t('cash.counted'), value: money(actual) },
+          { key: 'difference', label: t('cash.difference'), value: differenceText(t, difference), strong: true, tone: differenceTone(difference) },
+        ]} />
+        {closed.shift.notes && <p className="mt-3 text-sm text-ink-muted">{t('cash.note')}: {closed.shift.notes}</p>}
+        {needsNote && (
+          <Field label={t('cash.note')} required error={errors.note} hint={t('close.noteHint')} className="mt-4">
+            <Textarea data-step-focus value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        )}
+      </Modal>
+    );
+  }
+
+  if (shift === undefined) {
+    return <Modal open title={t('shift.title')} onClose={onClose}><SkeletonRows rows={3} className="!p-0" /></Modal>;
+  }
+
+  // No open shift
+  if (shift === null) {
+    return (
+      <Modal
+        open
+        size="sm"
+        title={t('open.title')}
+        onClose={onClose}
+        dismissible={!saving}
+        onSubmit={canWorkShift ? openShift : undefined}
+        footer={<>{cancelButton}{canWorkShift && <Button type="submit" variant="primary" loading={saving}>{t('open.action')}</Button>}</>}
+      >
+        {canWorkShift ? (
+          <Field label={t('open.float')} hint={t('open.floatHint')} error={errors.amount} required>
+            <Input data-step-focus inputMode="decimal" className="text-right tabular-nums" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </Field>
+        ) : <p className="text-sm text-ink-muted">{t('open.notAllowed')}</p>}
+      </Modal>
+    );
+  }
+
+  if ((view === 'pay_in' || view === 'pay_out') && canMoveCash) {
+    return (
+      <Modal
+        open
+        size="sm"
+        title={t(view === 'pay_in' ? 'move.inTitle' : 'move.outTitle')}
+        onClose={leave}
+        dismissible={!saving}
+        onSubmit={() => saveMovement(view)}
+        footer={<>{backButton('main')}<Button type="submit" variant="primary" loading={saving}>{t(view === 'pay_in' ? 'move.payIn' : 'move.payOut')}</Button></>}
+      >
+        <div className="space-y-4">
+          <Field label={t('move.amount')} error={errors.amount} required>
+            <Input data-step-focus inputMode="decimal" className="text-right tabular-nums" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </Field>
+          <Field label={t('move.reason')} error={errors.reason} required={requirePayReason} hint={t(view === 'pay_in' ? 'move.inHint' : 'move.outHint')}>
+            <Input value={reason} maxLength={120} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (view === 'count' && canWorkShift) {
+    return (
+      <Modal
+        open
+        title={t('close.title')}
+        description={t(blindClose ? 'close.blindIntro' : 'close.intro')}
+        onClose={leave}
+        dismissible={!saving}
+        onSubmit={submitCount}
+        footer={<>{backButton('main')}<Button type="submit" variant="primary" loading={saving}>{t(blindClose ? 'close.action' : 'close.check')}</Button></>}
+      >
+        <Segmented
+          label={t('close.how')}
+          value={mode}
+          onChange={(next) => { setErrors({}); setMode(next); }}
+          options={[{ value: 'total', label: t('close.byTotal') }, { value: 'pieces', label: t('close.byPieces') }]}
+          className="mb-4"
+        />
+        {mode === 'total' ? (
+          <Field label={t('close.counted')} error={errors.amount} required>
+            <Input data-step-focus inputMode="decimal" className="text-right text-base tabular-nums" placeholder="0.00" value={countText} onChange={(e) => setCountText(e.target.value)} />
+          </Field>
+        ) : (
+          <>
+            <DenominationCounter counts={counts} onChange={setCounts} />
+            <div className="mt-4 flex items-baseline justify-between border-t border-line-strong pt-3">
+              <span className="font-semibold text-ink">{t('close.counted')}</span>
+              <span className="text-xl font-semibold tabular-nums text-ink" aria-live="polite">{money(countedTotal(counts))}</span>
+            </div>
+            {errors.amount && <p role="alert" className="mt-2 text-sm text-bad">{errors.amount}</p>}
+          </>
+        )}
+      </Modal>
+    );
+  }
+
+  if (view === 'review' && canWorkShift && summary) {
+    const difference = differenceOf(counted, summary.cash.expected);
+    const needsNote = Math.abs(difference) > NOTE_LIMIT;
+    return (
+      <Modal
+        open
+        title={t('close.title')}
+        onClose={leave}
+        dismissible={!saving}
+        onSubmit={finish}
+        footer={<>{backButton('count')}<Button type="submit" variant="primary" loading={saving} data-step-focus>{t('close.action')}</Button></>}
+      >
+        <Lines rows={[
+          { key: 'expected', label: t('cash.expected'), value: money(summary.cash.expected) },
+          { key: 'counted', label: t('cash.counted'), value: money(counted) },
+          { key: 'difference', label: t('cash.difference'), value: differenceText(t, difference), strong: true, tone: differenceTone(difference) },
+        ]} />
+        <Field label={t('cash.note')} required={needsNote} error={errors.note} hint={needsNote ? t('close.noteHint') : undefined} className="mt-4">
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      </Modal>
+    );
+  }
+
+  // During the shift
+  return (
+    <Modal
+      open
+      title={t('shift.title')}
+      description={t('shift.openedBy', { time: formatDateTime(shift.start_time), name: nameOf(shift.user_id) })}
+      onClose={leave}
+      footer={<>{cancelButton}{canWorkShift && <Button variant="primary" data-step-focus onClick={() => show('count')}>{t('shift.close')}</Button>}</>}
+    >
+      {blindClose ? (
+        <>
+          <Lines rows={[{ key: 'opening', label: t('cash.opening'), value: money(shift.start_cash) }]} />
+          <p className="mt-2 text-sm text-ink-muted">{t('shift.blind')}</p>
+        </>
+      ) : summary ? (
+        <Lines rows={[
+          ...cashLines(t, summary.cash).map((l) => ({ ...l, value: money(l.value) })),
+          { key: 'expected', label: t('shift.shouldBe'), value: money(summary.cash.expected), strong: true },
+        ]} />
+      ) : <SkeletonRows rows={4} className="!p-0" />}
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-ink">{t('move.title')}</h3>
+        {canMoveCash && (
+          <div className="flex gap-2">
+            <Button size="sm" icon={ArrowDownToLine} onClick={() => { setAmount(''); setReason(''); show('pay_in'); }}>{t('move.payIn')}</Button>
+            <Button size="sm" icon={ArrowUpFromLine} onClick={() => { setAmount(''); setReason(''); show('pay_out'); }}>{t('move.payOut')}</Button>
+          </div>
+        )}
+      </div>
+      {movements && movements.length > 0 ? (
+        <ul className="mt-2 max-h-48 divide-y divide-line overflow-y-auto border-y border-line text-sm">
+          {movements.map((m) => (
+            <li key={m.id} className="flex items-baseline gap-3 py-2">
+              <span className="shrink-0 tabular-nums text-ink-faint">{formatTime(m.created_at)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="text-ink">{t(`source.${m.source && m.source !== 'manual' ? m.source : m.type}`)}</span>
+                <span className="block truncate text-ink-muted">{[m.reason, m.user_id ? nameOf(m.user_id) : ''].filter(Boolean).join(', ')}</span>
+              </span>
+              <span className="shrink-0 tabular-nums text-ink">{money(m.type === 'pay_in' ? m.amount : -m.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-2 text-sm text-ink-faint">{t('move.none')}</p>}
+    </Modal>
   );
 };

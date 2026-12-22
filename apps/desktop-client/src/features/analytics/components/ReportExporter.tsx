@@ -1,205 +1,158 @@
 import React, { useState } from 'react';
-import { Download, FileText, FileSpreadsheet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { db } from '@pulse/core-logic';
-import { isWithinInterval, format } from 'date-fns';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
+import { FileSpreadsheet, FileText } from 'lucide-react';
+import { db, roundMoney, useSettingsStore } from '@pulse/core-logic';
+import { Button } from '../../../components/ui';
+import { useBusiness } from '../../../hooks/useBusiness';
+import { formatDate, formatDateTime, formatNumber, formatPercent, money, toDateInput } from '../../../lib/format';
+import { methodLabel, itemsSummary } from '../../sales/labels';
+import { lineTotal, loadPeriod, productRows, saleNumber, saleState, sellerRows, TENDERS } from '../../reports/data';
+import { savePdf, type PdfBlock } from '../../reports/pdf';
+import { dayCount, type Range } from '../../reports/period';
+import { rangeLabel, useStaffNames } from '../../reports/shared';
 
-interface ReportExporterProps {
-  dateRange: { start: Date; end: Date };
-}
+export const ReportExporter: React.FC<{ range: Range; fallbackRate: number }> = ({ range, fallbackRate }) => {
+  const { t } = useTranslation('reports');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const business = useBusiness();
+  const names = useStaffNames();
+  const [busy, setBusy] = useState<'excel' | 'pdf' | null>(null);
 
-export const ReportExporter: React.FC<ReportExporterProps> = ({ dateRange }) => {
-  const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const fileName = (extension: string) =>
+    `pulse-report-${toDateInput(range.from)}${dayCount(range) > 1 ? `_${toDateInput(range.to)}` : ''}.${extension}`;
 
-  const exportToPDF = async () => {
-    setExporting(true);
+  /** The same loaders and sums as the screen, so the numbers cannot differ */
+  const collect = async () => {
+    const data = await loadPeriod(workspaceId, range);
+    const customers = await db.customers.bulkGet([...new Set(data.sales.flatMap((s) => (s.customer_id ? [s.customer_id] : [])))]);
+    const customer = new Map(customers.flatMap((c) => (c ? [[c.id, c.name] as const] : [])));
+    const { summary } = data;
+    return {
+      data,
+      summary: [
+        [t('analytics.netSales'), summary.net],
+        [t('trend.sales'), summary.sales],
+        [t('analytics.refunds'), summary.refunds],
+        [t('analytics.discounts'), summary.discounts],
+        [t('export.vat'), summary.tax],
+        [t('analytics.averageSale'), summary.averageSale],
+      ] as [string, number][],
+      count: summary.salesCount,
+      methods: TENDERS.flatMap((m) => (summary.byMethod[m] ? [[t(`method.${m}`), summary.byMethod[m] ?? 0] as [string, number]] : [])),
+      products: productRows(data, fallbackRate).sort((a, b) => b.revenue - a.revenue),
+      sellers: sellerRows(data).map((r) => ({ ...r, name: names.get(r.id) ?? t('team.unknown') })),
+      sales: [...data.sales]
+        .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))
+        .map((s) => ({
+          number: saleNumber(s),
+          time: formatDateTime(s.created_at),
+          customer: s.customer_id ? customer.get(s.customer_id) ?? '' : '',
+          seller: names.get(s.user_id ?? '') ?? '',
+          items: itemsSummary(s.items),
+          payment: methodLabel(s, t),
+          amount: s.total_amount,
+          refunded: s.refunded_amount ?? 0,
+          status: t(`state.${saleState(s)}`),
+        })),
+    };
+  };
+
+  const run = async (kind: 'excel' | 'pdf') => {
+    setBusy(kind);
     try {
-      // Get data
-      const sales = await db.sales
-        .filter((sale) => {
-          const saleDate = new Date(sale.created_at || '');
-          return isWithinInterval(saleDate, { start: dateRange.start, end: dateRange.end });
-        })
-        .toArray();
-
-      // Create PDF
-      const doc = new jsPDF();
-
-      // Header
-      doc.setFontSize(20);
-      doc.text('Pulse POS - Sales Report', 14, 22);
-      
-      doc.setFontSize(10);
-      doc.text(
-        `Period: ${format(dateRange.start, 'MMM d, yyyy')} - ${format(dateRange.end, 'MMM d, yyyy')}`,
-        14,
-        30
-      );
-      doc.text(`Generated: ${format(new Date(), 'MMM d, yyyy HH:mm')}`, 14, 36);
-
-      // Summary
-      const totalRevenue = sales.reduce((sum, s) => sum + s.total_amount, 0);
-      doc.setFontSize(12);
-      doc.text('Summary', 14, 46);
-      doc.setFontSize(10);
-      doc.text(`Total Sales: ${sales.length}`, 14, 52);
-      doc.text(`Total Revenue: ${totalRevenue.toFixed(2)} BGN`, 14, 58);
-
-      // Sales table
-      const tableData = sales.map((sale) => [
-        format(new Date(sale.created_at || ''), 'MMM d, yyyy HH:mm'),
-        sale.id.slice(0, 8),
-        sale.payment_method,
-        `${sale.total_amount.toFixed(2)} BGN`,
-        sale.status,
-      ]);
-
-      autoTable(doc, {
-        head: [['Date', 'Receipt', 'Payment', 'Amount', 'Status']],
-        body: tableData,
-        startY: 66,
-        theme: 'grid',
-        headStyles: { fillColor: [59, 130, 246] },
-        styles: { fontSize: 8 },
-      });
-
-      // Save
-      doc.save(`pulse-report-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+      const report = await collect();
+      if (kind === 'excel') await writeExcel(report);
+      else await writePdf(report);
+      toast.success(t('export.done', { file: fileName(kind === 'excel' ? 'xlsx' : 'pdf') }));
     } catch (error) {
-      console.error('Failed to export PDF:', error);
-      alert('Failed to export PDF. Please try again.');
+      console.error('Export failed:', error);
+      toast.error(t('export.failed'));
     } finally {
-      setExporting(false);
-      setIsOpen(false);
+      setBusy(null);
     }
   };
 
-  const exportToExcel = async () => {
-    setExporting(true);
-    try {
-      // Get data
-      const sales = await db.sales
-        .filter((sale) => {
-          const saleDate = new Date(sale.created_at || '');
-          return isWithinInterval(saleDate, { start: dateRange.start, end: dateRange.end });
-        })
-        .toArray();
+  const writeExcel = async (report: Awaited<ReturnType<typeof collect>>) => {
+    const XLSX = await import('xlsx');
+    const book = XLSX.utils.book_new();
+    const sheet = (name: string, rows: (string | number)[][], widths: number[]) => {
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = widths.map((wch) => ({ wch }));
+      XLSX.utils.book_append_sheet(book, ws, name.slice(0, 31));
+    };
+    sheet(t('export.summary'), [
+      [business.business_name ?? 'Pulse'],
+      [t('export.period'), rangeLabel(range)],
+      [t('export.created'), formatDateTime(new Date())],
+      [],
+      [t('analytics.transactions'), report.count],
+      ...report.summary.map(([label, value]) => [`${label} (EUR)`, value]),
+      [],
+      [t('payments.title'), 'EUR'],
+      ...report.methods,
+    ], [34, 24]);
+    sheet(t('export.sales'), [
+      [t('sales.number'), t('sales.time'), t('sales.customer'), t('sales.seller'), t('sales.items'), t('sales.payment'), `${t('sales.amount')} (EUR)`, `${t('sales.refunded')} (EUR)`, t('sales.status')],
+      ...report.sales.map((s) => [s.number, s.time, s.customer, s.seller, s.items, s.payment, s.amount, s.refunded, s.status]),
+    ], [10, 20, 20, 18, 50, 18, 14, 14, 16]);
+    sheet(t('export.lines'), [
+      [t('sales.number'), t('sale.product'), t('sale.quantity'), `${t('sale.price')} (EUR)`, `${t('sale.discount')} (EUR)`, `${t('sale.lineTotal')} (EUR)`],
+      ...report.data.sales.flatMap((s) => s.items.map((i) => [saleNumber(s), i.product_name_snapshot, i.quantity, i.price_snapshot, i.discount ?? 0, lineTotal(i)])),
+    ], [10, 34, 10, 16, 16, 14]);
+    sheet(t('export.refundsSheet'), [
+      [t('export.refundNumber'), t('sales.time'), t('sales.number'), `${t('sales.amount')} (EUR)`],
+      ...report.data.returns.map((r) => {
+        const sale = report.data.originalSales.get(r.original_sale_id);
+        return [r.return_number, formatDateTime(r.created_at), sale ? saleNumber(sale) : '', r.total_refund];
+      }),
+    ], [16, 20, 14, 14]);
+    sheet(t('export.products'), [
+      [t('products.product'), t('products.quantity'), `${t('products.revenue')} (EUR)`, `${t('margin.revenue')} (EUR)`, `${t('products.cost')} (EUR)`, `${t('products.profit')} (EUR)`, `${t('products.margin')} %`],
+      ...report.products.map((p) => [
+        p.name, p.quantity, p.revenue, p.netRevenue,
+        p.missingCost ? '' : p.cost, p.missingCost ? '' : p.profit, p.margin === null ? '' : roundMoney(p.margin),
+      ]),
+    ], [30, 10, 16, 18, 14, 14, 10]);
+    sheet(t('team.title'), [
+      [t('team.seller'), t('analytics.transactions'), `${t('analytics.netSales')} (EUR)`, `${t('analytics.averageSale')} (EUR)`],
+      ...report.sellers.map((s) => [s.name, s.count, s.revenue, s.average]),
+    ], [24, 12, 16, 16]);
+    XLSX.writeFile(book, fileName('xlsx'));
+  };
 
-      // Get all sale items
-      const saleIds = sales.map((s) => s.id);
-      const allSaleItems = await db.sale_items
-        .filter((item) => saleIds.includes(item.sale_id))
-        .toArray();
-
-      // Summary sheet
-      const summaryData = [
-        ['Pulse POS - Sales Report'],
-        [`Period: ${format(dateRange.start, 'MMM d, yyyy')} - ${format(dateRange.end, 'MMM d, yyyy')}`],
-        [`Generated: ${format(new Date(), 'MMM d, yyyy HH:mm')}`],
-        [],
-        ['Total Sales:', sales.length],
-        ['Total Revenue:', sales.reduce((sum, s) => sum + s.total_amount, 0).toFixed(2) + ' BGN'],
-      ];
-
-      // Sales sheet
-      const salesData = [
-        ['Date', 'Receipt ID', 'Payment Method', 'Amount (BGN)', 'Status'],
-        ...sales.map((sale) => [
-          format(new Date(sale.created_at || ''), 'yyyy-MM-dd HH:mm'),
-          sale.id,
-          sale.payment_method,
-          sale.total_amount,
-          sale.status,
-        ]),
-      ];
-
-      // Items sheet
-      const itemsData = [
-        ['Sale ID', 'Product', 'Quantity', 'Unit Price', 'Total'],
-        ...allSaleItems.map((item) => [
-          item.sale_id,
-          item.product_name_snapshot,
-          item.quantity,
-          item.price_snapshot,
-          item.price_snapshot * item.quantity,
-        ]),
-      ];
-
-      // Create workbook
-      const wb = XLSX.utils.book_new();
-      
-      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-      XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
-
-      const wsSales = XLSX.utils.aoa_to_sheet(salesData);
-      XLSX.utils.book_append_sheet(wb, wsSales, 'Sales');
-
-      const wsItems = XLSX.utils.aoa_to_sheet(itemsData);
-      XLSX.utils.book_append_sheet(wb, wsItems, 'Items');
-
-      // Save
-      XLSX.writeFile(wb, `pulse-report-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
-    } catch (error) {
-      console.error('Failed to export Excel:', error);
-      alert('Failed to export Excel. Please try again.');
-    } finally {
-      setExporting(false);
-      setIsOpen(false);
-    }
+  const writePdf = async (report: Awaited<ReturnType<typeof collect>>) => {
+    const blocks: PdfBlock[] = [
+      { kind: 'title', text: `${business.business_name ?? 'Pulse'}, ${t('export.title')}` },
+      { kind: 'text', text: `${t('export.period')}: ${rangeLabel(range)}` },
+      { kind: 'text', text: `${t('export.created')}: ${formatDate(new Date())}` },
+      { kind: 'heading', text: t('export.summary') },
+      {
+        kind: 'table', widths: [0.6, 0.4], right: [1], head: ['', ''],
+        rows: [[t('analytics.transactions'), formatNumber(report.count)], ...report.summary.map(([label, value]) => [label, money(value)])],
+      },
+      { kind: 'heading', text: t('payments.title') },
+      { kind: 'table', widths: [0.6, 0.4], right: [1], head: [t('sales.payment'), t('sales.amount')], rows: report.methods.map(([label, value]) => [label, money(value)]) },
+      { kind: 'heading', text: t('export.products') },
+      {
+        kind: 'table', widths: [0.4, 0.14, 0.16, 0.16, 0.14], right: [1, 2, 3, 4],
+        head: [t('products.product'), t('products.quantity'), t('products.revenue'), t('products.profit'), t('products.margin')],
+        rows: report.products.map((p) => [p.name, formatNumber(p.quantity, 3), money(p.revenue), p.missingCost ? '–' : money(p.profit), p.margin === null ? '–' : formatPercent(p.margin)]),
+      },
+      { kind: 'heading', text: t('export.sales') },
+      {
+        kind: 'table', widths: [0.11, 0.22, 0.19, 0.18, 0.13, 0.17], right: [4],
+        head: [t('sales.number'), t('sales.time'), t('sales.seller'), t('sales.payment'), t('sales.amount'), t('sales.status')],
+        rows: report.sales.map((s) => [s.number, s.time, s.seller, s.payment, money(s.amount), s.status]),
+      },
+    ];
+    await savePdf(fileName('pdf'), blocks);
   };
 
   return (
-    <div className="relative">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        disabled={exporting}
-        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        <Download size={18} />
-        <span className="text-sm font-medium">{t('analytics.export.title')}</span>
-      </button>
-
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
-          />
-
-          {/* Dropdown */}
-          <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg shadow-xl z-50 p-2">
-            <button
-              onClick={exportToPDF}
-              disabled={exporting}
-              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-700 rounded-md transition-colors disabled:opacity-50"
-            >
-              <FileText size={18} className="text-red-600" />
-              <div className="text-left">
-                <div className="font-medium">{t('analytics.export.pdf')}</div>
-                <div className="text-xs text-gray-500">{t('analytics.export.pdfDescription')}</div>
-              </div>
-            </button>
-
-            <button
-              onClick={exportToExcel}
-              disabled={exporting}
-              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-700 rounded-md transition-colors disabled:opacity-50"
-            >
-              <FileSpreadsheet size={18} className="text-green-600" />
-              <div className="text-left">
-                <div className="font-medium">{t('analytics.export.excel')}</div>
-                <div className="text-xs text-gray-500">{t('analytics.export.excelDescription')}</div>
-              </div>
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+    <>
+      <Button icon={FileSpreadsheet} loading={busy === 'excel'} disabled={busy !== null} onClick={() => run('excel')}>{t('export.excel')}</Button>
+      <Button icon={FileText} loading={busy === 'pdf'} disabled={busy !== null} onClick={() => run('pdf')}>{t('export.pdf')}</Button>
+    </>
   );
 };

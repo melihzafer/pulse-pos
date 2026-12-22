@@ -1,49 +1,114 @@
 import { db, LocalTimeClockEntry } from '../database/dexieDb';
 import type { TimeClockEntry } from '../types';
 
+/**
+ * The record only holds finished break minutes, so the start of a running break is kept
+ * on this computer, keyed by the time entry.
+ */
+const BREAKS_KEY = 'pulse-running-breaks';
+
+const readBreaks = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(BREAKS_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+
+const writeBreak = (entryId: string, startedAt: string | null) => {
+  const breaks = readBreaks();
+  if (startedAt) breaks[entryId] = startedAt;
+  else delete breaks[entryId];
+  localStorage.setItem(BREAKS_KEY, JSON.stringify(breaks));
+};
+
+const minutesSince = (iso: string | undefined, now: Date) =>
+  iso ? Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60_000)) : 0;
+
+const openEntryOf = (userId: string) =>
+  db.time_clock_entries.where('user_id').equals(userId).filter(e => !e.clock_out && !e._deleted).first();
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** YYYY-MM-DD on this computer's clock; toISOString would shift late shifts to the next day */
+const localDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const DAY_MINUTES = 8 * 60;
+
 export const TimeClockService = {
+  /**
+   * Overtime of one person: what each local day has above 8 hours, so a split day still counts.
+   * A shift belongs to the day it started.
+   */
+  dailyOvertimeMinutes(shifts: Array<{ clockIn: string; minutes: number }>): number {
+    const days = new Map<string, number>();
+    for (const shift of shifts) {
+      const day = localDay(new Date(shift.clockIn));
+      days.set(day, (days.get(day) ?? 0) + shift.minutes);
+    }
+    return [...days.values()].reduce((total, minutes) => total + Math.max(0, minutes - DAY_MINUTES), 0);
+  },
+
   /**
    * Clock in a user
    */
   async clockIn(userId: string, workspaceId: string, locationId?: string): Promise<TimeClockEntry> {
-    // Check if user already has an open entry
-    const openEntry = await db.time_clock_entries
-      .where('user_id')
-      .equals(userId)
-      .filter(e => !e.clock_out)
-      .first();
+    // Check and add in one transaction, so two clicks cannot open two shifts
+    return db.transaction('rw', db.time_clock_entries, async () => {
+      if (await openEntryOf(userId)) {
+        throw new Error('User is already clocked in. Please clock out first.');
+      }
 
-    if (openEntry) {
-      throw new Error('User is already clocked in. Please clock out first.');
-    }
+      const entry: LocalTimeClockEntry = {
+        id: crypto.randomUUID(),
+        workspace_id: workspaceId,
+        user_id: userId,
+        location_id: locationId,
+        clock_in: new Date().toISOString(),
+        break_minutes: 0,
+        overtime_hours: 0,
+        is_approved: false,
+        created_at: new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      };
 
-    const entry: LocalTimeClockEntry = {
-      id: crypto.randomUUID(),
-      workspace_id: workspaceId,
-      user_id: userId,
-      location_id: locationId,
-      clock_in: new Date().toISOString(),
-      break_minutes: 0,
-      overtime_hours: 0,
-      is_approved: false,
-      created_at: new Date().toISOString(),
-      _synced: false,
+      await db.time_clock_entries.add(entry);
+      return entry;
+    });
+  },
+
+  /** When the running break of an entry started, if there is one */
+  runningBreak(entryId: string): string | undefined {
+    return readBreaks()[entryId];
+  },
+
+  async startBreak(userId: string): Promise<void> {
+    const entry = await openEntryOf(userId);
+    if (!entry) throw new Error('No open clock entry found. Please clock in first.');
+    if (!readBreaks()[entry.id]) writeBreak(entry.id, new Date().toISOString());
+  },
+
+  /** Adds the running break to the entry's break minutes */
+  async endBreak(userId: string): Promise<void> {
+    const entry = await openEntryOf(userId);
+    if (!entry) throw new Error('No open clock entry found. Please clock in first.');
+    const startedAt = readBreaks()[entry.id];
+    if (!startedAt) return;
+    await db.time_clock_entries.update(entry.id, {
+      break_minutes: entry.break_minutes + minutesSince(startedAt, new Date()),
       _dirty: true,
-    };
-
-    await db.time_clock_entries.add(entry);
-    return entry;
+    });
+    writeBreak(entry.id, null);
   },
 
   /**
-   * Clock out a user
+   * Clock out a user. `extraBreakMinutes` is added to the breaks already taken;
+   * a break that is still running ends now.
    */
-  async clockOut(userId: string, breakMinutes: number = 0, notes?: string): Promise<TimeClockEntry> {
-    const entry = await db.time_clock_entries
-      .where('user_id')
-      .equals(userId)
-      .filter(e => !e.clock_out)
-      .first();
+  async clockOut(userId: string, extraBreakMinutes: number = 0, notes?: string): Promise<TimeClockEntry> {
+    const entry = await openEntryOf(userId);
 
     if (!entry) {
       throw new Error('No open clock entry found. Please clock in first.');
@@ -51,25 +116,24 @@ export const TimeClockService = {
 
     const clockOut = new Date();
     const clockIn = new Date(entry.clock_in);
-    
+    const breakMinutes = entry.break_minutes + extraBreakMinutes + minutesSince(readBreaks()[entry.id], clockOut);
+
     // Calculate total hours worked (excluding breaks)
     const totalMinutes = (clockOut.getTime() - clockIn.getTime()) / (1000 * 60) - breakMinutes;
     const totalHours = Math.max(0, totalMinutes / 60);
-    
-    // Calculate overtime (hours over 8)
-    const regularHours = 8;
-    const overtimeHours = Math.max(0, totalHours - regularHours);
 
     const updates: Partial<LocalTimeClockEntry> = {
       clock_out: clockOut.toISOString(),
       break_minutes: breakMinutes,
-      total_hours: Math.round(totalHours * 100) / 100,
-      overtime_hours: Math.round(overtimeHours * 100) / 100,
-      notes,
+      total_hours: round2(totalHours),
+      // Calculate overtime (hours over 8)
+      overtime_hours: round2(Math.max(0, totalHours - 8)),
+      notes: notes ?? entry.notes,
       _dirty: true,
     };
 
     await db.time_clock_entries.update(entry.id, updates);
+    writeBreak(entry.id, null);
 
     return { ...entry, ...updates } as TimeClockEntry;
   },
@@ -144,6 +208,9 @@ export const TimeClockService = {
    * Approve a time clock entry
    */
   async approveEntry(entryId: string, approvedBy: string): Promise<void> {
+    const entry = await db.time_clock_entries.get(entryId);
+    if (!entry?.clock_out) throw new Error('ENTRY_OPEN');
+
     await db.time_clock_entries.update(entryId, {
       is_approved: true,
       approved_by: approvedBy,
@@ -168,10 +235,18 @@ export const TimeClockService = {
 
     const clockIn = updates.clockIn ? new Date(updates.clockIn) : new Date(entry.clock_in);
     const clockOut = updates.clockOut ? new Date(updates.clockOut) : entry.clock_out ? new Date(entry.clock_out) : null;
-    const breakMinutes = updates.breakMinutes ?? entry.break_minutes;
+    // A running break is not in break_minutes yet; a correction that ends the shift must keep it
+    const breakStart = entry.clock_out ? undefined : readBreaks()[entryId];
+    const closing = !entry.clock_out && clockOut !== null;
+    const breakMinutes = updates.breakMinutes
+      ?? entry.break_minutes + (closing && clockOut ? minutesSince(breakStart, clockOut) : 0);
 
     let totalHours = entry.total_hours;
     let overtimeHours = entry.overtime_hours;
+
+    if (Number.isNaN(clockIn.getTime()) || (clockOut && !(clockOut > clockIn))) throw new Error('INVALID_TIMES');
+    const span = ((clockOut ?? new Date()).getTime() - clockIn.getTime()) / 60_000;
+    if (breakMinutes < 0 || breakMinutes > span) throw new Error('INVALID_BREAK');
 
     if (clockOut) {
       const totalMinutes = (clockOut.getTime() - clockIn.getTime()) / (1000 * 60) - breakMinutes;
@@ -183,12 +258,17 @@ export const TimeClockService = {
       clock_in: clockIn.toISOString(),
       clock_out: clockOut?.toISOString(),
       break_minutes: breakMinutes,
-      total_hours: totalHours ? Math.round(totalHours * 100) / 100 : undefined,
+      total_hours: totalHours === undefined ? undefined : round2(totalHours),
       overtime_hours: Math.round(overtimeHours * 100) / 100,
       notes: updates.notes ?? entry.notes,
       is_approved: false, // Reset approval when modified
+      approved_by: undefined,
       _dirty: true,
     });
+
+    if (closing) writeBreak(entryId, null);
+    // A typed total already holds the break taken so far, so the running one starts over
+    else if (breakStart && updates.breakMinutes !== undefined) writeBreak(entryId, new Date().toISOString());
   },
 
   /**
@@ -262,9 +342,9 @@ export const TimeClockService = {
     for (let i = 0; i < 7; i++) {
       const date = new Date(weekStart);
       date.setDate(date.getDate() + i);
-      const dateStr = date.toISOString().split('T')[0];
+      const dateStr = localDay(date);
 
-      const dayEntries = entries.filter(e => e.clock_in.startsWith(dateStr));
+      const dayEntries = entries.filter(e => localDay(new Date(e.clock_in)) === dateStr);
       const dayHours = dayEntries.reduce((sum, e) => sum + (e.total_hours || 0), 0);
 
       days.push({

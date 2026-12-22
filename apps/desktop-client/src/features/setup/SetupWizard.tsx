@@ -1,333 +1,208 @@
 import { useState } from 'react';
-import { SetupService } from '@pulse/core-logic';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { MIN_STAFF_PASSWORD_LENGTH, SetupService, isValidPin, isWeakPin } from '@pulse/core-logic';
+import { Button, Card, Field, Input, Skeleton } from '../../components/ui';
+import { parseAmount } from '../../lib/format';
+import { SecretInput } from '../auth/SecretInput';
+import { LanguagePicker } from '../auth/LanguagePicker';
+import { rememberUser } from '../auth/recentUsers';
 
-const MIN_PASSWORD_LENGTH = 10;
-
-/** Empty when the account is fine. The PIN length matches what the login screen accepts. */
-function checkAdmin({ username, password, pin }: AdminInfo): string {
-  if (username.trim().length < 3) return 'Username must be at least 3 characters';
-  if (password.length < MIN_PASSWORD_LENGTH) return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
-  if (pin.length < 4 || pin.length > 6) return 'PIN must be 4-6 digits';
-  if (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin)) return 'Choose a PIN that is harder to guess';
-  return '';
-}
+/** The owner's password opens everything, so it has to be longer than a till password */
+const OWNER_PASSWORD_LENGTH = Math.max(10, MIN_STAFF_PASSWORD_LENGTH);
+const STEPS = ['shop', 'owner', 'start'] as const;
 
 interface SetupWizardProps {
   workspaceId: string;
   onComplete: () => void;
 }
 
-type Step = 'welcome' | 'business' | 'admin' | 'tax' | 'completing';
-
-interface BusinessInfo {
-  businessName: string;
-  currency: string;
-}
-
-interface AdminInfo {
-  username: string;
-  password: string;
-  pin: string;
-}
-
-interface TaxInfo {
-  taxRate: number;
-  taxType: 'exclusive' | 'inclusive';
-}
+const EMPTY = {
+  businessName: '',
+  address: '',
+  vatNumber: '',
+  taxRate: '20',
+  fullName: '',
+  username: '',
+  password: '',
+  passwordRepeat: '',
+  pin: '',
+  pinRepeat: '',
+};
+type Form = typeof EMPTY;
 
 export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
-  const [step, setStep] = useState<Step>('welcome');
-  const [business, setBusiness] = useState<BusinessInfo>({
-    businessName: '',
-    currency: 'EUR',
-  });
-  const [admin, setAdmin] = useState<AdminInfo>({
-    username: '',
-    password: '',
-    pin: '',
-  });
-  const [tax, setTax] = useState<TaxInfo>({
-    taxRate: 20,
-    taxType: 'exclusive',
-  });
-  const [demoData, setDemoData] = useState(false);
-  const [quick, setQuick] = useState(false);
-  const [error, setError] = useState('');
+  const { t } = useTranslation('staff');
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState<Partial<Form>>({});
+  const [sample, setSample] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState('');
 
-  /** Quick setup keeps the default business and tax values but still needs an owner account. */
-  const start = (quickSetup: boolean) => {
-    setError('');
-    setQuick(quickSetup);
-    setDemoData(quickSetup);
-    setStep(quickSetup ? 'admin' : 'business');
+  const field = (key: keyof Form) => ({
+    value: form[key],
+    onChange: (value: string) => {
+      setForm((f) => ({ ...f, [key]: value }));
+      setErrors((e) => ({ ...e, [key]: undefined }));
+    },
+  });
+  const text = (key: keyof Form) => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => field(key).onChange(e.target.value),
+    autoComplete: 'off',
+  });
+
+  const check = (): Partial<Form> => {
+    const found: Partial<Form> = {};
+    if (step === 0) {
+      if (!form.businessName.trim()) found.businessName = t('setup.nameRequired');
+      const rate = parseAmount(form.taxRate);
+      if (Number.isNaN(rate) || rate > 100) found.taxRate = t('setup.badRate');
+    }
+    if (step === 1) {
+      const username = form.username.trim();
+      if (username.length < 3 || /\s/.test(username)) found.username = t('error.USERNAME_SHORT');
+      if (form.password.length < OWNER_PASSWORD_LENGTH) found.password = t('setup.passwordShort', { length: OWNER_PASSWORD_LENGTH });
+      if (form.passwordRepeat !== form.password) found.passwordRepeat = t('userForm.passwordDiffers');
+      if (!isValidPin(form.pin)) found.pin = t('error.PIN_FORMAT');
+      else if (isWeakPin(form.pin)) found.pin = t('error.PIN_WEAK');
+      if (form.pinRepeat !== form.pin) found.pinRepeat = t('userForm.pinDiffers');
+    }
+    return found;
   };
 
-  const handleAdminNext = () => {
-    const problem = checkAdmin(admin);
-    setError(problem);
-    if (problem) return;
-    if (quick) handleFinish();
-    else setStep('tax');
-  };
+  const next = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    const found = check();
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+    if (step < STEPS.length - 1) {
+      setStep(step + 1);
+      return;
+    }
 
-  const handleFinish = async () => {
-    setStep('completing');
-    setError('');
+    setSaving(true);
+    setFailure('');
     try {
       await SetupService.runSetup({
         workspaceId,
-        businessName: business.businessName || 'My Business',
-        defaultCurrency: business.currency,
-        defaultTaxRate: tax.taxRate,
-        defaultTaxType: tax.taxType,
-        adminUsername: admin.username,
-        adminPassword: admin.password,
-        adminPin: admin.pin,
-        seedDemoData: demoData,
+        businessName: form.businessName.trim(),
+        address: form.address,
+        vatNumber: form.vatNumber,
+        defaultCurrency: 'EUR',
+        defaultTaxRate: parseAmount(form.taxRate),
+        defaultTaxType: 'inclusive',
+        adminFullName: form.fullName,
+        adminUsername: form.username,
+        adminPassword: form.password,
+        adminPin: form.pin,
+        seedDemoData: sample,
       });
-      toast.success('Setup complete! Sign in with your new account.');
+      rememberUser(form.username);
+      toast.success(t('setup.done', { username: form.username.trim() }));
       onComplete();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setStep(quick ? 'admin' : 'tax');
+    } catch (error) {
+      console.error(error);
+      setFailure(t('setup.failed'));
+      setSaving(false);
     }
   };
 
+  const current = STEPS[step];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-slate-900 dark:to-slate-800 flex items-center justify-center p-6">
-      <div className="w-full max-w-lg bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-8">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">
-            Pulse POS
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">Setup Wizard</p>
-        </div>
+    <main className="flex h-screen overflow-y-auto bg-canvas p-4 text-ink">
+      <div className="m-auto w-full max-w-xl space-y-3">
+        <Card padding="lg">
+          <p className="text-sm text-ink-muted">{t('setup.progress', { step: step + 1, total: STEPS.length })}</p>
+          <h1 className="mt-0.5 text-xl font-semibold">{t(`setup.${current}.title`)}</h1>
+          <p className="mt-1 text-sm text-ink-muted">{t(`setup.${current}.about`)}</p>
 
-        {/* Progress */}
-        {step !== 'welcome' && step !== 'completing' && (
-          <div className="flex gap-2 mb-8">
-            {(['business', 'admin', 'tax'] as const).map((s) => (
-              <div
-                key={s}
-                className={`h-1.5 flex-1 rounded-full transition-colors ${
-                  s === step ? 'bg-blue-500' :
-                  (['business', 'admin', 'tax'].indexOf(s) < ['business', 'admin', 'tax'].indexOf(step))
-                    ? 'bg-blue-300' : 'bg-gray-200 dark:bg-slate-600'
-                }`}
-              />
-            ))}
-          </div>
-        )}
+          <form noValidate onSubmit={next} className="mt-5 space-y-4">
+            {saving ? (
+              <div role="status" className="space-y-3">
+                <p className="text-sm text-ink">{t(sample ? 'setup.creatingSample' : 'setup.creating')}</p>
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ) : (
+              <>
+                {current === 'shop' && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={t('setup.shopName')} required error={errors.businessName} className="sm:col-span-2">
+                      <Input {...text('businessName')} autoFocus />
+                    </Field>
+                    <Field label={t('setup.address')} className="sm:col-span-2">
+                      <Input {...text('address')} />
+                    </Field>
+                    <Field label={t('setup.vatNumber')}>
+                      <Input {...text('vatNumber')} />
+                    </Field>
+                    <Field label={t('setup.taxRate')} required error={errors.taxRate} hint={t('setup.taxHint')}>
+                      <Input {...text('taxRate')} inputMode="decimal" />
+                    </Field>
+                  </div>
+                )}
 
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-300 text-sm">
-            {error}
-          </div>
-        )}
+                {current === 'owner' && (
+                  <>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label={t('userForm.fullName')}>
+                        <Input {...text('fullName')} autoFocus />
+                      </Field>
+                      <Field label={t('users.username')} required error={errors.username}>
+                        <Input {...text('username')} autoCapitalize="none" spellCheck={false} />
+                      </Field>
+                      <Field label={t('userForm.password')} required error={errors.password} hint={t('setup.passwordHint', { length: OWNER_PASSWORD_LENGTH })}>
+                        <SecretInput {...field('password')} />
+                      </Field>
+                      <Field label={t('userForm.passwordRepeat')} required error={errors.passwordRepeat}>
+                        <SecretInput {...field('passwordRepeat')} />
+                      </Field>
+                      <Field label={t('userForm.pin')} required error={errors.pin} hint={t('userForm.pinHint')}>
+                        <SecretInput pin {...field('pin')} />
+                      </Field>
+                      <Field label={t('userForm.pinRepeat')} required error={errors.pinRepeat}>
+                        <SecretInput pin {...field('pinRepeat')} />
+                      </Field>
+                    </div>
+                    <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">{t('setup.noRecovery')}</p>
+                  </>
+                )}
 
-        {/* Welcome */}
-        {step === 'welcome' && (
-          <div className="space-y-6">
-            <p className="text-gray-600 dark:text-gray-300 text-center">
-              Welcome! Let's set up your point-of-sale system.
-            </p>
-            <div className="space-y-3">
-              <button
-                onClick={() => start(false)}
-                className="w-full py-3 px-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-medium"
-              >
-                Custom Setup
-              </button>
-              <button
-                onClick={() => start(true)}
-                className="w-full py-3 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition font-medium"
-              >
-                Quick Setup (with sample products)
-              </button>
-            </div>
-          </div>
-        )}
+                {current === 'start' && (
+                  <fieldset className="space-y-2">
+                    <legend className="sr-only">{t('setup.start.title')}</legend>
+                    {[false, true].map((withSample) => (
+                      <label key={String(withSample)} className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${sample === withSample ? 'border-accent bg-accent-soft' : 'border-line-strong'}`}>
+                        <input type="radio" name="start" className="mt-0.5 h-4 w-4 accent-accent" checked={sample === withSample} onChange={() => setSample(withSample)} autoFocus={!withSample} />
+                        <span>
+                          <span className="block text-sm font-medium text-ink">{t(withSample ? 'setup.sample' : 'setup.empty')}</span>
+                          <span className="block text-sm text-ink-muted">{t(withSample ? 'setup.sampleAbout' : 'setup.emptyAbout')}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+              </>
+            )}
 
-        {/* Business Info */}
-        {step === 'business' && (
-          <div className="space-y-6">
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Business Info</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Business Name
-                </label>
-                <input
-                  type="text"
-                  value={business.businessName}
-                  onChange={(e) => setBusiness(prev => ({ ...prev, businessName: e.target.value }))}
-                  placeholder="My Store"
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Currency
-                </label>
-                <select
-                  value={business.currency}
-                  onChange={(e) => setBusiness(prev => ({ ...prev, currency: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                >
-                  <option value="USD">USD ($)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
-                  <option value="TRY">TRY (₺)</option>
-                  <option value="JPY">JPY (¥)</option>
-                </select>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setStep('welcome')}
-                className="flex-1 py-2.5 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition"
-              >
-                Back
-              </button>
-              <button
-                onClick={() => { setError(''); setStep('admin'); }}
-                className="flex-1 py-2.5 px-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-medium"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
+            {failure && <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{failure}</p>}
 
-        {/* Admin Setup */}
-        {step === 'admin' && (
-          <div className="space-y-6">
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Admin Account</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Username
-                </label>
-                <input
-                  type="text"
-                  value={admin.username}
-                  onChange={(e) => setAdmin(prev => ({ ...prev, username: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  value={admin.password}
-                  onChange={(e) => setAdmin(prev => ({ ...prev, password: e.target.value }))}
-                  placeholder={`Min. ${MIN_PASSWORD_LENGTH} characters`}
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  PIN
-                </label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  value={admin.pin}
-                  onChange={(e) => setAdmin(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '') }))}
-                  placeholder="4-6 digits"
-                  maxLength={6}
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
+            <div className="flex justify-between gap-3 pt-1">
+              {step > 0 ? <Button size="lg" onClick={() => { setErrors({}); setFailure(''); setStep(step - 1); }} disabled={saving}>{t('setup.back')}</Button> : <span />}
+              <Button type="submit" size="lg" variant="primary" loading={saving}>{t(step === STEPS.length - 1 ? 'setup.finish' : 'setup.next')}</Button>
             </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => { setError(''); setStep(quick ? 'welcome' : 'business'); }}
-                className="flex-1 py-2.5 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition"
-              >
-                Back
-              </button>
-              <button
-                onClick={handleAdminNext}
-                className="flex-1 py-2.5 px-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-medium"
-              >
-                {quick ? 'Complete Setup' : 'Next'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Tax Setup */}
-        {step === 'tax' && (
-          <div className="space-y-6">
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Tax Configuration</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Default Tax Rate (%)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={0.5}
-                  value={tax.taxRate}
-                  onChange={(e) => setTax(prev => ({ ...prev, taxRate: parseFloat(e.target.value) || 0 }))}
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Tax Type
-                </label>
-                <select
-                  value={tax.taxType}
-                  onChange={(e) => setTax(prev => ({ ...prev, taxType: e.target.value as 'exclusive' | 'inclusive' }))}
-                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none"
-                >
-                  <option value="exclusive">Exclusive (added to price)</option>
-                  <option value="inclusive">Inclusive (included in price)</option>
-                </select>
-              </div>
-            </div>
-            <label className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
-              <input
-                type="checkbox"
-                checked={demoData}
-                onChange={(e) => setDemoData(e.target.checked)}
-                className="w-4 h-4"
-              />
-              Add sample products and customers to try the app
-            </label>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setStep('admin')}
-                className="flex-1 py-2.5 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition"
-              >
-                Back
-              </button>
-              <button
-                onClick={handleFinish}
-                className="flex-1 py-2.5 px-4 bg-green-600 text-white rounded-xl hover:bg-green-700 transition font-medium"
-              >
-                Complete Setup
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Completing */}
-        {step === 'completing' && (
-          <div className="text-center py-8">
-            <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-300">Setting up your workspace...</p>
+          </form>
+        </Card>
+        {step === 0 && (
+          <div className="flex justify-center">
+            <LanguagePicker />
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

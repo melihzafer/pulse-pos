@@ -1,282 +1,129 @@
-import { useState, useEffect } from 'react';
-import { Plus, CreditCard, AlertTriangle, DollarSign, PauseCircle, PlayCircle } from 'lucide-react';
-import { DebtService, db } from '@pulse/core-logic';
-import type { CustomerDebtAccount, DebtTransaction, Customer } from '@pulse/core-logic';
-import clsx from 'clsx';
-import { toast } from 'sonner';
+import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Plus, SearchX, Wallet } from 'lucide-react';
+import { db, sumMoney, useSettingsStore, type CustomerDebtAccount, type LocalCustomer } from '@pulse/core-logic';
+import { Badge, Button, DataTable, EmptyState, Page, SearchInput, Segmented, StatStrip, type Column } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
+import { formatDate, formatNumber, money } from '../../lib/format';
+import type { ScreenProps } from '../../lib/navigation';
+import { LoadError, useLoaded } from '../reports/shared';
+import { matchesCustomer } from './data';
+import { DebtAccountView } from './DebtAccountView';
+import { OpenAccountDialog } from './DebtDialogs';
 
-export function CustomerDebtScreen() {
-  const [accounts, setAccounts] = useState<(CustomerDebtAccount & { customer_name?: string })[]>([]);
-  const [selectedAccount, setSelectedAccount] = useState<string>('');
-  const [transactions, setTransactions] = useState<DebtTransaction[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [showNewAccount, setShowNewAccount] = useState(false);
-  const [newAccountCustomerId, setNewAccountCustomerId] = useState('');
-  const [newAccountLimit, setNewAccountLimit] = useState('0');
-  const [paymentAmount, setPaymentAmount] = useState('');
-  const [chargeAmount, setChargeAmount] = useState('');
-  const DEFAULT_WORKSPACE = 'default-workspace';
+type Row = CustomerDebtAccount & { customer?: LocalCustomer };
+type Filter = 'all' | 'owing' | 'suspended';
 
+export const CustomerDebtScreen: React.FC<Partial<ScreenProps>> = ({ onNavigate, params }) => {
+  const { t } = useTranslation(['customers', 'nav']);
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const canManage = usePermission('customers.credit');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ customer?: LocalCustomer } | null>(null);
+  const { data, failed, retry } = useLoaded(async (): Promise<Row[]> => {
+    const accounts = await db.customer_debt_accounts.where('workspace_id').equals(workspaceId).filter((a) => a.status !== 'closed').toArray();
+    const customers = await db.customers.bulkGet(accounts.map((a) => a.customer_id));
+    return accounts.map((account, i) => ({ ...account, customer: customers[i] }));
+  }, [workspaceId]);
+
+  // A link names an account, or a customer who may not have one yet
+  const wanted = params?.id;
   useEffect(() => {
-    loadAccounts();
-    db.customers.toArray().then(setCustomers);
-  }, []);
+    if (!wanted) return;
+    void (async () => {
+      const account = (await db.customer_debt_accounts.get(wanted))
+        ?? (await db.customer_debt_accounts.where('customer_id').equals(wanted).filter((a) => a.status !== 'closed').first());
+      if (account) return setOpenId(account.id);
+      const customer = await db.customers.get(wanted);
+      if (customer && !customer._deleted) setAdding({ customer });
+    })();
+  }, [wanted]);
 
-  useEffect(() => {
-    if (selectedAccount) {
-      DebtService.getTransactions(selectedAccount).then(setTransactions);
-    }
-  }, [selectedAccount]);
+  const dialog = adding && (
+    <OpenAccountDialog initial={adding.customer} onClose={() => setAdding(null)} onOpened={(id) => { setAdding(null); setOpenId(id); }} />
+  );
+  if (openId) return <DebtAccountView accountId={openId} onBack={() => setOpenId(null)} onNavigate={onNavigate} />;
 
-  const loadAccounts = async () => {
-    const accs = await DebtService.getAllAccounts(DEFAULT_WORKSPACE);
-    const withNames = await Promise.all(accs.map(async (a) => {
-      const customer = await db.customers.get(a.customer_id);
-      return { ...a, customer_name: customer?.name || 'Unknown' };
-    }));
-    setAccounts(withNames);
-  };
+  const all = data ?? [];
+  const owing = all.filter((a) => a.current_balance > 0);
+  const suspended = all.filter((a) => a.status === 'suspended');
+  const rows = (filter === 'owing' ? owing : filter === 'suspended' ? suspended : all)
+    .filter((a) => !query.trim() || (a.customer && matchesCustomer(a.customer, query)));
+  const name = (a: Row) => a.customer?.name ?? t('debt.unknownCustomer');
+  const over = (a: Row) => a.credit_limit > 0 && a.current_balance >= a.credit_limit;
 
-  const handleCreateAccount = async () => {
-    if (!newAccountCustomerId) return;
-    try {
-      await DebtService.createAccount({
-        workspaceId: DEFAULT_WORKSPACE,
-        customerId: newAccountCustomerId,
-        creditLimit: parseFloat(newAccountLimit) || 0,
-      });
-      toast.success('Debt account created');
-      setShowNewAccount(false);
-      setNewAccountCustomerId('');
-      setNewAccountLimit('0');
-      await loadAccounts();
-    } catch (error: any) {
-      console.error('[CustomerDebt] Create account failed:', error);
-      toast.error(error.message === 'ACCOUNT_EXISTS' ? 'Account already exists for this customer' : 'Failed to create account');
-    }
-  };
+  const columns: Column<Row>[] = [
+    {
+      key: 'name', header: t('list.name'), sortValue: name, className: 'w-full max-w-0',
+      cell: (a) => (
+        <>
+          <div className="truncate font-medium" title={name(a)}>{name(a)}</div>
+          {a.customer?.phone && <div className="truncate text-ink-faint">{a.customer.phone}</div>}
+        </>
+      ),
+    },
+    {
+      key: 'status', header: t('layaway.status'), className: 'whitespace-nowrap',
+      cell: (a) => (a.status === 'suspended' ? <Badge tone="warn">{t('debt.status.suspended')}</Badge> : over(a) ? <Badge tone="bad">{t('debt.atLimit')}</Badge> : <Badge>{t('debt.status.active')}</Badge>),
+    },
+    { key: 'balance', header: t('debt.owed'), align: 'right', sortValue: (a) => a.current_balance, cell: (a) => <span className={a.current_balance > 0 ? 'font-medium text-warn' : undefined}>{money(a.current_balance)}</span> },
+    { key: 'limit', header: t('debt.limit'), align: 'right', sortValue: (a) => a.credit_limit || null, cell: (a) => (a.credit_limit > 0 ? money(a.credit_limit) : <span className="text-ink-faint">{t('debt.noLimit')}</span>) },
+    { key: 'last', header: t('debt.lastMovement'), align: 'right', sortValue: (a) => a.last_transaction_at, cell: (a) => (a.last_transaction_at ? formatDate(a.last_transaction_at) : <span className="text-ink-faint">–</span>) },
+  ];
 
-  const handleRecordPayment = async () => {
-    if (!selectedAccount || !paymentAmount) return;
-    const amount = parseFloat(paymentAmount);
-    if (isNaN(amount) || amount <= 0) { toast.error('Enter a valid positive amount'); return; }
-    try {
-      await DebtService.recordTransaction({
-        workspaceId: DEFAULT_WORKSPACE,
-        accountId: selectedAccount,
-        customerId: accounts.find(a => a.id === selectedAccount)?.customer_id || '',
-        type: 'payment',
-        amount,
-        createdBy: 'current-user',
-        notes: 'Manual payment',
-      });
-      toast.success('Payment recorded');
-      setPaymentAmount('');
-      await loadAccounts();
-      setTransactions(await DebtService.getTransactions(selectedAccount));
-    } catch (error: any) {
-      console.error('[CustomerDebt] Payment failed:', error);
-      toast.error('Failed to record payment');
-    }
-  };
-
-  const handleRecordCharge = async () => {
-    if (!selectedAccount || !chargeAmount) return;
-    const amount = parseFloat(chargeAmount);
-    if (isNaN(amount) || amount <= 0) { toast.error('Enter a valid positive amount'); return; }
-    try {
-      await DebtService.recordTransaction({
-        workspaceId: DEFAULT_WORKSPACE,
-        accountId: selectedAccount,
-        customerId: accounts.find(a => a.id === selectedAccount)?.customer_id || '',
-        type: 'charge',
-        amount,
-        createdBy: 'current-user',
-        notes: 'Manual charge',
-      });
-      toast.success('Charge recorded');
-      setChargeAmount('');
-      await loadAccounts();
-      setTransactions(await DebtService.getTransactions(selectedAccount));
-    } catch (error: any) {
-      console.error('[CustomerDebt] Charge failed:', error);
-      toast.error(error.message === 'CREDIT_LIMIT_EXCEEDED' ? 'Credit limit exceeded' : 'Failed to record charge');
-    }
-  };
-
-  const handleToggleAccount = async (accountId: string, currentStatus: string) => {
-    try {
-      if (currentStatus === 'active') {
-        await DebtService.suspendAccount(accountId);
-        toast.success('Account suspended');
-      } else {
-        await DebtService.reactivateAccount(accountId);
-        toast.success('Account reactivated');
-      }
-      await loadAccounts();
-    } catch (error) {
-      toast.error('Failed to update account');
-    }
-  };
-
-  const account = accounts.find(a => a.id === selectedAccount);
+  const openButton = canManage ? <Button variant="primary" icon={Plus} onClick={() => setAdding({})}>{t('debt.open')}</Button> : undefined;
+  const empty = query || filter !== 'all'
+    ? <EmptyState icon={SearchX} title={t('debt.noMatch')} action={<Button onClick={() => { setQuery(''); setFilter('all'); }}>{t('list.clearSearch')}</Button>} />
+    : <EmptyState icon={Wallet} title={t('debt.empty')} hint={t('debt.registerHint')} action={openButton} />;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Customer Debt Accounts</h2>
-        <button
-          onClick={() => setShowNewAccount(!showNewAccount)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
-        >
-          <Plus className="w-4 h-4" />
-          New Account
-        </button>
-      </div>
-
-      {/* New Account Form */}
-      {showNewAccount && (
-        <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
-          <div className="flex gap-3">
-            <select
-              value={newAccountCustomerId}
-              onChange={(e) => setNewAccountCustomerId(e.target.value)}
-              className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
-            >
-              <option value="">Select customer...</option>
-              {customers.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            <input
-              type="number"
-              value={newAccountLimit}
-              onChange={(e) => setNewAccountLimit(e.target.value)}
-              placeholder="Credit limit"
-              className="w-32 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm"
+    <Page
+      title={t('screen.customerDebt', { ns: 'nav' })}
+      subtitle={t('debt.registerHint')}
+      actions={openButton}
+      toolbar={
+        <>
+          <SearchInput autoFocus value={query} onChange={setQuery} placeholder={t('list.search')} className="w-80" />
+          <Segmented
+            label={t('layaway.status')}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: t('debt.all'), count: all.length },
+              { value: 'owing', label: t('debt.owing'), count: owing.length },
+              { value: 'suspended', label: t('debt.status.suspended'), count: suspended.length },
+            ]}
+          />
+        </>
+      }
+    >
+      {failed ? <LoadError onRetry={retry} /> : (
+        <>
+          <StatStrip
+            stats={[
+              { label: t('debt.totalOwed'), value: money(sumMoney(all.map((a) => a.current_balance))) },
+              { label: t('debt.accountsOwing'), value: formatNumber(owing.length) },
+              { label: t('debt.atLimit'), value: formatNumber(all.filter(over).length) },
+            ]}
+          />
+          <div className="rounded-xl border border-line bg-surface">
+            <DataTable
+              key={`${query}-${filter}`}
+              columns={columns}
+              rows={rows}
+              rowKey={(a) => a.id}
+              onRowClick={(a) => setOpenId(a.id)}
+              loading={!data}
+              empty={empty}
+              initialSort={{ key: 'balance', desc: true }}
+              caption={t('screen.customerDebt', { ns: 'nav' })}
             />
-            <button onClick={handleCreateAccount} className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm">
-              Create
-            </button>
           </div>
-        </div>
+        </>
       )}
-
-      <div className="grid grid-cols-3 gap-6">
-        {/* Account List */}
-        <div className="col-span-1 space-y-2">
-          {accounts.map(a => (
-            <div
-              key={a.id}
-              onClick={() => setSelectedAccount(a.id)}
-              className={clsx(
-                'p-3 rounded-lg cursor-pointer border transition-colors',
-                selectedAccount === a.id
-                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                  : 'border-gray-200 dark:border-zinc-700 hover:border-gray-300 bg-white dark:bg-zinc-800'
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-sm">{a.customer_name}</span>
-                <span className={clsx(
-                  'px-2 py-0.5 rounded-full text-xs',
-                  a.status === 'active' ? 'bg-green-100 text-green-700' :
-                  a.status === 'suspended' ? 'bg-amber-100 text-amber-700' :
-                  'bg-gray-100 text-gray-700'
-                )}>
-                  {a.status}
-                </span>
-              </div>
-              <div className="mt-1 text-lg font-bold text-gray-900 dark:text-gray-100">
-                €{a.current_balance.toFixed(2)}
-              </div>
-              {a.credit_limit > 0 && (
-                <div className="text-xs text-gray-500">Limit: €{a.credit_limit.toFixed(2)}</div>
-              )}
-            </div>
-          ))}
-          {accounts.length === 0 && (
-            <div className="text-center text-gray-400 py-8 text-sm">No debt accounts yet</div>
-          )}
-        </div>
-
-        {/* Account Detail */}
-        <div className="col-span-2">
-          {account ? (
-            <div className="space-y-4">
-              {/* Summary Cards */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
-                  <DollarSign className="w-5 h-5 mx-auto mb-1 text-gray-400" />
-                  <div className="text-2xl font-bold">€{account.current_balance.toFixed(2)}</div>
-                  <div className="text-xs text-gray-500">Current Balance</div>
-                </div>
-                <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
-                  <CreditCard className="w-5 h-5 mx-auto mb-1 text-gray-400" />
-                  <div className="text-2xl font-bold">€{account.credit_limit.toFixed(2)}</div>
-                  <div className="text-xs text-gray-500">Credit Limit</div>
-                </div>
-                <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 text-center">
-                  <AlertTriangle className="w-5 h-5 mx-auto mb-1 text-gray-400" />
-                  <div className="text-2xl font-bold">
-                    {account.credit_limit > 0
-                      ? `${Math.round((account.current_balance / account.credit_limit) * 100)}%`
-                      : 'N/A'}
-                  </div>
-                  <div className="text-xs text-gray-500">Utilization</div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex gap-2">
-                <input type="number" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} placeholder="Payment amount" className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm" />
-                <button onClick={handleRecordPayment} className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-sm">Record Payment</button>
-                <input type="number" value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} placeholder="Charge amount" className="flex-1 px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-700 text-sm" />
-                <button onClick={handleRecordCharge} className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 text-sm">Record Charge</button>
-                <button onClick={() => handleToggleAccount(account.id, account.status)} className="p-2 rounded-lg border border-gray-300 dark:border-zinc-600 hover:bg-gray-50 dark:hover:bg-zinc-700">
-                  {account.status === 'active' ? <PauseCircle className="w-5 h-5 text-amber-500" /> : <PlayCircle className="w-5 h-5 text-green-500" />}
-                </button>
-              </div>
-
-              {/* Transaction History */}
-              <div className="bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 p-4">
-                <h4 className="font-medium mb-3">Transaction History</h4>
-                <div className="space-y-1 max-h-80 overflow-y-auto">
-                  {transactions.map(tx => (
-                    <div key={tx.id} className="flex items-center justify-between py-2 px-2 border-b border-gray-100 dark:border-zinc-700 last:border-0 text-sm">
-                      <div>
-                        <span className={clsx(
-                          'px-2 py-0.5 rounded text-xs font-medium',
-                          tx.type === 'payment' ? 'bg-green-100 text-green-700' :
-                          tx.type === 'charge' ? 'bg-red-100 text-red-700' :
-                          'bg-gray-100 text-gray-700'
-                        )}>
-                          {tx.type}
-                        </span>
-                        <span className="ml-2 text-gray-500">{tx.notes || ''}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className={clsx('font-medium', tx.amount < 0 ? 'text-green-600' : 'text-red-600')}>
-                          {tx.amount < 0 ? '-' : '+'}€{Math.abs(tx.amount).toFixed(2)}
-                        </span>
-                        <div className="text-xs text-gray-400">{tx.created_at ? new Date(tx.created_at).toLocaleDateString() : ''}</div>
-                      </div>
-                    </div>
-                  ))}
-                  {transactions.length === 0 && (
-                    <div className="text-center text-gray-400 py-4 text-sm">No transactions yet</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center h-64 text-gray-400">
-              Select an account to view details
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      {dialog}
+    </Page>
   );
-}
+};

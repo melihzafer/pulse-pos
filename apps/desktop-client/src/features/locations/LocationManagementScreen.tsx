@@ -1,351 +1,185 @@
-import React, { useEffect, useState } from 'react';
-import { Plus, Edit2, MapPin, Phone, Mail, User, X, Save } from 'lucide-react';
-import { LocationService } from '@pulse/core-logic';
-import type { Location } from '@pulse/core-logic';
+import React, { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { MapPin, Monitor, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { LocationError, LocationService, logActivity, useAuthStore, type Location } from '@pulse/core-logic';
+import { Badge, Button, confirm, DataTable, EmptyState, Field, IconButton, Input, Modal, Page, Panel, Textarea, type Column } from '../../components/ui';
+import { useTill } from './till';
 
 export const LocationManagementScreen: React.FC = () => {
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editingLocation, setEditingLocation] = useState<Location | null>(null);
+  const { t } = useTranslation('settings');
+  const canManage = useAuthStore((s) => s.hasPermission('locations.manage'));
+  const { all, till, changeTill, workspaceId } = useTill();
+  /** null: a new one */
+  const [editing, setEditing] = useState<Location | null | undefined>(undefined);
+  const rows = [...(all ?? [])].sort((a, b) => Number(b.is_active) - Number(a.is_active));
 
-  useEffect(() => {
-    loadLocations();
-  }, []);
-
-  const loadLocations = async () => {
+  const deactivate = async (location: Location) => {
+    const ok = await confirm({
+      title: t('locations.deactivateTitle', { name: location.name }),
+      message: t('locations.deactivateMessage'),
+      confirmLabel: t('locations.deactivate'),
+      danger: true,
+    });
+    if (!ok) return;
     try {
-      const workspaceId = 'default-workspace'; // TODO: Get from auth/settings
-      const locs = await LocationService.getAllLocations(workspaceId);
-      setLocations(locs);
+      await LocationService.deactivateLocation(workspaceId, location.id, till?.id ?? '');
+      await logActivity('update', 'location', `Deactivated location ${location.name}`, location.id);
+      toast.success(t('locations.deactivated', { name: location.name }));
     } catch (error) {
-      console.error('Failed to load locations:', error);
-      toast.error('Failed to load locations');
-    } finally {
-      setLoading(false);
+      if (!(error instanceof LocationError)) console.error('Location was not deactivated:', error);
+      toast.error(error instanceof LocationError ? t(`locations.error.${error.code}`) : t('saveFailed'));
     }
   };
 
-  const handleAddLocation = () => {
-    setEditingLocation(null);
-    setShowModal(true);
-  };
-
-  const handleEditLocation = (location: Location) => {
-    setEditingLocation(location);
-    setShowModal(true);
-  };
-
-  const handleCloseModal = () => {
-    setShowModal(false);
-    setEditingLocation(null);
-  };
-
-  const handleSaveLocation = async (locationData: Partial<Location>) => {
+  const activate = async (location: Location) => {
     try {
-      const workspaceId = 'default-workspace'; // TODO: Get from auth/settings
-
-      if (editingLocation) {
-        await LocationService.updateLocation(editingLocation.id, locationData);
-        toast.success('Location updated successfully');
-      } else {
-        await LocationService.createLocation({
-          workspace_id: workspaceId,
-          name: locationData.name!,
-          address: locationData.address,
-          phone: locationData.phone,
-          email: locationData.email,
-          timezone: locationData.timezone || 'Europe/Sofia',
-          currency: locationData.currency || 'BGN',
-          is_active: true,
-        });
-        toast.success('Location created successfully');
-      }
-
-      await loadLocations();
-      handleCloseModal();
+      await LocationService.activateLocation(location.id);
+      await logActivity('update', 'location', `Activated location ${location.name}`, location.id);
+      toast.success(t('locations.activated', { name: location.name }));
     } catch (error) {
-      console.error('Failed to save location:', error);
-      toast.error('Failed to save location');
+      console.error('Location was not activated:', error);
+      toast.error(t('saveFailed'));
     }
   };
 
-  const handleDeactivateLocation = async (locationId: string) => {
-    if (!confirm('Are you sure you want to deactivate this location?')) return;
-
-    try {
-      await LocationService.deactivateLocation(locationId);
-      toast.success('Location deactivated');
-      await loadLocations();
-    } catch (error) {
-      console.error('Failed to deactivate location:', error);
-      toast.error('Failed to deactivate location');
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-white/60">Loading locations...</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="h-full flex flex-col p-6 overflow-y-auto">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Location Management</h1>
-          <p className="text-gray-500 dark:text-gray-400">Manage your store locations and branches</p>
-        </div>
-        <button
-          onClick={handleAddLocation}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg
-                     hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
-        >
-          <Plus className="w-5 h-5" />
-          Add Location
-        </button>
-      </div>
-
-      {/* Locations Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {locations.map((location) => (
-          <LocationCard
-            key={location.id}
-            location={location}
-            onEdit={handleEditLocation}
-            onDeactivate={handleDeactivateLocation}
-          />
-        ))}
-        
-        {/* Add New Card Placeholder */}
-        <button
-          onClick={handleAddLocation}
-          className="border-2 border-dashed border-gray-300 dark:border-zinc-700 rounded-2xl p-6 flex flex-col items-center justify-center text-gray-400 hover:text-blue-600 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-zinc-800/50 transition-all min-h-[200px] group"
-        >
-          <div className="p-4 bg-gray-100 dark:bg-zinc-800 rounded-full mb-4 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/30 transition-colors">
-            <Plus className="w-8 h-8" />
-          </div>
-          <span className="font-medium">Add New Location</span>
-        </button>
-      </div>
-
-      {/* Add/Edit Modal */}
-      {showModal && (
-        <LocationModal
-          location={editingLocation}
-          onSave={handleSaveLocation}
-          onClose={handleCloseModal}
-        />
-      )}
-    </div>
-  );
-};
-
-interface LocationCardProps {
-  location: Location;
-  onEdit: (location: Location) => void;
-  onDeactivate: (locationId: string) => void;
-}
-
-const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDeactivate }) => {
-  return (
-    <div className="bg-white dark:bg-zinc-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-zinc-700 hover:shadow-md transition-all group relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-blue-500/5 to-cyan-500/5 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110" />
-      
-      <div className="flex justify-between items-start mb-6 relative">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
-            <MapPin className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{location.name}</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{location.timezone}</p>
-          </div>
-        </div>
-        <button
-          onClick={() => onEdit(location)}
-          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-        >
-          <Edit2 className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="space-y-3 mb-6 relative">
-        {location.address && (
-          <div className="flex items-start gap-3 text-sm">
-            <MapPin className="w-4 h-4 text-gray-400 mt-0.5" />
-            <span className="text-gray-600 dark:text-gray-300">{location.address}</span>
-          </div>
-        )}
-        {location.phone && (
-          <div className="flex items-center gap-3 text-sm">
-            <Phone className="w-4 h-4 text-gray-400" />
-            <span className="text-gray-600 dark:text-gray-300">{location.phone}</span>
-          </div>
-        )}
-        {location.email && (
-          <div className="flex items-center gap-3 text-sm">
-            <Mail className="w-4 h-4 text-gray-400" />
-            <span className="text-gray-600 dark:text-gray-300">{location.email}</span>
-          </div>
-        )}
-        {location.manager_user_id && (
-          <div className="flex items-center gap-3 text-sm">
-            <User className="w-4 h-4 text-gray-400" />
-            <span className="text-gray-600 dark:text-gray-300">Manager assigned</span>
-          </div>
-        )}
-      </div>
-
-      <div className="pt-4 border-t border-gray-100 dark:border-zinc-700 flex justify-between items-center relative">
-        <span className="text-xs font-medium px-2 py-1 bg-gray-100 dark:bg-zinc-700 text-gray-600 dark:text-gray-300 rounded">
-          {location.currency}
+  const columns: Column<Location>[] = [
+    {
+      key: 'name', header: t('locations.name'), sortValue: (l) => l.name,
+      cell: (l) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className={l.is_active ? 'font-medium' : 'text-ink-muted'}>{l.name}</span>
+          {l.id === till?.id && <Badge tone="accent">{t('locations.thisTill')}</Badge>}
         </span>
-        <button
-          onClick={() => onDeactivate(location.id)}
-          className="text-xs font-medium text-red-500 hover:text-red-600 px-2 py-1 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
-        >
-          Deactivate
-        </button>
-      </div>
-    </div>
+      ),
+    },
+    { key: 'address', header: t('locations.address'), cell: (l) => <span className="text-ink-muted">{l.address || '–'}</span>, sortValue: (l) => l.address },
+    {
+      key: 'contact', header: t('locations.contact'),
+      cell: (l) => (
+        <div className="text-ink-muted">
+          <div className="whitespace-nowrap">{l.phone || (l.email ? '' : '–')}</div>
+          {l.email && <div>{l.email}</div>}
+        </div>
+      ),
+    },
+    {
+      key: 'status', header: t('locations.status'),
+      cell: (l) => <Badge tone={l.is_active ? 'good' : 'neutral'}>{t(l.is_active ? 'locations.active' : 'locations.inactive')}</Badge>,
+    },
+  ];
+
+  const add = canManage && <Button variant="primary" icon={Plus} onClick={() => setEditing(null)}>{t('locations.add')}</Button>;
+
+  return (
+    <Page title={t('locations.title')} subtitle={t('locations.subtitle')} actions={add}>
+      <Panel title={t('locations.list')} flush>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(l) => l.id}
+          loading={!all}
+          caption={t('locations.title')}
+          onRowClick={canManage ? setEditing : undefined}
+          empty={<EmptyState icon={MapPin} title={t('locations.empty')} action={add || undefined} />}
+          actions={canManage ? (l) => (
+            <>
+              {l.is_active && l.id !== till?.id && (
+                <IconButton icon={Monitor} label={t('locations.useForTill', { name: l.name })} onClick={() => void changeTill(l.id)} />
+              )}
+              <IconButton icon={Pencil} label={t('locations.edit', { name: l.name })} onClick={() => setEditing(l)} />
+              {l.is_active ? (
+                <IconButton
+                  icon={Power}
+                  tone="danger"
+                  label={t('locations.deactivateTitle', { name: l.name })}
+                  // The till's own location stays; the service also refuses the last one
+                  disabled={l.id === till?.id}
+                  onClick={() => void deactivate(l)}
+                />
+              ) : (
+                <IconButton icon={RotateCcw} label={t('locations.activate', { name: l.name })} onClick={() => void activate(l)} />
+              )}
+            </>
+          ) : undefined}
+        />
+      </Panel>
+      {editing !== undefined && <LocationDialog location={editing} workspaceId={workspaceId} onClose={() => setEditing(undefined)} />}
+    </Page>
   );
 };
 
-interface LocationModalProps {
-  location: Location | null;
-  onSave: (data: Partial<Location>) => void;
-  onClose: () => void;
-}
-
-const LocationModal: React.FC<LocationModalProps> = ({ location, onSave, onClose }) => {
-  const [formData, setFormData] = useState({
-    name: location?.name || '',
-    address: location?.address || '',
-    phone: location?.phone || '',
-    email: location?.email || '',
-    timezone: location?.timezone || 'Europe/Sofia',
-    currency: location?.currency || 'BGN',
+const LocationDialog: React.FC<{ location: Location | null; workspaceId: string; onClose: () => void }> = ({ location, workspaceId, onClose }) => {
+  const { t } = useTranslation('settings');
+  const [form, setForm] = useState({
+    name: location?.name ?? '',
+    address: location?.address ?? '',
+    phone: location?.phone ?? '',
+    email: location?.email ?? '',
   });
+  const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const running = useRef(false);
+  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSave(formData);
+  const save = async () => {
+    if (running.current) return;
+    const email = form.email.trim();
+    const next = {
+      name: form.name.trim() ? undefined : t('locations.error.NAME_REQUIRED'),
+      email: !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? undefined : t('locations.error.EMAIL'),
+    };
+    setErrors(next);
+    if (next.name || next.email) return;
+    running.current = true;
+    setSaving(true);
+    try {
+      const saved = await LocationService.saveLocation(workspaceId, { id: location?.id, ...form });
+      await logActivity(location ? 'update' : 'create', 'location', `${location ? 'Changed' : 'Added'} location ${saved.name}`, saved.id);
+      toast.success(t('locations.saved', { name: saved.name }));
+      onClose();
+    } catch (error) {
+      running.current = false;
+      setSaving(false);
+      if (error instanceof LocationError && error.code === 'NAME_TAKEN') setErrors({ name: t('locations.error.NAME_TAKEN') });
+      else {
+        console.error('Location was not saved:', error);
+        toast.error(t('saveFailed'));
+      }
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-zinc-800 rounded-2xl w-full max-w-md shadow-2xl border border-gray-200 dark:border-zinc-700">
-        <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-zinc-700">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {location ? 'Edit Location' : 'Add New Location'}
-          </h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors text-gray-500">
-            <X className="w-5 h-5" />
-          </button>
+    <Modal
+      open
+      title={location ? t('locations.edit', { name: location.name }) : t('locations.add')}
+      onClose={onClose}
+      onSubmit={() => void save()}
+      dismissible={!saving}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
+          <Button type="submit" variant="primary" loading={saving}>{t(location ? 'save' : 'locations.add')}</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label={t('locations.name')} required error={errors.name}>
+          <Input value={form.name} onChange={set('name')} />
+        </Field>
+        <Field label={t('locations.address')}>
+          <Textarea rows={2} value={form.address} onChange={set('address')} />
+        </Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label={t('locations.phone')}>
+            <Input type="tel" value={form.phone} onChange={set('phone')} />
+          </Field>
+          <Field label={t('locations.email')} error={errors.email}>
+            <Input type="email" value={form.email} onChange={set('email')} />
+          </Field>
         </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Location Name *</label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              required
-              className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
-                         focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-              placeholder="e.g., Downtown Store"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Address</label>
-            <input
-              type="text"
-              value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
-                         focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-              placeholder="123 Main St, Sofia"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
-              <input
-                type="tel"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                placeholder="+359 888 123 456"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                placeholder="store@example.com"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Timezone</label>
-              <input
-                type="text"
-                value={formData.timezone}
-                onChange={(e) => setFormData({ ...formData, timezone: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                placeholder="Europe/Sofia"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Currency</label>
-              <input
-                type="text"
-                value={formData.currency}
-                onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-600 rounded-lg px-4 py-2 text-gray-900 dark:text-white
-                           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                placeholder="BGN"
-              />
-            </div>
-          </div>
-
-          <div className="flex gap-3 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-gray-700 dark:text-white rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg
-                         hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
-            >
-              <Save className="w-4 h-4" />
-              Save Location
-            </button>
-          </div>
-        </form>
       </div>
-    </div>
+    </Modal>
   );
 };

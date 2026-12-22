@@ -100,6 +100,62 @@ export const DEFAULT_ROLES: Omit<Role, 'id' | 'workspace_id' | 'created_at'>[] =
   },
 ];
 
+export const PERMISSION_KEYS: readonly string[] = DEFAULT_PERMISSIONS.map(p => p.key);
+export const MIN_STAFF_PASSWORD_LENGTH = 6;
+
+export const isValidPin = (pin: string) => /^\d{4,6}$/.test(pin);
+/** One repeated digit or a straight run, the first things anyone would try */
+export const isWeakPin = (pin: string) => /^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin);
+
+/** Only the built-in role counts: a custom role that happens to be called Admin gets no extra rights */
+export const isAdminRole = (role?: Pick<Role, 'name' | 'is_system'> | null) => Boolean(role?.is_system) && role?.name === 'Admin';
+
+/** Keys the old role editor saved, which no screen ever checked */
+const LEGACY_PERMISSION_KEYS: Record<string, string[]> = {
+  'pos.access': ['pos.sell'],
+  'inventory.manage': ['inventory.edit', 'inventory.create', 'inventory.delete'],
+  'inventory.transfer': ['locations.transfer'],
+  'customers.manage': ['customers.edit', 'customers.delete'],
+  'admin.users': ['settings.users'],
+  'admin.roles': ['settings.roles'],
+  'admin.settings': ['settings.general', 'settings.system'],
+  'admin.locations': ['locations.manage'],
+};
+
+/**
+ * Splits a stored role into what the app understands and what it does not.
+ * `permissions` is the suggested repair; nothing is granted until someone saves it.
+ */
+export function repairPermissions(keys: string[]): { permissions: string[]; unknown: string[] } {
+  const unknown = keys.filter(k => !PERMISSION_KEYS.includes(k));
+  const wanted = new Set(keys.flatMap(k => (PERMISSION_KEYS.includes(k) ? [k] : LEGACY_PERMISSION_KEYS[k] ?? [])));
+  return { permissions: PERMISSION_KEYS.filter(k => wanted.has(k)), unknown };
+}
+
+export type StaffErrorCode =
+  | 'MISSING' | 'USERNAME_SHORT' | 'USERNAME_TAKEN' | 'NAME_REQUIRED' | 'ROLE_REQUIRED' | 'SECRET_REQUIRED'
+  | 'PIN_FORMAT' | 'PIN_WEAK' | 'PASSWORD_SHORT' | 'SELF' | 'LAST_ADMIN' | 'ADMIN_ONLY'
+  | 'SYSTEM_ROLE' | 'ROLE_IN_USE' | 'ROLE_NAME_TAKEN';
+
+/** A refused change to accounts or roles. Screens translate `code`. */
+export class StaffError extends Error {
+  constructor(public readonly code: StaffErrorCode) {
+    super(code);
+    this.name = 'StaffError';
+  }
+}
+
+const checkPin = (pin: string) => {
+  if (!isValidPin(pin)) throw new StaffError('PIN_FORMAT');
+  if (isWeakPin(pin)) throw new StaffError('PIN_WEAK');
+};
+const checkPassword = (password: string) => {
+  if (password.length < MIN_STAFF_PASSWORD_LENGTH) throw new StaffError('PASSWORD_SHORT');
+};
+const checkUsername = (username: string) => {
+  if (username.length < 3 || /\s/.test(username)) throw new StaffError('USERNAME_SHORT');
+};
+
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const accountKey = (username: string) => `login:${username.trim().toLowerCase()}`;
 
@@ -181,6 +237,7 @@ export const AuthService = {
       await LoginThrottle.succeed(accountKey(username));
       return finishLogin(user, needsRehash ? { password_hash: await hashSecret(password) } : {}, 'password');
     }
+    await logFailedLogin(users[0]);
     return null;
   },
 
@@ -209,8 +266,10 @@ export const AuthService = {
       if (needsRehash) {
         await db.cashiers.update(cashier.id, { pin_code: await hashSecret(pin), _dirty: true });
       }
+      await AuthService.logActivity(cashier.workspace_id, cashier.id, 'login', 'user', cashier.id, 'User logged in with PIN');
       return { cashier };
     }
+    await logFailedLogin(users[0] ?? cashiers[0]);
     return null;
   },
 
@@ -248,14 +307,32 @@ export const AuthService = {
     return role.permissions;
   },
 
+  /** True when this account holds the built-in Admin role (or is an older admin account) */
+  async isAdminAccount(accountId: string): Promise<boolean> {
+    const user = await db.users.get(accountId);
+    if (user) return isAdminRole(await db.roles.get(user.role_id));
+    return (await db.cashiers.get(accountId))?.role === 'admin';
+  },
+
+  /** How many people can still sign in as administrator */
+  async countActiveAdmins(): Promise<number> {
+    const adminRoles = new Set((await db.roles.toArray()).filter(r => isAdminRole(r) && !r._deleted).map(r => r.id));
+    const [users, cashiers] = await Promise.all([
+      db.users.filter(u => u.is_active && !u._deleted && adminRoles.has(u.role_id)).count(),
+      db.cashiers.filter(c => c.is_active && !c._deleted && c.role === 'admin').count(),
+    ]);
+    return users + cashiers;
+  },
+
   /**
-   * Create a new user
+   * Create a new user. A PIN, a password or both; without a password the account can
+   * only sign in with its PIN. `actorId` is the signed-in person.
    */
   async createUser(userData: {
     workspaceId: string;
     username: string;
     email?: string;
-    password: string;
+    password?: string;
     fullName: string;
     roleId: string;
     locationId?: string;
@@ -263,43 +340,56 @@ export const AuthService = {
     employeeId?: string;
     commissionRate?: number;
     hourlyRate?: number;
-  }): Promise<User> {
-    // Check if username exists
-    const [existing] = await db.users
-      .filter(u => sameName(u.username, userData.username) && !u._deleted)
-      .toArray();
-    if (existing) {
-      throw new Error('Username already exists');
-    }
+  }, actorId?: string): Promise<User> {
+    const username = userData.username.trim();
+    const fullName = userData.fullName.trim();
+    checkUsername(username);
+    if (!fullName) throw new StaffError('NAME_REQUIRED');
+    if (!userData.pin && !userData.password) throw new StaffError('SECRET_REQUIRED');
+    if (userData.pin) checkPin(userData.pin);
+    if (userData.password) checkPassword(userData.password);
 
-    const user: LocalUser = {
-      id: crypto.randomUUID(),
-      workspace_id: userData.workspaceId,
-      username: userData.username,
-      email: userData.email,
-      password_hash: await hashSecret(userData.password),
-      full_name: userData.fullName,
-      role_id: userData.roleId,
-      location_id: userData.locationId,
-      is_active: true,
-      pin_code: userData.pin ? await hashSecret(userData.pin) : undefined,
-      employee_id: userData.employeeId,
-      commission_rate: userData.commissionRate || 0,
-      hourly_rate: userData.hourlyRate,
-      created_at: new Date().toISOString(),
-      _synced: false,
-      _dirty: true,
-    };
+    // Hashing is slow and would let an IndexedDB transaction close, so it happens first
+    const passwordHash = userData.password ? await hashSecret(userData.password) : '';
+    const pinHash = userData.pin ? await hashSecret(userData.pin) : undefined;
 
-    await db.users.add(user);
-    return user;
+    return db.transaction('rw', db.users, db.cashiers, db.roles, async () => {
+      const role = await db.roles.get(userData.roleId);
+      if (!role || role._deleted) throw new StaffError('ROLE_REQUIRED');
+      if (actorId && isAdminRole(role) && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
+      if (await isUsernameTaken(username)) throw new StaffError('USERNAME_TAKEN');
+
+      const user: LocalUser = {
+        id: crypto.randomUUID(),
+        workspace_id: userData.workspaceId,
+        username,
+        email: userData.email?.trim() || undefined,
+        password_hash: passwordHash,
+        full_name: fullName,
+        role_id: userData.roleId,
+        location_id: userData.locationId,
+        is_active: true,
+        pin_code: pinHash,
+        employee_id: userData.employeeId,
+        commission_rate: userData.commissionRate || 0,
+        hourly_rate: userData.hourlyRate,
+        created_at: new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      };
+
+      await db.users.add(user);
+      return user;
+    });
   },
 
   /**
-   * Update a user
+   * Update a user. `null` clears an optional value. Refuses anything that would leave
+   * the shop without an administrator, or lock the signed-in person (`actorId`) out.
    */
   async updateUser(userId: string, updates: Partial<{
-    email: string;
+    username: string;
+    email: string | null;
     fullName: string;
     roleId: string;
     locationId: string;
@@ -308,25 +398,146 @@ export const AuthService = {
     pin: string;
     employeeId: string;
     commissionRate: number;
-    hourlyRate: number;
-  }>): Promise<void> {
+    hourlyRate: number | null;
+  }>, actorId?: string): Promise<void> {
     const updateData: Partial<LocalUser> = {
       updated_at: new Date().toISOString(),
       _dirty: true,
     };
 
-    if (updates.email !== undefined) updateData.email = updates.email;
-    if (updates.fullName !== undefined) updateData.full_name = updates.fullName;
+    if (updates.password !== undefined) {
+      checkPassword(updates.password);
+      updateData.password_hash = await hashSecret(updates.password);
+    }
+    if (updates.pin !== undefined) {
+      checkPin(updates.pin);
+      updateData.pin_code = await hashSecret(updates.pin);
+    }
+    if (updates.email !== undefined) updateData.email = updates.email?.trim() || undefined;
+    if (updates.fullName !== undefined) {
+      if (!updates.fullName.trim()) throw new StaffError('NAME_REQUIRED');
+      updateData.full_name = updates.fullName.trim();
+    }
     if (updates.roleId !== undefined) updateData.role_id = updates.roleId;
     if (updates.locationId !== undefined) updateData.location_id = updates.locationId;
     if (updates.isActive !== undefined) updateData.is_active = updates.isActive;
-    if (updates.password !== undefined) updateData.password_hash = await hashSecret(updates.password);
-    if (updates.pin !== undefined) updateData.pin_code = await hashSecret(updates.pin);
     if (updates.employeeId !== undefined) updateData.employee_id = updates.employeeId;
     if (updates.commissionRate !== undefined) updateData.commission_rate = updates.commissionRate;
-    if (updates.hourlyRate !== undefined) updateData.hourly_rate = updates.hourlyRate;
+    if (updates.hourlyRate !== undefined) updateData.hourly_rate = updates.hourlyRate ?? undefined;
 
-    await db.users.update(userId, updateData);
+    await db.transaction('rw', db.users, db.cashiers, db.roles, async () => {
+      const user = await db.users.get(userId);
+      if (!user || user._deleted) throw new StaffError('MISSING');
+
+      const roleChanges = updates.roleId !== undefined && updates.roleId !== user.role_id;
+      if (actorId === userId && (updates.isActive === false || roleChanges)) throw new StaffError('SELF');
+
+      const role = await db.roles.get(user.role_id);
+      const nextRole = roleChanges ? await db.roles.get(updates.roleId!) : role;
+      if (roleChanges && (!nextRole || nextRole._deleted)) throw new StaffError('ROLE_REQUIRED');
+      if (actorId && (isAdminRole(role) || isAdminRole(nextRole)) && !(await this.isAdminAccount(actorId))) {
+        throw new StaffError('ADMIN_ONLY');
+      }
+      const losesAdmin = isAdminRole(role) && user.is_active && (updates.isActive === false || !isAdminRole(nextRole));
+      if (losesAdmin && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
+
+      if (updates.username !== undefined && updates.username.trim() !== user.username) {
+        const username = updates.username.trim();
+        checkUsername(username);
+        if (await isUsernameTaken(username, userId)) throw new StaffError('USERNAME_TAKEN');
+        updateData.username = username;
+      }
+
+      await db.users.update(userId, updateData);
+    });
+  },
+
+  resetPin(userId: string, pin: string, actorId?: string): Promise<void> {
+    return this.updateUser(userId, { pin }, actorId);
+  },
+
+  /**
+   * Turns an account from the older cashier table into a user, with the same PIN and
+   * the same id, so its past sales and hours stay with the person.
+   */
+  async moveCashierToUser(
+    cashierId: string,
+    options: { workspaceId: string; username?: string; actorId?: string },
+  ): Promise<User> {
+    await this.initializeAuth(options.workspaceId);
+    const source = await db.cashiers.get(cashierId);
+    if (!source || source._deleted) throw new StaffError('MISSING');
+    const pinHash = source.pin_code.startsWith('$2') ? source.pin_code : await hashSecret(source.pin_code);
+    const username = (options.username ?? source.username).trim();
+    checkUsername(username);
+    const roleName = { admin: 'Admin', manager: 'Manager', cashier: 'Cashier' }[source.role];
+
+    return db.transaction('rw', db.users, db.cashiers, db.roles, async () => {
+      const cashier = await db.cashiers.get(cashierId);
+      if (!cashier || cashier._deleted) throw new StaffError('MISSING');
+      if (options.actorId && cashier.role === 'admin' && !(await this.isAdminAccount(options.actorId))) {
+        throw new StaffError('ADMIN_ONLY');
+      }
+      const role = await db.roles.filter(r => r.is_system && r.name === roleName && !r._deleted).first();
+      if (!role) throw new StaffError('ROLE_REQUIRED');
+      if (await db.users.filter(u => sameName(u.username, username) && !u._deleted).first()) {
+        throw new StaffError('USERNAME_TAKEN');
+      }
+      const user: LocalUser = {
+        id: cashier.id,
+        workspace_id: options.workspaceId,
+        username,
+        password_hash: '',
+        full_name: cashier.full_name || cashier.username,
+        role_id: role.id,
+        is_active: cashier.is_active,
+        pin_code: pinHash,
+        commission_rate: 0,
+        created_at: cashier.created_at || new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      };
+      await db.users.add(user);
+      await db.cashiers.update(cashierId, { is_active: false, _deleted: true, _dirty: true });
+      return user;
+    });
+  },
+
+  /** Switches an older account on or off, with the same guards as for users */
+  async setCashierActive(cashierId: string, isActive: boolean, actorId?: string): Promise<void> {
+    await this.changeCashier(cashierId, { is_active: isActive }, actorId);
+  },
+
+  async deleteCashier(cashierId: string, actorId?: string): Promise<void> {
+    await this.changeCashier(cashierId, { _deleted: true }, actorId);
+  },
+
+  async changeCashier(cashierId: string, change: { is_active?: boolean; _deleted?: boolean }, actorId?: string): Promise<void> {
+    const removes = change.is_active === false || change._deleted === true;
+    if (actorId === cashierId && removes) throw new StaffError('SELF');
+    await db.transaction('rw', db.users, db.cashiers, db.roles, async () => {
+      const cashier = await db.cashiers.get(cashierId);
+      if (!cashier || cashier._deleted) throw new StaffError('MISSING');
+      if (cashier.role === 'admin') {
+        if (actorId && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
+        if (removes && cashier.is_active && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
+      }
+      await db.cashiers.update(cashierId, { ...change, _dirty: true });
+    });
+  },
+
+  /** Checks the PIN or password of one known account, for unlocking and colleague clock-in */
+  async verifyAccount(accountId: string, secret: string): Promise<boolean> {
+    const user = await db.users.get(accountId);
+    const account = user ?? (await db.cashiers.get(accountId));
+    if (!account || !account.is_active || account._deleted) return false;
+
+    await LoginThrottle.begin(accountKey(account.username));
+    const valid =
+      (await verifySecret(secret, account.pin_code, 'pin')).valid ||
+      (user !== undefined && (await verifySecret(secret, user.password_hash, 'password')).valid);
+    if (valid) await LoginThrottle.succeed(accountKey(account.username));
+    return valid;
   },
 
   /**
@@ -394,20 +605,26 @@ export const AuthService = {
       roleData = nameOrRoleData;
     }
     
-    const role: LocalRole = {
-      id: crypto.randomUUID(),
-      workspace_id: roleData.workspaceId,
-      name: roleData.name,
-      description: roleData.description,
-      permissions: roleData.permissions,
-      is_system: false,
-      created_at: new Date().toISOString(),
-      _synced: false,
-      _dirty: true,
-    };
+    const name = roleData.name.trim();
+    if (!name) throw new StaffError('NAME_REQUIRED');
 
-    await db.roles.add(role);
-    return role;
+    return db.transaction('rw', db.roles, async () => {
+      if (await isRoleNameTaken(roleData.workspaceId, name)) throw new StaffError('ROLE_NAME_TAKEN');
+      const role: LocalRole = {
+        id: crypto.randomUUID(),
+        workspace_id: roleData.workspaceId,
+        name,
+        description: roleData.description,
+        permissions: roleData.permissions.filter(k => PERMISSION_KEYS.includes(k)),
+        is_system: false,
+        created_at: new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      };
+
+      await db.roles.add(role);
+      return role;
+    });
   },
 
   /**
@@ -418,15 +635,22 @@ export const AuthService = {
     description?: string;
     permissions?: string[];
   }): Promise<void> {
-    const role = await db.roles.get(roleId);
-    if (role?.is_system) {
-      throw new Error('Cannot modify system roles');
-    }
+    await db.transaction('rw', db.roles, async () => {
+      const role = await db.roles.get(roleId);
+      if (!role || role._deleted) throw new StaffError('MISSING');
+      if (role.is_system) throw new StaffError('SYSTEM_ROLE');
 
-    await db.roles.update(roleId, {
-      ...updates,
-      updated_at: new Date().toISOString(),
-      _dirty: true,
+      const name = updates.name?.trim();
+      if (name === '') throw new StaffError('NAME_REQUIRED');
+      if (name && (await isRoleNameTaken(role.workspace_id, name, roleId))) throw new StaffError('ROLE_NAME_TAKEN');
+
+      await db.roles.update(roleId, {
+        ...updates,
+        ...(name ? { name } : {}),
+        ...(updates.permissions ? { permissions: updates.permissions.filter(k => PERMISSION_KEYS.includes(k)) } : {}),
+        updated_at: new Date().toISOString(),
+        _dirty: true,
+      });
     });
   },
 
@@ -565,32 +789,92 @@ export const AuthService = {
   /**
    * Delete a user
    */
-  async deleteUser(userId: string): Promise<void> {
-    await db.users.update(userId, { _deleted: true, _dirty: true });
+  async deleteUser(userId: string, actorId?: string): Promise<void> {
+    if (actorId === userId) throw new StaffError('SELF');
+    await db.transaction('rw', db.users, db.cashiers, db.roles, async () => {
+      const user = await db.users.get(userId);
+      if (!user || user._deleted) return;
+      if (isAdminRole(await db.roles.get(user.role_id))) {
+        if (actorId && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
+        if (user.is_active && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
+      }
+      await db.users.update(userId, { _deleted: true, _dirty: true });
+    });
   },
 
   /**
    * Reset password
    */
-  async resetPassword(userId: string, newPassword: string): Promise<void> {
-    await db.users.update(userId, {
-      password_hash: await hashSecret(newPassword),
-      updated_at: new Date().toISOString(),
-      _dirty: true,
-    });
+  resetPassword(userId: string, newPassword: string, actorId?: string): Promise<void> {
+    return this.updateUser(userId, { password: newPassword }, actorId);
   },
 
   /**
    * Delete a role
    */
   async deleteRole(roleId: string): Promise<void> {
-    const role = await db.roles.get(roleId);
-    if (role?.is_system) {
-      throw new Error('Cannot delete system roles');
-    }
-    await db.roles.update(roleId, { _deleted: true, _dirty: true });
+    await db.transaction('rw', db.roles, db.users, async () => {
+      const role = await db.roles.get(roleId);
+      if (!role) return;
+      if (role.is_system) throw new StaffError('SYSTEM_ROLE');
+      if (await db.users.filter(u => u.role_id === roleId && !u._deleted).count()) throw new StaffError('ROLE_IN_USE');
+      await db.roles.update(roleId, { _deleted: true, _dirty: true });
+    });
+  },
+
+  /** One page of the activity log, newest first. `from` and `to` are ISO times. */
+  async getActivityPage(query: {
+    workspaceId: string;
+    userId?: string;
+    action?: string;
+    entityType?: string;
+    from?: string;
+    to?: string;
+    matches?: (log: LocalActivityLog) => boolean;
+    limit: number;
+  }): Promise<{ rows: LocalActivityLog[]; hasMore: boolean }> {
+    const rows = await db.activity_logs
+      .where('created_at')
+      .between(query.from ?? '', query.to ?? '\uffff', true, true)
+      .reverse()
+      .filter(log =>
+        log.workspace_id === query.workspaceId &&
+        (!query.userId || log.user_id === query.userId) &&
+        (!query.action || log.action === query.action) &&
+        (!query.entityType || log.entity_type === query.entityType) &&
+        (!query.matches || query.matches(log)))
+      .limit(query.limit + 1)
+      .toArray();
+    return { rows: rows.slice(0, query.limit), hasMore: rows.length > query.limit };
   },
 };
+
+/** Sign-in goes by username, so it has to be free among users and older accounts alike */
+async function isUsernameTaken(username: string, exceptId?: string): Promise<boolean> {
+  const [user, cashier] = await Promise.all([
+    db.users.filter(u => u.id !== exceptId && !u._deleted && sameName(u.username, username)).first(),
+    db.cashiers.filter(c => !c._deleted && sameName(c.username, username)).first(),
+  ]);
+  return Boolean(user ?? cashier);
+}
+
+async function isRoleNameTaken(workspaceId: string, name: string, exceptId?: string): Promise<boolean> {
+  return Boolean(await db.roles
+    .where('workspace_id')
+    .equals(workspaceId)
+    .filter(r => r.id !== exceptId && !r._deleted && sameName(r.name, name))
+    .first());
+}
+
+/** The owner wants to see guessing attempts; a missing log line must not break sign-in */
+async function logFailedLogin(account: { id: string; workspace_id: string } | undefined): Promise<void> {
+  if (!account) return;
+  try {
+    await AuthService.logActivity(account.workspace_id, account.id, 'login', 'failed_login', account.id, 'Failed sign-in');
+  } catch (error) {
+    console.error('Activity was not logged:', error);
+  }
+}
 
 const findUsers = (username: string): Promise<LocalUser[]> =>
   db.users.filter(u => sameName(u.username, username) && u.is_active && !u._deleted).toArray();

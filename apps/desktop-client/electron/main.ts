@@ -1,5 +1,5 @@
-import { app, BrowserWindow, ipcMain, Notification } from 'electron'
-import { fileURLToPath } from 'node:url'
+import { app, BrowserWindow, ipcMain, Menu, Notification } from 'electron'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import { setupPrinterIPC } from './printer'
 
@@ -24,6 +24,17 @@ export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
 
 let win: BrowserWindow | null
+
+/** True for the app's own page. Its query string and hash may differ. */
+function isAppUrl(url: string): boolean {
+  try {
+    const target = new URL(url)
+    const own = new URL(VITE_DEV_SERVER_URL ?? pathToFileURL(path.join(RENDERER_DIST, 'index.html')).href)
+    return target.protocol === own.protocol && target.host === own.host && target.pathname === own.pathname
+  } catch {
+    return false
+  }
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -65,13 +76,9 @@ function createWindow() {
     }
   })
 
-  // Test active push message to Renderer-process.
-  win.webContents.on('did-finish-load', () => {
-    win?.webContents.send('main-process-message', (new Date).toLocaleString())
-  })
-
-  // Handle window.open for Customer Display
-  win.webContents.setWindowOpenHandler(() => {
+  // The only window the app opens itself is the customer display
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (!isAppUrl(url) || new URL(url).searchParams.get('mode') !== 'customer-display') return { action: 'deny' }
     return {
       action: 'allow',
       overrideBrowserWindowOptions: {
@@ -111,11 +118,32 @@ app.on('activate', () => {
   }
 })
 
-app.whenReady().then(() => {
-  createWindow()
-  setupPrinterIPC()
-
-  ipcMain.handle('show-notification', (_event, { title, body }) => {
-    new Notification({ title, body }).show()
+// A dropped file or a stray link must not replace the till with another page
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-navigate', (event, url) => {
+    if (!isAppUrl(url)) event.preventDefault()
   })
 })
+
+// Two windows on one database would overwrite each other's sales
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (win?.isMinimized()) win.restore()
+    win?.focus()
+  })
+
+  app.whenReady().then(() => {
+    // The default menu brings reload and DevTools shortcuts that a cashier must not have
+    if (!VITE_DEV_SERVER_URL && process.platform !== 'darwin') Menu.setApplicationMenu(null)
+    createWindow()
+    setupPrinterIPC()
+
+    ipcMain.handle('show-notification', (_event, input: unknown) => {
+      const { title, body } = (input ?? {}) as Record<string, unknown>
+      if (typeof title !== 'string' || typeof body !== 'string') return
+      new Notification({ title, body }).show()
+    })
+  })
+}

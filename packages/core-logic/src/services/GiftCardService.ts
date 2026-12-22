@@ -5,14 +5,20 @@ import { v4 as uuidv4 } from 'uuid';
 export class GiftCardService {
   /**
    * Generate a unique gift card number (barcode format)
-   * Format: GC-XXXXXXXXXXXX (14 digits total)
+   * Format: GC followed by 14 digits
    */
   static generateCardNumber(): string {
     const timestamp = Date.now().toString().slice(-8);
-    const random = Math.floor(Math.random() * 1000000)
+    // A card is as good as cash, so its number must not be guessable from the sale time
+    const random = (crypto.getRandomValues(new Uint32Array(1))[0] % 1000000)
       .toString()
       .padStart(6, '0');
     return `GC${timestamp}${random}`;
+  }
+
+  /** Typed and scanned numbers differ only in case and stray spaces */
+  static normalizeCardNumber(cardNumber: string): string {
+    return cardNumber.replace(/\s+/g, '').toUpperCase();
   }
 
   /**
@@ -61,10 +67,7 @@ export class GiftCardService {
     amount: number
   ): Promise<{ success: boolean; newBalance: number; message: string }> {
     // Find the gift card
-    const allCards = await db.gift_cards.toArray();
-    const card = allCards.find(
-      (c) => c.card_number === cardNumber && !c._deleted
-    );
+    const card = await this.getGiftCard(cardNumber);
 
     if (!card) {
       return {
@@ -125,10 +128,7 @@ export class GiftCardService {
   static async checkBalance(
     cardNumber: string
   ): Promise<{ found: boolean; balance: number; isActive: boolean }> {
-    const allCards = await db.gift_cards.toArray();
-    const card = allCards.find(
-      (c) => c.card_number === cardNumber && !c._deleted
-    );
+    const card = await this.getGiftCard(cardNumber);
 
     if (!card) {
       return { found: false, balance: 0, isActive: false };
@@ -148,10 +148,7 @@ export class GiftCardService {
     cardNumber: string,
     amount: number
   ): Promise<{ success: boolean; newBalance: number; message: string }> {
-    const allCards = await db.gift_cards.toArray();
-    const card = allCards.find(
-      (c) => c.card_number === cardNumber && !c._deleted
-    );
+    const card = await this.getGiftCard(cardNumber);
 
     if (!card) {
       return {
@@ -183,11 +180,12 @@ export class GiftCardService {
    * Get gift card by card number
    */
   static async getGiftCard(cardNumber: string): Promise<GiftCard | null> {
-    const allCards = await db.gift_cards.toArray();
-    const card = allCards.find(
-      (c) => c.card_number === cardNumber && !c._deleted
-    );
-    return card || null;
+    const card = await db.gift_cards
+      .where('card_number')
+      .equals(this.normalizeCardNumber(cardNumber))
+      .filter((c) => !c._deleted)
+      .first();
+    return card ?? null;
   }
 
   /**
@@ -231,6 +229,15 @@ export class GiftCardService {
   static async deactivateGiftCard(cardId: string): Promise<void> {
     await db.gift_cards.update(cardId, {
       is_active: false,
+      _dirty: true,
+      _synced: false,
+    });
+  }
+
+  /** A note for staff, such as who the card was bought for. An empty note removes it. */
+  static async setNotes(cardId: string, notes: string): Promise<void> {
+    await db.gift_cards.update(cardId, {
+      notes: notes.trim() || undefined,
       _dirty: true,
       _synced: false,
     });

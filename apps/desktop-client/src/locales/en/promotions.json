@@ -1,0 +1,235 @@
+{
+  "title": "Promotions",
+  "add": "New promotion",
+  "search": "Search by name or product",
+  "copyName": "{{name}} (copy)",
+  "uses": "{{used}} of {{max}}",
+  "col": {
+    "name": "Promotion",
+    "products": "Products",
+    "period": "Period",
+    "uses": "Uses",
+    "status": "Status"
+  },
+  "status": {
+    "running": "Running",
+    "notNow": "Not now",
+    "scheduled": "Scheduled",
+    "ended": "Ended",
+    "off": "Off",
+    "unsupported": "Does not run"
+  },
+  "filter": {
+    "label": "Filter by status",
+    "all": "All statuses ({{count}})",
+    "one": "{{status}} ({{count}})"
+  },
+  "row": {
+    "turnOn": "Turn on {{name}}",
+    "turnOff": "Turn off {{name}}",
+    "copy": "Duplicate {{name}}",
+    "delete": "Delete {{name}}"
+  },
+  "empty": {
+    "title": "No promotions yet",
+    "hint": "Offers you create here are applied at the register on their own."
+  },
+  "noMatch": {
+    "title": "No promotion matches",
+    "hint": "Change the search or the status filter.",
+    "clear": "Clear filters"
+  },
+  "period": {
+    "always": "No end date",
+    "from": "From {{from}}",
+    "until": "Until {{to}}",
+    "between": "{{from}} to {{to}}"
+  },
+  "what": {
+    "allProducts": "all products",
+    "gone": "a deleted product",
+    "two": "{{a}} and {{b}}",
+    "more_one": "{{a}}, {{b}} and {{count}} more",
+    "more_other": "{{a}}, {{b}} and {{count}} more",
+    "percent": "{{percent}} off {{products}}",
+    "amount": "{{amount}} off each {{products}}",
+    "amountAll": "{{amount}} off every item",
+    "bundle_one": "{{percent}} off {{products}} when buying {{count}} or more",
+    "bundle_other": "{{percent}} off {{products}} when buying {{count}} or more",
+    "tiered": "{{percent}} off {{products}} when spending {{amount}} or more on them",
+    "bogoFree": "Buy {{buy}} {{product}}, get {{get}} free",
+    "bogoFreeOther": "Buy {{buy}} {{product}}, get {{get}} {{reward}} free",
+    "bogoOff": "Buy {{buy}} {{product}}, get {{get}} more at {{percent}} off",
+    "bogoOffOther": "Buy {{buy}} {{product}}, get {{get}} {{reward}} at {{percent}} off",
+    "dayRange": "{{from}} to {{to}}",
+    "hours": "{{from}} to {{to}}",
+    "after": "from {{from}}",
+    "until": "until {{to}}",
+    "minPurchase": "on carts from {{amount}}",
+    "unsupported": "Older format, does not run"
+  },
+  "editor": {
+    "newTitle": "New promotion",
+    "editTitle": "Edit {{name}}",
+    "create": "Create promotion",
+    "save": "Save changes",
+    "cancel": "Cancel",
+    "fix": "Check the marked fields."
+  },
+  "discard": {
+    "title": "Discard changes?",
+    "message": "What you typed in this dialog will be lost.",
+    "confirm": "Discard changes"
+  },
+  "step": {
+    "name": "Name",
+    "kind": "What kind of offer",
+    "numbers": "The numbers",
+    "products": "Which products",
+    "when": "When it runs",
+    "limits": "Limits"
+  },
+  "kind": {
+    "bogo": {
+      "label": "Buy some, get some",
+      "example": "Buy 2, get 1 free"
+    },
+    "discount_percent": {
+      "label": "Percent off",
+      "example": "{{percent}} off chosen products"
+    },
+    "fixed_amount": {
+      "label": "Amount off",
+      "example": "{{amount}} off each item"
+    },
+    "bundle": {
+      "label": "Quantity discount",
+      "example": "3 or more: {{percent}} off"
+    },
+    "tiered": {
+      "label": "Spend and save",
+      "example": "Spend {{amount}}: {{percent}} off"
+    },
+    "happy_hour": {
+      "label": "Happy hour",
+      "example": "{{percent}} off from 17:00 to 19:00"
+    }
+  },
+  "scope": {
+    "chosen": "Chosen products",
+    "all": "All products"
+  },
+  "reward": {
+    "same": "More of the same product",
+    "other": "A different product"
+  },
+  "field": {
+    "name": "Name",
+    "description": "Note",
+    "descriptionHint": "Optional. Only staff see it.",
+    "percent": "Discount (%)",
+    "rewardPercent": "Discount on the extra (%)",
+    "rewardPercentHint": "100 means free.",
+    "presets": "Common discounts",
+    "free": "Free",
+    "amount": "Off each item (EUR)",
+    "amountAbove": "More than the price of {{name}} ({{price}}). It becomes free.",
+    "buyQty": "Customer buys",
+    "getQty": "Customer gets",
+    "minItems": "At least this many",
+    "minItemsHint": "Counted across the chosen products.",
+    "minAmount": "Spend at least (EUR)",
+    "minAmountHint": "Counted across the chosen products.",
+    "products": "Products",
+    "buyProduct": "Product to buy",
+    "reward": "What they get",
+    "rewardProduct": "Product they get",
+    "startDate": "Starts on",
+    "startTime": "Start time",
+    "startTimeHint": "Empty: start of the day",
+    "endDate": "Ends on",
+    "endTime": "End time",
+    "endTimeHint": "Empty: end of the day",
+    "days": "Weekdays",
+    "daysHint": "None chosen: every day.",
+    "hoursFrom": "Daily from",
+    "hoursTo": "Daily until",
+    "hoursHint": "Empty: all day",
+    "overnight": "Runs past midnight",
+    "minPurchase": "Minimum cart total (EUR)",
+    "minPurchaseHint": "Empty: no minimum",
+    "maxUses": "Maximum uses",
+    "maxUsesHint_one": "Empty: no limit. Used {{count}} time so far.",
+    "maxUsesHint_other": "Empty: no limit. Used {{count}} times so far.",
+    "priority": "If two offers fit the same item",
+    "priorityHint": "Only one is used: the higher level. At the same level, the one that saves the customer more."
+  },
+  "priority": {
+    "0": "Low priority",
+    "1": "Normal priority",
+    "2": "High priority",
+    "3": "Highest priority",
+    "other": "Level {{level}}"
+  },
+  "picker": {
+    "search": "Name or barcode",
+    "remove": "Remove {{name}}",
+    "noMatch": "No product matches.",
+    "noProducts": "Add products first.",
+    "narrow_one": "{{count}} more. Type to narrow the list.",
+    "narrow_other": "{{count}} more. Type to narrow the list.",
+    "unknownCode": "No product has the barcode {{code}}",
+    "scanned": "{{name}} chosen"
+  },
+  "preview": {
+    "title": "At the register",
+    "empty": "Fill in the numbers and choose the products to see an example.",
+    "line": "{{quantity}} x {{name}}",
+    "becomes": "{{before}} becomes {{after}}",
+    "status": {
+      "notNow": "Not applied right now: outside its days or hours.",
+      "scheduled": "Starts later.",
+      "ended": "Will not run: the end date has passed or all uses are taken.",
+      "off": "Switched off. Turn it on in the list.",
+      "unsupported": "Does not run."
+    }
+  },
+  "delete": {
+    "title": "Delete {{name}}?",
+    "message": "It will no longer apply at the register. Past sales keep their prices. This cannot be undone.",
+    "confirm": "Delete promotion"
+  },
+  "toast": {
+    "created": "{{name}} created",
+    "saved": "{{name}} saved",
+    "saveFailed": "{{name}} could not be saved. Try again.",
+    "on": "{{name}} is on",
+    "onWaiting": "{{name}} is on. Status: {{status}}",
+    "off": "{{name}} is off",
+    "copied": "{{name}} added, switched off",
+    "deleted": "{{name}} deleted",
+    "unsupported": "{{name}} is in an older format and does not run. Delete it and create it again."
+  },
+  "log": {
+    "created": "Promotion {{name}} created: {{what}}",
+    "updated": "Promotion {{name}} changed: {{what}}",
+    "on": "Promotion {{name}} switched on",
+    "off": "Promotion {{name}} switched off",
+    "copied": "Promotion {{name}} copied from {{source}}",
+    "deleted": "Promotion {{name}} deleted"
+  },
+  "error": {
+    "required": "Give it a name.",
+    "percent": "Enter a number from 1 to 100.",
+    "amount": "Enter an amount above 0, such as 0,50.",
+    "count": "Enter a whole number, 1 or more.",
+    "minItems": "Enter a whole number, 2 or more.",
+    "products": "Choose at least one product, or choose All products.",
+    "product": "Choose a product.",
+    "sameProduct": "Choose a different product, or pick More of the same product.",
+    "dateMissing": "Choose a date for this time.",
+    "endBeforeStart": "The end must be after the start.",
+    "hoursRequired": "A happy hour needs a start and an end hour.",
+    "hoursEqual": "The two hours must differ."
+  }
+}

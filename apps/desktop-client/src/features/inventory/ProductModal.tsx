@@ -1,542 +1,366 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { X, Save, Plus, Trash2, Percent, DollarSign, TrendingUp, Calculator, ArrowRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Product, db, ProductBarcode, formatMoney } from '@pulse/core-logic';
-import { generateId } from '@pulse/core-logic/src/utils';
-
-// Margin preset buttons
-const MARGIN_PRESETS = [
-  { label: '15%', value: 15 },
-  { label: '25%', value: 25 },
-  { label: '30%', value: 30 },
-  { label: '50%', value: 50 },
-  { label: '100%', value: 100 },
-];
+import { toast } from 'sonner';
+import { CodeTakenError, LocationService, VariantService, logActivity, signedInPerson, useAuthStore, useSettingsStore } from '@pulse/core-logic';
+import { Button, Field, IconButton, Input, Modal, Switch, confirm } from '../../components/ui';
+import { formatPercent, money, parseAmount } from '../../lib/format';
+import {
+  amountText, isAmount, marginPercent, parseQuantity, quantityText, rangeText, saveProduct, type ExtraBarcode, type ProductRow,
+} from './products/catalog';
 
 interface ProductModalProps {
-  isOpen: boolean;
+  /** Missing for a new product */
+  row?: ProductRow;
+  initialBarcode?: string;
   onClose: () => void;
-  product?: Product;
-  onSave: (product: Partial<Product>) => void;
+  onAdjust?: () => void;
+  onVariants: () => void;
 }
 
-export const ProductModal: React.FC<ProductModalProps> = ({ isOpen, onClose, product, onSave }) => {
-  const { t } = useTranslation();
-  const [formData, setFormData] = useState<Partial<Product>>({
-    name: '',
-    barcode: '',
-    sku: '',
-    cost_price: 0,
-    sale_price: 0,
-    stock_quantity: 0,
-    min_stock_level: 5,
-    age_restricted: false,
+type FieldName = 'name' | 'barcode' | 'sku' | 'cost' | 'price' | 'opening' | 'minStock' | 'extra' | 'multiplier';
+
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <fieldset className="grid gap-x-5 gap-y-2 border-t border-line py-4 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[6.5rem_1fr]">
+    <legend className="sr-only">{title}</legend>
+    <h3 className="text-sm font-semibold text-ink" aria-hidden>{title}</h3>
+    <div className="min-w-0 space-y-3">{children}</div>
+  </fieldset>
+);
+
+export const ProductModal: React.FC<ProductModalProps> = ({ row, initialBarcode = '', onClose, onAdjust, onVariants }) => {
+  const { t } = useTranslation('products');
+  const product = row?.product;
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canSeeCost = hasPermission('inventory.edit') || !product;
+  const canSetStock = hasPermission('inventory.adjust');
+  // The register charges the variants' figures, so they are only edited there
+  const hasVariants = Boolean(row?.variants.length);
+
+  const [initial] = useState(() => ({
+    name: product?.name ?? '',
+    barcode: product?.barcode ?? initialBarcode,
+    sku: product?.sku ?? '',
+    cost: product?.cost_price ? amountText(product.cost_price) : '',
+    price: product ? amountText(product.sale_price) : '',
+    opening: '',
+    minStock: quantityText(product?.min_stock_level ?? 5),
+    favourite: product?.is_quick_key ?? false,
+    age: product?.age_restricted ?? false,
+    extras: (row?.extraBarcodes ?? []).map(({ id, barcode, multiplier }): ExtraBarcode => ({ id, barcode, multiplier })),
+  }));
+  const [form, setForm] = useState(initial);
+  const [pack, setPack] = useState({ barcode: '', multiplier: '' });
+  const [target, setTarget] = useState('');
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  const [saving, setSaving] = useState(false);
+  const fields = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({});
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial) || pack.barcode.trim() !== '';
+
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors((e) => ({ ...e, [key]: undefined }));
+  };
+
+  const cost = parseAmount(form.cost);
+  const price = parseAmount(form.price);
+  const margin = marginPercent(cost, price);
+  const wanted = parseAmount(target);
+  const fromMargin = cost > 0 && wanted < 100 ? Math.round((cost / (1 - wanted / 100)) * 100) / 100 : undefined;
+
+  const takenText = (error: CodeTakenError) => t(`form.${error.field}Taken`, { name: error.owner });
+
+  /** Says at once that a scanned barcode already belongs to something else */
+  const checkBarcode = async () => {
+    const owner = await VariantService.findCodeOwner('barcode', form.barcode, { productId: product?.id });
+    if (owner) setErrors((e) => ({ ...e, barcode: t('form.barcodeTaken', { name: owner }) }));
+  };
+
+  // A barcode handed over from a search is checked like a scanned one
+  useEffect(() => { if (initialBarcode) void checkBarcode(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Returns the multi-pack list including what is still in the two input fields, or undefined when that is invalid */
+  const withPendingPack = (): ExtraBarcode[] | undefined => {
+    const barcode = pack.barcode.trim();
+    if (!barcode) return form.extras;
+    const multiplier = parseQuantity(pack.multiplier);
+    if (!(multiplier > 0)) {
+      setErrors((e) => ({ ...e, multiplier: t('form.multiplierInvalid') }));
+      fields.current.multiplier?.focus();
+      return undefined;
+    }
+    if (barcode === form.barcode.trim() || form.extras.some((x) => x.barcode === barcode)) {
+      setErrors((e) => ({ ...e, extra: t('form.barcodeRepeated') }));
+      fields.current.extra?.focus();
+      return undefined;
+    }
+    return [...form.extras, { barcode, multiplier }];
+  };
+
+  const addPack = async () => {
+    const extras = withPendingPack();
+    if (!extras || extras === form.extras) return;
+    const owner = await VariantService.findCodeOwner('barcode', pack.barcode, { productId: product?.id });
+    if (owner) {
+      setErrors((e) => ({ ...e, extra: t('form.barcodeTaken', { name: owner }) }));
+      return;
+    }
+    set('extras', extras);
+    setPack({ barcode: '', multiplier: '' });
+    setErrors((e) => ({ ...e, extra: undefined, multiplier: undefined }));
+    fields.current.extra?.focus();
+  };
+
+  /** Closing or leaving for another screen asks first when something was typed */
+  const leave = async (then: () => void) => {
+    if (dirty && !(await confirm({ title: t('form.discardTitle'), message: t('form.discardMessage'), confirmLabel: t('form.discard'), danger: true }))) return;
+    then();
+  };
+  const close = () => leave(onClose);
+
+  const submit = async () => {
+    if (saving) return;
+    const found: Partial<Record<FieldName, string>> = {};
+    if (!form.name.trim()) found.name = t('form.nameRequired');
+    if (!hasVariants && form.cost.trim() && !isAmount(form.cost)) found.cost = t('form.amountInvalid');
+    if (!hasVariants && !isAmount(form.price)) found.price = t(form.price.trim() ? 'form.amountInvalid' : 'form.priceRequired');
+    if (form.opening.trim() && Number.isNaN(parseQuantity(form.opening))) found.opening = t('form.quantityInvalid');
+    if (!hasVariants && Number.isNaN(parseQuantity(form.minStock))) found.minStock = t('form.quantityInvalid');
+    setErrors(found);
+    const first = (Object.keys(found) as FieldName[])[0];
+    if (first) {
+      fields.current[first]?.focus();
+      return;
+    }
+    const extras = withPendingPack();
+    if (!extras) return;
+
+    const draft = {
+      name: form.name.trim(),
+      barcode: form.barcode.trim(),
+      sku: form.sku.trim(),
+      cost_price: hasVariants && product ? product.cost_price : form.cost.trim() ? cost : 0,
+      sale_price: hasVariants && product ? product.sale_price : price,
+      min_stock_level: hasVariants && product ? product.min_stock_level : parseQuantity(form.minStock),
+      is_quick_key: form.favourite,
+      age_restricted: form.age,
+    };
+    setSaving(true);
+    try {
+      const location = await LocationService.getOrCreateDefaultLocation(workspaceId);
+      const id = await saveProduct(draft, extras, {
+        id: product?.id,
+        workspaceId,
+        openingStock: form.opening.trim() ? parseQuantity(form.opening) : 0,
+        openingNote: t('form.openingNote'),
+        userId: signedInPerson()?.id,
+        locationId: location.id,
+      });
+      const details = !product
+        ? t('log.created', { name: draft.name, price: money(draft.sale_price) })
+        : product.sale_price !== draft.sale_price
+          ? t('log.repriced', { name: draft.name, from: money(product.sale_price), to: money(draft.sale_price) })
+          : t('log.updated', { name: draft.name });
+      await logActivity(product ? 'update' : 'create', 'product', details, id);
+      toast.success(t('form.saved', { name: draft.name }));
+      onClose();
+    } catch (error) {
+      if (error instanceof CodeTakenError) {
+        const field: FieldName = error.field === 'sku' ? 'sku' : error.code === draft.barcode ? 'barcode' : 'extra';
+        setErrors({ [field]: takenText(error) });
+        fields.current[field]?.focus();
+      } else {
+        console.error('Product was not saved:', error);
+        toast.error(t('form.saveFailed', { name: draft.name }));
+      }
+      setSaving(false);
+    }
+  };
+
+  const textInput = (name: Exclude<FieldName, 'extra' | 'multiplier'>) => ({
+    ref: (el: HTMLInputElement | null) => { fields.current[name] = el; },
+    value: form[name],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(name, e.target.value),
+    autoComplete: 'off',
   });
 
-  // Pricing mode: 'margin' = calculate sale from cost + margin, 'markup' = calculate cost from sale - margin
-  const [pricingMode, setPricingMode] = useState<'margin' | 'markup'>('margin');
-  const [marginPercent, setMarginPercent] = useState(30); // Default 30% margin
-
-  const [additionalBarcodes, setAdditionalBarcodes] = useState<ProductBarcode[]>([]);
-  const [newBarcode, setNewBarcode] = useState('');
-  const [newMultiplier, setNewMultiplier] = useState(1);
-
-  // Calculate profit metrics
-  const profitMetrics = useMemo(() => {
-    const cost = formData.cost_price || 0;
-    const sale = formData.sale_price || 0;
-    const profit = sale - cost;
-    const marginPct = sale > 0 ? ((profit / sale) * 100) : 0;
-    const markupPct = cost > 0 ? ((profit / cost) * 100) : 0;
-    return { profit, marginPct, markupPct };
-  }, [formData.cost_price, formData.sale_price]);
-
-  // Calculate sale price from cost + margin percentage
-  const calculateSaleFromCost = (cost: number, margin: number) => {
-    // Margin = (Sale - Cost) / Sale * 100
-    // So: Sale = Cost / (1 - Margin/100)
-    if (margin >= 100) return cost * 2; // Cap at 100% margin
-    return cost / (1 - margin / 100);
-  };
-
-  // Calculate cost from sale price + margin percentage
-  const calculateCostFromSale = (sale: number, margin: number) => {
-    // Cost = Sale * (1 - Margin/100)
-    return sale * (1 - margin / 100);
-  };
-
-  // Handle cost price change
-  const handleCostChange = (cost: number) => {
-    if (pricingMode === 'margin') {
-      const newSale = calculateSaleFromCost(cost, marginPercent);
-      setFormData({ ...formData, cost_price: cost, sale_price: parseFloat(newSale.toFixed(2)) });
-    } else {
-      setFormData({ ...formData, cost_price: cost });
-    }
-  };
-
-  // Handle sale price change
-  const handleSaleChange = (sale: number) => {
-    if (pricingMode === 'markup') {
-      const newCost = calculateCostFromSale(sale, marginPercent);
-      setFormData({ ...formData, sale_price: sale, cost_price: parseFloat(newCost.toFixed(2)) });
-    } else {
-      setFormData({ ...formData, sale_price: sale });
-    }
-  };
-
-  // Handle margin percentage change
-  const handleMarginChange = (margin: number) => {
-    setMarginPercent(margin);
-    if (pricingMode === 'margin' && formData.cost_price) {
-      const newSale = calculateSaleFromCost(formData.cost_price, margin);
-      setFormData({ ...formData, sale_price: parseFloat(newSale.toFixed(2)) });
-    } else if (pricingMode === 'markup' && formData.sale_price) {
-      const newCost = calculateCostFromSale(formData.sale_price, margin);
-      setFormData({ ...formData, cost_price: parseFloat(newCost.toFixed(2)) });
-    }
-  };
-
-  // Apply margin preset
-  const applyMarginPreset = (preset: number) => {
-    handleMarginChange(preset);
-  };
-
-  useEffect(() => {
-    if (isOpen) {
-      if (product) {
-        setFormData(product);
-        loadBarcodes(product.id);
-        // Calculate existing margin
-        if (product.cost_price && product.sale_price) {
-          const existingMargin = ((product.sale_price - product.cost_price) / product.sale_price) * 100;
-          setMarginPercent(Math.round(existingMargin));
-        }
-      } else {
-        setFormData({
-          name: '',
-          barcode: '',
-          sku: '',
-          cost_price: 0,
-          sale_price: 0,
-          stock_quantity: 0,
-          min_stock_level: 5,
-          age_restricted: false,
-        });
-        setAdditionalBarcodes([]);
-        setMarginPercent(30); // Reset to default
-      }
-    }
-  }, [isOpen, product]);
-
-  const loadBarcodes = async (productId: string) => {
-    const barcodes = await db.product_barcodes.where('product_id').equals(productId).toArray();
-    setAdditionalBarcodes(barcodes);
-  };
-
-  const handleAddBarcode = () => {
-    if (!newBarcode) return;
-    
-    const newItem: ProductBarcode = {
-      id: generateId(),
-      product_id: product?.id || '', // Will be set on save if new product
-      barcode: newBarcode,
-      multiplier: newMultiplier,
-      created_at: new Date().toISOString()
-    };
-    
-    setAdditionalBarcodes([...additionalBarcodes, newItem]);
-    setNewBarcode('');
-    setNewMultiplier(1);
-  };
-
-  const handleRemoveBarcode = (id: string) => {
-    setAdditionalBarcodes(additionalBarcodes.filter(b => b.id !== id));
-  };
-
-  if (!isOpen) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const onEnter = (action: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter') return;
     e.preventDefault();
-    
-    // Save product first (handled by parent)
-    onSave(formData);
-
-    // Save barcodes if we have a product ID (editing)
-    // For new products, this logic needs to be in the parent or we need the ID first.
-    // For MVP, let's assume we only support adding barcodes to existing products or handle it if ID exists.
-    
-    if (product?.id) {
-      // Delete existing for this product (simple sync)
-      const existingIds = (await db.product_barcodes.where('product_id').equals(product.id).toArray()).map(b => b.id);
-      await db.product_barcodes.bulkDelete(existingIds);
-      
-      // Add current
-      const toAdd = additionalBarcodes.map(b => ({ ...b, product_id: product.id }));
-      await db.product_barcodes.bulkAdd(toAdd);
-    }
+    action();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="p-4 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center bg-gray-50 dark:bg-zinc-800/50">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-            {product ? t('inventory.form.editTitle') : t('inventory.form.addTitle')}
-          </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-white">
-            <X size={24} />
-          </button>
+    <Modal
+      open
+      size="lg"
+      title={product ? t('form.editTitle', { name: initial.name }) : t('form.addTitle')}
+      onClose={() => void close()}
+      onSubmit={() => void submit()}
+      dismissible={!saving}
+      footer={
+        <>
+          <Button onClick={() => void close()} disabled={saving}>{t('form.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={saving}>{product ? t('form.save') : t('add')}</Button>
+        </>
+      }
+    >
+      <Section title={t('form.basics')}>
+        <Field label={t('form.name')} error={errors.name} required>
+          <Input {...textInput('name')} data-autofocus />
+        </Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label={t('form.barcode')} error={errors.barcode}>
+            <Input
+              {...textInput('barcode')}
+              className="font-mono"
+              // A scanner ends with Enter: move on instead of saving a half-filled product
+              onKeyDown={onEnter(() => fields.current.sku?.focus())}
+              onBlur={() => void checkBarcode()}
+            />
+          </Field>
+          <Field label={t('form.sku')} error={errors.sku}>
+            <Input {...textInput('sku')} className="font-mono" />
+          </Field>
         </div>
+      </Section>
 
-        {/* Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Name */}
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                {t('inventory.form.name')}
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
-              />
-            </div>
-
-            {/* Barcode */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                {t('inventory.form.barcode')}
-              </label>
-              <input
-                type="text"
-                value={formData.barcode || ''}
-                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
-              />
-            </div>
-
-            {/* SKU */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                {t('inventory.form.sku')}
-              </label>
-              <input
-                type="text"
-                value={formData.sku || ''}
-                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
-              />
-            </div>
-
-            {/* Enhanced Pricing Section */}
-            <div className="md:col-span-2 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-zinc-800/50 dark:to-indigo-900/20 rounded-xl p-4 border border-blue-100 dark:border-indigo-800/50">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  Pricing & Margin Calculator
-                </h3>
-                
-                {/* Mode Toggle */}
-                <div className="flex items-center bg-white dark:bg-zinc-800 rounded-lg p-1 border border-gray-200 dark:border-zinc-600">
-                  <button
-                    type="button"
-                    onClick={() => setPricingMode('margin')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
-                      pricingMode === 'margin'
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Cost → Sale
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPricingMode('markup')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
-                      pricingMode === 'markup'
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Sale → Cost
-                  </button>
+      <Section title={t('form.priceSection')}>
+        {hasVariants && row ? (
+          <>
+            <dl className="grid grid-cols-3 gap-4 text-sm">
+              {([
+                canSeeCost && [t('form.cost'), rangeText(row.cost, money)],
+                [t('form.price'), rangeText(row.price, money)],
+                canSeeCost && [t('col.margin'), row.margin ? rangeText(row.margin, formatPercent) : '–'],
+              ]).map((entry) => entry && (
+                <div key={entry[0]}>
+                  <dt className="text-ink-muted">{entry[0]}</dt>
+                  <dd className="mt-0.5 text-base font-semibold tabular-nums">{entry[1]}</dd>
                 </div>
-              </div>
-
-              {/* Margin Presets */}
-              <div className="flex items-center gap-2 mb-4">
-                <span className="text-xs text-gray-500 dark:text-zinc-400">Quick margins:</span>
-                {MARGIN_PRESETS.map((preset) => (
-                  <button
-                    key={preset.value}
-                    type="button"
-                    onClick={() => applyMarginPreset(preset.value)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all ${
-                      marginPercent === preset.value
-                        ? 'bg-green-600 text-white shadow-sm'
-                        : 'bg-white dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-green-50 dark:hover:bg-green-900/30 border border-gray-200 dark:border-zinc-600'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Price Inputs Grid */}
-              <div className="grid grid-cols-3 gap-4">
-                {/* Cost Price */}
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">
-                    {t('inventory.form.costPrice')}
-                  </label>
-                  <div className="relative">
-                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      required
-                      value={formData.cost_price || ''}
-                      onChange={(e) => handleCostChange(parseFloat(e.target.value) || 0)}
-                      className={`w-full pl-9 pr-4 py-2.5 bg-white dark:bg-zinc-800 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm ${
-                        pricingMode === 'margin' 
-                          ? 'border-blue-300 dark:border-blue-600 dark:text-white' 
-                          : 'border-gray-300 dark:border-zinc-600 text-gray-500 dark:text-zinc-400'
-                      }`}
-                      placeholder="0.00"
-                    />
-                    {pricingMode === 'margin' && (
-                      <div className="absolute -top-1 -right-1 w-3 h-3 bg-blue-600 rounded-full flex items-center justify-center">
-                        <span className="text-[8px] text-white font-bold">1</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Margin Input */}
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">
-                    Profit Margin %
-                  </label>
-                  <div className="relative">
-                    <Percent className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      max="99"
-                      value={marginPercent}
-                      onChange={(e) => handleMarginChange(parseFloat(e.target.value) || 0)}
-                      className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-zinc-800 border border-green-300 dark:border-green-600 rounded-lg focus:ring-2 focus:ring-green-500 outline-none dark:text-white font-mono text-sm"
-                      placeholder="30"
-                    />
-                    <ArrowRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-green-500" />
-                  </div>
-                </div>
-
-                {/* Sale Price */}
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">
-                    {t('inventory.form.salePrice')}
-                  </label>
-                  <div className="relative">
-                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      required
-                      value={formData.sale_price || ''}
-                      onChange={(e) => handleSaleChange(parseFloat(e.target.value) || 0)}
-                      className={`w-full pl-9 pr-4 py-2.5 bg-white dark:bg-zinc-800 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm ${
-                        pricingMode === 'markup' 
-                          ? 'border-blue-300 dark:border-blue-600 dark:text-white' 
-                          : 'border-gray-300 dark:border-zinc-600 text-gray-500 dark:text-zinc-400'
-                      }`}
-                      placeholder="0.00"
-                    />
-                    {pricingMode === 'markup' && (
-                      <div className="absolute -top-1 -right-1 w-3 h-3 bg-blue-600 rounded-full flex items-center justify-center">
-                        <span className="text-[8px] text-white font-bold">1</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Profit Summary */}
-              <div className="mt-4 pt-4 border-t border-blue-200 dark:border-indigo-800/50">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-6">
-                    {/* Profit Amount */}
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className={`w-4 h-4 ${profitMetrics.profit >= 0 ? 'text-green-500' : 'text-red-500'}`} />
-                      <div>
-                        <span className="text-xs text-gray-500 dark:text-zinc-400">Profit:</span>
-                        <span className={`ml-1.5 font-bold font-mono ${
-                          profitMetrics.profit >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                        }`}>
-                          {formatMoney(profitMetrics.profit)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Actual Margin */}
-                    <div>
-                      <span className="text-xs text-gray-500 dark:text-zinc-400">Actual Margin:</span>
-                      <span className={`ml-1.5 font-bold font-mono ${
-                        profitMetrics.marginPct >= 20 ? 'text-green-600 dark:text-green-400' : 
-                        profitMetrics.marginPct >= 10 ? 'text-yellow-600 dark:text-yellow-400' : 
-                        'text-red-600 dark:text-red-400'
-                      }`}>
-                        {profitMetrics.marginPct.toFixed(1)}%
-                      </span>
-                    </div>
-
-                    {/* Markup */}
-                    <div>
-                      <span className="text-xs text-gray-500 dark:text-zinc-400">Markup:</span>
-                      <span className="ml-1.5 font-bold font-mono text-blue-600 dark:text-blue-400">
-                        {profitMetrics.markupPct.toFixed(1)}%
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Visual Margin Bar */}
-                  <div className="w-32">
-                    <div className="h-2 bg-gray-200 dark:bg-zinc-700 rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          profitMetrics.marginPct >= 30 ? 'bg-green-500' :
-                          profitMetrics.marginPct >= 15 ? 'bg-yellow-500' :
-                          'bg-red-500'
-                        }`}
-                        style={{ width: `${Math.min(profitMetrics.marginPct, 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              ))}
+            </dl>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-ink-faint">{t('form.variantPrices')}</p>
+              <Button size="sm" onClick={() => void leave(onVariants)}>{t('form.openVariants', { count: row.variants.length })}</Button>
             </div>
-
-            {/* Stock Quantity */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                {t('inventory.form.stock')}
-              </label>
-              <input
-                type="number"
-                step="1"
-                required
-                value={formData.stock_quantity ?? 0}
-                onChange={(e) => setFormData({ ...formData, stock_quantity: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white font-mono"
-              />
-            </div>
-
-            {/* Min Stock Level */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                {t('inventory.form.minStock')}
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={formData.min_stock_level}
-                onChange={(e) => setFormData({ ...formData, min_stock_level: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
-              />
-            </div>
-
-            {/* Age Restricted */}
+          </>
+        ) : (<>
+        <div className="grid grid-cols-2 gap-4">
+          {canSeeCost && (
+            <Field label={t('form.cost')} error={errors.cost}>
+              <Input {...textInput('cost')} inputMode="decimal" className="text-right" />
+            </Field>
+          )}
+          <Field label={t('form.price')} error={errors.price} hint={t('form.priceHint')} required>
+            <Input {...textInput('price')} inputMode="decimal" className="text-right" />
+          </Field>
+        </div>
+        {canSeeCost && (
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm">
+            <p aria-live="polite" className={price < cost ? 'text-warn' : 'text-ink-muted'}>
+              {price < cost
+                ? t('form.belowCost', { amount: money(cost - price) })
+                : margin === undefined
+                  ? t('form.marginUnknown')
+                  : t('form.margin', { percent: formatPercent(margin), amount: money(price - cost) })}
+            </p>
             <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="age_restricted"
-                checked={formData.age_restricted || false}
-                onChange={(e) => setFormData({ ...formData, age_restricted: e.target.checked })}
-                className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+              <label htmlFor="target-margin" className="text-ink-muted">{t('form.targetMargin')}</label>
+              <Input
+                id="target-margin"
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                onKeyDown={onEnter(() => { if (fromMargin !== undefined) set('price', amountText(fromMargin)); })}
+                inputMode="decimal"
+                autoComplete="off"
+                className="!w-20 text-right"
               />
-              <label htmlFor="age_restricted" className="text-sm font-medium text-gray-700 dark:text-zinc-300">
-                Age Restricted (18+)
-              </label>
+              <Button size="sm" disabled={fromMargin === undefined} onClick={() => { if (fromMargin !== undefined) set('price', amountText(fromMargin)); }}>
+                {fromMargin === undefined ? t('form.useMargin') : t('form.useMarginPrice', { price: money(fromMargin) })}
+              </Button>
             </div>
+          </div>
+        )}
+        </>)}
+      </Section>
 
-            {/* Multi-Unit Barcodes */}
-            {product && (
-              <div className="md:col-span-2 border-t border-gray-200 dark:border-zinc-700 pt-4">
-                <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Additional Barcodes (Multi-Packs)</h3>
-                
-                <div className="flex gap-2 mb-3">
-                  <input
-                    type="text"
-                    placeholder="Barcode"
-                    value={newBarcode}
-                    onChange={(e) => setNewBarcode(e.target.value)}
-                    className="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Qty"
-                    value={newMultiplier}
-                    onChange={(e) => setNewMultiplier(parseFloat(e.target.value) || 1)}
-                    className="w-20 px-3 py-1.5 text-sm bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-600 rounded-lg"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddBarcode}
-                    className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300"
-                  >
-                    <Plus size={18} />
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {additionalBarcodes.map(b => (
-                    <div key={b.id} className="flex items-center justify-between bg-gray-50 dark:bg-zinc-800/50 px-3 py-2 rounded-lg">
-                      <div className="text-sm">
-                        <span className="font-mono text-gray-600 dark:text-gray-400">{b.barcode}</span>
-                        <span className="mx-2 text-gray-400">→</span>
-                        <span className="font-medium dark:text-white">{b.multiplier} units</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveBarcode(b.id)}
-                        className="text-red-500 hover:text-red-700"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+      <Section title={t('form.stockSection')}>
+        <div className="grid grid-cols-2 gap-4">
+          {!product ? (
+            <Field label={t('form.opening')} error={errors.opening}>
+              <Input {...textInput('opening')} inputMode="decimal" className="text-right" disabled={!canSetStock} />
+            </Field>
+          ) : (
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-ink">{t('form.current')}</p>
+              <div className="flex h-10 items-center justify-between gap-3">
+                <span className="text-base font-semibold tabular-nums">{quantityText(row.stock)}</span>
+                {!hasVariants && onAdjust && (
+                  <Button size="sm" icon={PackagePlus} onClick={onAdjust}>{t('form.adjust')}</Button>
+                )}
+                {hasVariants && onAdjust && <Button size="sm" icon={PackagePlus} onClick={onAdjust}>{t('form.adjust')}</Button>}
               </div>
-            )}
-          </div>
+              {row.unassigned > 0 && <p className="mt-1.5 text-sm text-warn">{t('form.unassigned', { quantity: quantityText(row.unassigned) })}</p>}
+            </div>
+          )}
+          {hasVariants ? (
+            <p className="self-end pb-2 text-sm text-ink-faint">{t('form.variantMinStock')}</p>
+          ) : (
+            <Field label={t('form.minStock')} error={errors.minStock} hint={t('form.minStockHint')}>
+              <Input {...textInput('minStock')} inputMode="decimal" className="text-right" />
+            </Field>
+          )}
+        </div>
+      </Section>
 
-          {/* Footer */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2 rounded-lg border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
-            >
-              {t('inventory.form.cancel')}
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-lg hover:shadow-xl transition-all flex items-center gap-2"
-            >
-              <Save size={20} />
-              {t('inventory.form.save')}
-            </button>
+      <Section title={t('form.moreSection')}>
+        <div>
+          <Switch label={t('form.favourite')} hint={t('form.favouriteHint')} checked={form.favourite} onChange={(v) => set('favourite', v)} />
+          <Switch label={t('form.age')} hint={t('form.ageHint')} checked={form.age} onChange={(v) => set('age', v)} />
+        </div>
+        <div>
+          <p className="text-sm font-medium text-ink">{t('form.packs')}</p>
+          <p className="mb-2 text-sm text-ink-faint">{t('form.packsHint')}</p>
+          {form.extras.length > 0 && (
+            <ul className="mb-3 divide-y divide-line rounded-lg border border-line">
+              {form.extras.map((extra) => (
+                <li key={extra.barcode} className="flex items-center gap-4 py-1 pl-3 pr-1 text-sm">
+                  <span className="min-w-0 flex-1 truncate font-mono">{extra.barcode}</span>
+                  <span className="tabular-nums text-ink-muted">{t('form.packUnits', { quantity: quantityText(extra.multiplier) })}</span>
+                  <IconButton size="sm" tone="danger" icon={Trash2} label={t('form.removePack', { code: extra.barcode })} onClick={() => set('extras', form.extras.filter((x) => x !== extra))} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-start gap-3">
+            <Field label={t('form.packBarcode')} error={errors.extra} className="flex-1">
+              <Input
+                ref={(el) => { fields.current.extra = el; }}
+                value={pack.barcode}
+                onChange={(e) => { setPack((p) => ({ ...p, barcode: e.target.value })); setErrors((x) => ({ ...x, extra: undefined })); }}
+                onKeyDown={onEnter(() => (pack.multiplier ? void addPack() : fields.current.multiplier?.focus()))}
+                autoComplete="off"
+                className="font-mono"
+              />
+            </Field>
+            <Field label={t('form.packQuantity')} error={errors.multiplier} className="w-32">
+              <Input
+                ref={(el) => { fields.current.multiplier = el; }}
+                value={pack.multiplier}
+                onChange={(e) => { setPack((p) => ({ ...p, multiplier: e.target.value })); setErrors((x) => ({ ...x, multiplier: undefined })); }}
+                onKeyDown={onEnter(() => void addPack())}
+                inputMode="decimal"
+                autoComplete="off"
+                className="text-right"
+              />
+            </Field>
+            <Button className="mt-[1.625rem]" icon={Plus} disabled={!pack.barcode.trim()} onClick={() => void addPack()}>{t('form.addPack')}</Button>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+      </Section>
+    </Modal>
   );
 };

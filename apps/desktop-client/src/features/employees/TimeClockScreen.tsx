@@ -1,437 +1,178 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { ChevronLeft, ChevronRight, Clock, Coffee, LogIn, LogOut, UserPlus } from 'lucide-react';
+import { TimeClockService, db, logActivity, usePerson, useSettingsStore, type LocalTimeClockEntry } from '@pulse/core-logic';
 import {
-  Clock,
-  Play,
-  Square,
-  Coffee,
-  Calendar,
-  Timer,
-  TrendingUp,
-  Loader2,
-  AlertCircle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  User,
-} from 'lucide-react';
-import { TimeClockService, useAuthStore, TimeClockEntry } from '@pulse/core-logic';
-import { useSettingsStore } from '../settings/store';
+  Badge, Button, Card, DataTable, EmptyState, IconButton, Page, Segmented, StatStrip, type Column,
+} from '../../components/ui';
+import { formatDate, formatTime } from '../../lib/format';
+import type { ScreenProps } from '../../lib/navigation';
+import { usePermission } from '../../hooks/usePermission';
+import { TeamHours } from './TeamHours';
+import { ColleagueClockDialog } from './ColleagueClockDialog';
+import { addDays, durationText, startOfWeek, weekdayDate } from './shared';
+import { onBreakSince, overtimeMinutes, workedMinutes } from './hours';
 
-interface ClockStatus {
-  isClockedIn: boolean;
-  isOnBreak: boolean;
-  currentEntry?: TimeClockEntry;
-}
+type Tab = 'mine' | 'team';
 
-export const TimeClockScreen: React.FC = () => {
-  const { workspaceId } = useSettingsStore();
-  const { currentUser, currentCashier } = useAuthStore();
-  const userId = currentUser?.id || currentCashier?.id;
-  const userName = currentUser?.full_name || currentCashier?.id || 'Unknown';
-
-  const [status, setStatus] = useState<ClockStatus>({ isClockedIn: false, isOnBreak: false });
-  const [entries, setEntries] = useState<TimeClockEntry[]>([]);
-  const [currentTime, setCurrentTime] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [shiftSummary, setShiftSummary] = useState<{
-    totalHours: number;
-    totalBreakMinutes: number;
-    netHours: number;
-    entriesCount: number;
-  } | null>(null);
-
-  const loadData = useCallback(async () => {
-    if (!userId) return;
-    
-    try {
-      setLoading(true);
-      
-      // Get clock status
-      const clockStatus = await TimeClockService.getClockStatus(userId);
-      setStatus({
-        isClockedIn: clockStatus.isClockedIn,
-        isOnBreak: false, // Simplified - no break tracking
-        currentEntry: clockStatus.entry,
-      });
-      
-      // Get entries for the week
-      const weekStart = getWeekStart(selectedDate);
-      const weekEnd = getWeekEnd(selectedDate);
-      const entriesData = await TimeClockService.getUserEntries(
-        userId, 
-        weekStart.toISOString(), 
-        weekEnd.toISOString()
-      );
-      setEntries(entriesData);
-
-      // Calculate week summary
-      const periodHours = await TimeClockService.calculatePeriodHours(
-        userId,
-        weekStart.toISOString(),
-        weekEnd.toISOString()
-      );
-      
-      // Sum up break minutes from all entries
-      const totalBreaks = entriesData.reduce((sum, e) => sum + (e.break_minutes || 0), 0);
-      
-      setShiftSummary({
-        totalHours: periodHours.totalHours,
-        totalBreakMinutes: totalBreaks,
-        netHours: periodHours.totalHours,
-        entriesCount: entriesData.length,
-      });
-    } catch (error) {
-      console.error('Failed to load time clock data:', error);
-      showNotification('error', 'Failed to load time clock data');
-    } finally {
-      setLoading(false);
-    }
-  }, [userId, selectedDate]);
+export const TimeClockScreen: React.FC<Partial<ScreenProps>> = () => {
+  const { t } = useTranslation('staff');
+  const canViewTeam = usePermission('employees.view');
+  const [tab, setTab] = useState<Tab>('mine');
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [colleague, setColleague] = useState(false);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Update clock every second
-  useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(interval);
+    const timer = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(timer);
   }, []);
 
-  const showNotification = (type: 'success' | 'error', message: string) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 4000);
-  };
-
-  const handleClockIn = async () => {
-    if (!userId) return;
-    setActionLoading(true);
-    try {
-      await TimeClockService.clockIn(userId, workspaceId);
-      await loadData();
-      showNotification('success', 'Clocked in successfully!');
-    } catch (error) {
-      showNotification('error', 'Failed to clock in');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleClockOut = async () => {
-    if (!userId) return;
-    setActionLoading(true);
-    try {
-      await TimeClockService.clockOut(userId);
-      await loadData();
-      showNotification('success', 'Clocked out successfully!');
-    } catch (error) {
-      showNotification('error', 'Failed to clock out');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // Note: Break tracking is simplified - we don't have separate start/end break
-  // Users can add break minutes when clocking out
-
-  const goToPreviousWeek = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setDate(newDate.getDate() - 7);
-    setSelectedDate(newDate);
-  };
-
-  const goToNextWeek = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setDate(newDate.getDate() + 7);
-    setSelectedDate(newDate);
-  };
-
-  const goToCurrentWeek = () => {
-    setSelectedDate(new Date());
-  };
-
-  if (!userId) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full bg-gray-50 dark:bg-zinc-900 p-8">
-        <User className="w-16 h-16 text-gray-300 dark:text-zinc-600 mb-4" />
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Not Logged In</h2>
-        <p className="text-gray-600 dark:text-zinc-400">Please log in to access the time clock.</p>
-      </div>
-    );
-  }
+  const thisWeek = startOfWeek(now).getTime() === weekStart.getTime();
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-zinc-900">
-      {/* Header */}
-      <div className="flex-shrink-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl shadow-lg shadow-green-500/20">
-            <Clock className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">Time Clock</h1>
-            <p className="text-sm text-gray-600 dark:text-zinc-400">
-              Track your work hours
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Notification */}
-      {notification && (
-        <div className={`mx-6 mt-4 p-4 rounded-xl flex items-center gap-3 ${
-          notification.type === 'success' 
-            ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-            : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400'
-        }`}>
-          {notification.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5" />
-          ) : (
-            <AlertCircle className="w-5 h-5" />
+    <Page
+      title={t('clock.title')}
+      actions={<Button icon={UserPlus} onClick={() => setColleague(true)}>{t('clock.colleague')}</Button>}
+      toolbar={
+        <>
+          {canViewTeam && (
+            <Segmented<Tab> label={t('clock.title')} value={tab} onChange={setTab} options={[{ value: 'mine', label: t('clock.mine') }, { value: 'team', label: t('clock.team') }]} />
           )}
-          <span className="font-medium">{notification.message}</span>
-        </div>
-      )}
-
-      {/* Content */}
-      <div className="flex-1 overflow-auto scrollbar-thin p-6">
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <Loader2 className="w-8 h-8 text-green-500 animate-spin" />
+          <div className="ml-auto flex items-center gap-1">
+            <span className="mr-2 text-sm text-ink-muted tabular-nums">{t('clock.range', { from: formatDate(weekStart), to: formatDate(addDays(weekStart, 6)) })}</span>
+            <IconButton icon={ChevronLeft} label={t('clock.previousWeek')} onClick={() => setWeekStart((w) => addDays(w, -7))} />
+            <Button size="sm" disabled={thisWeek} onClick={() => setWeekStart(startOfWeek(new Date()))}>{t('clock.thisWeek')}</Button>
+            <IconButton icon={ChevronRight} label={t('clock.nextWeek')} disabled={thisWeek} onClick={() => setWeekStart((w) => addDays(w, 7))} />
           </div>
-        ) : (
-          <div className="space-y-6">
-            {/* Clock In/Out Card */}
-            <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
-              {/* Current Time Display */}
-              <div className="text-center mb-6">
-                <p className="text-sm text-gray-500 dark:text-zinc-400 mb-1">Current Time</p>
-                <p className="text-4xl font-bold text-gray-900 dark:text-white font-mono">
-                  {currentTime.toLocaleTimeString()}
-                </p>
-                <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1">
-                  {currentTime.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                </p>
-              </div>
-
-              {/* Status Display */}
-              <div className="flex items-center justify-center gap-2 mb-6">
-                <div className={`w-3 h-3 rounded-full ${
-                  status.isClockedIn 
-                    ? 'bg-green-500 animate-pulse'
-                    : 'bg-gray-400'
-                }`} />
-                <span className="text-lg font-medium text-gray-900 dark:text-white">
-                  {status.isClockedIn ? 'Working' : 'Clocked Out'}
-                </span>
-              </div>
-
-              {/* User Info */}
-              <div className="text-center mb-6">
-                <p className="text-sm text-gray-500 dark:text-zinc-400">Logged in as</p>
-                <p className="text-lg font-semibold text-gray-900 dark:text-white">{userName}</p>
-              </div>
-
-              {/* Clock In Time (if clocked in) */}
-              {status.isClockedIn && status.currentEntry && (
-                <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 mb-6 text-center">
-                  <p className="text-sm text-gray-500 dark:text-zinc-400 mb-1">Clocked in at</p>
-                  <p className="text-xl font-bold text-gray-900 dark:text-white">
-                    {new Date(status.currentEntry.clock_in).toLocaleTimeString()}
-                  </p>
-                  <p className="text-sm text-gray-500 dark:text-zinc-400 mt-2">
-                    Duration: {formatDuration(new Date(status.currentEntry.clock_in), new Date())}
-                  </p>
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex gap-4">
-                {!status.isClockedIn ? (
-                  <button
-                    onClick={handleClockIn}
-                    disabled={actionLoading}
-                    className="flex-1 flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl hover:from-green-600 hover:to-emerald-700 transition-all shadow-lg shadow-green-500/25 disabled:opacity-50 font-medium text-lg"
-                  >
-                    {actionLoading ? (
-                      <Loader2 className="w-6 h-6 animate-spin" />
-                    ) : (
-                      <>
-                        <Play className="w-6 h-6" />
-                        <span>Clock In</span>
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleClockOut}
-                    disabled={actionLoading}
-                    className="flex-1 flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-red-500 to-rose-500 text-white rounded-xl hover:from-red-600 hover:to-rose-600 transition-all shadow-lg shadow-red-500/25 disabled:opacity-50 font-medium text-lg"
-                  >
-                    {actionLoading ? (
-                      <Loader2 className="w-6 h-6 animate-spin" />
-                    ) : (
-                      <>
-                        <Square className="w-6 h-6" />
-                        <span>Clock Out</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Weekly Summary */}
-            <div className="bg-white dark:bg-zinc-800 rounded-2xl border border-gray-200 dark:border-zinc-700 p-6">
-              {/* Week Navigation */}
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <Calendar className="w-5 h-5" />
-                  Weekly Summary
-                </h2>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={goToPreviousWeek}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={goToCurrentWeek}
-                    className="px-3 py-1.5 text-sm text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors font-medium"
-                  >
-                    This Week
-                  </button>
-                  <button
-                    onClick={goToNextWeek}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Week Range */}
-              <p className="text-sm text-gray-500 dark:text-zinc-400 text-center mb-4">
-                {getWeekStart(selectedDate).toLocaleDateString()} - {getWeekEnd(selectedDate).toLocaleDateString()}
-              </p>
-
-              {/* Stats */}
-              {shiftSummary && (
-                <div className="grid grid-cols-3 gap-4 mb-6">
-                  <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 text-center">
-                    <Timer className="w-6 h-6 text-green-500 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                      {shiftSummary.netHours.toFixed(1)}h
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-zinc-400">Net Hours</p>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 text-center">
-                    <Coffee className="w-6 h-6 text-amber-500 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                      {shiftSummary.totalBreakMinutes}m
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-zinc-400">Break Time</p>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-zinc-700/50 rounded-xl p-4 text-center">
-                    <TrendingUp className="w-6 h-6 text-blue-500 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                      {shiftSummary.entriesCount}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-zinc-400">Shifts</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Entries List */}
-              <div className="space-y-3">
-                {entries.length === 0 ? (
-                  <div className="text-center py-8">
-                    <Clock className="w-12 h-12 text-gray-300 dark:text-zinc-600 mx-auto mb-3" />
-                    <p className="text-gray-500 dark:text-zinc-400">No entries for this week</p>
-                  </div>
-                ) : (
-                  entries.map(entry => (
-                    <div
-                      key={entry.id}
-                      className="flex items-center gap-4 p-3 bg-gray-50 dark:bg-zinc-700/50 rounded-xl"
-                    >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                        entry.clock_out
-                          ? 'bg-gray-200 dark:bg-zinc-600'
-                          : 'bg-green-100 dark:bg-green-900/30'
-                      }`}>
-                        <Clock className={`w-5 h-5 ${
-                          entry.clock_out
-                            ? 'text-gray-500 dark:text-zinc-400'
-                            : 'text-green-600 dark:text-green-400'
-                        }`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 dark:text-white">
-                          {new Date(entry.clock_in).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-zinc-400">
-                          {new Date(entry.clock_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          {' - '}
-                          {entry.clock_out 
-                            ? new Date(entry.clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                            : 'Working...'
-                          }
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-medium text-gray-900 dark:text-white">
-                          {entry.clock_out
-                            ? formatDuration(new Date(entry.clock_in), new Date(entry.clock_out))
-                            : formatDuration(new Date(entry.clock_in), new Date())
-                          }
-                        </p>
-                        {entry.break_minutes > 0 && (
-                          <p className="text-xs text-amber-600 dark:text-amber-400">
-                            {entry.break_minutes}m break
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+        </>
+      }
+    >
+      {tab === 'team' && canViewTeam ? <TeamHours weekStart={weekStart} now={now} /> : <MyClock weekStart={weekStart} now={now} onChange={() => setNow(new Date())} />}
+      {colleague && <ColleagueClockDialog onClose={() => { setColleague(false); setNow(new Date()); }} />}
+    </Page>
   );
 };
 
-// Helper functions
-function getWeekStart(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust when day is Sunday
-  d.setDate(diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+const MyClock: React.FC<{ weekStart: Date; now: Date; onChange: () => void }> = ({ weekStart, now, onChange }) => {
+  const { t } = useTranslation('staff');
+  const person = usePerson();
+  const { workspaceId, locationId } = useSettingsStore();
+  const [busy, setBusy] = useState(false);
 
-function getWeekEnd(date: Date): Date {
-  const d = getWeekStart(date);
-  d.setDate(d.getDate() + 6);
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
+  const data = useLiveQuery(async () => {
+    if (!person) return undefined;
+    const mine = await db.time_clock_entries.where('user_id').equals(person.id).filter((e) => !e._deleted).toArray();
+    const from = weekStart.toISOString();
+    const to = addDays(weekStart, 7).toISOString();
+    const todayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+    return {
+      open: mine.find((e) => !e.clock_out),
+      week: mine.filter((e) => e.clock_in >= from && e.clock_in < to).sort((a, b) => b.clock_in.localeCompare(a.clock_in)),
+      // Today and this week keep counting even while an older week is shown
+      today: mine.filter((e) => e.clock_in >= todayStart),
+      current: mine.filter((e) => e.clock_in >= startOfWeek(new Date()).toISOString()),
+    };
+  }, [person?.id, weekStart]);
 
-function formatDuration(start: Date, end: Date): string {
-  const diffMs = end.getTime() - start.getTime();
-  const hours = Math.floor(diffMs / (1000 * 60 * 60));
-  const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-  
-  if (hours === 0) {
-    return `${minutes}m`;
-  }
-  return `${hours}h ${minutes}m`;
-}
+  if (!person) return null;
+
+  const open = data?.open;
+  const breakStart = open ? onBreakSince(open) : undefined;
+  const sum = (entries: LocalTimeClockEntry[]) => entries.reduce((total, e) => total + workedMinutes(e, now), 0);
+
+  const act = async (run: () => Promise<unknown>, done: string, log?: { action: 'clock_in' | 'clock_out'; text: string }) => {
+    setBusy(true);
+    try {
+      await run();
+      toast.success(done);
+      if (log) await logActivity(log.action, 'time_entry', log.text);
+    } catch (error) {
+      console.error(error);
+      toast.error(t('error.failed'));
+    } finally {
+      setBusy(false);
+      onChange();
+    }
+  };
+
+  const clockIn = () => act(
+    () => TimeClockService.clockIn(person.id, workspaceId, locationId || undefined),
+    t('clock.clockedIn', { name: person.name }),
+    { action: 'clock_in', text: t('history.clockIn', { name: person.name }) },
+  );
+  const clockOut = () => act(
+    () => TimeClockService.clockOut(person.id),
+    t('clock.clockedOut', { name: person.name }),
+    { action: 'clock_out', text: t('history.clockOut', { name: person.name }) },
+  );
+
+  const columns: Column<LocalTimeClockEntry>[] = [
+    { key: 'day', header: t('clock.day'), cell: (e) => weekdayDate(e.clock_in) },
+    { key: 'in', header: t('clock.in'), align: 'right', cell: (e) => formatTime(e.clock_in) },
+    { key: 'out', header: t('clock.out'), align: 'right', cell: (e) => (e.clock_out ? formatTime(e.clock_out) : '–') },
+    { key: 'break', header: t('clock.break'), align: 'right', cell: (e) => durationText(e.break_minutes, t) },
+    { key: 'hours', header: t('clock.hours'), align: 'right', cell: (e) => durationText(workedMinutes(e, now), t) },
+    {
+      key: 'status',
+      header: t('users.status'),
+      cell: (e) => (
+        <div className="flex items-center gap-2">
+          <Badge tone={!e.clock_out ? 'accent' : e.is_approved ? 'good' : 'neutral'}>{t(!e.clock_out ? 'clock.running' : e.is_approved ? 'clock.approved' : 'clock.waiting')}</Badge>
+          {e.notes && <span className="text-ink-faint">{e.notes}</span>}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <Card className="flex flex-wrap items-center justify-between gap-4" padding="lg">
+        <div>
+          <p className="text-3xl font-semibold tabular-nums text-ink">{formatTime(now)}</p>
+          <p className="mt-1 text-base text-ink-muted" role="status">
+            {!data ? ' ' : breakStart ? t('clock.onBreakSince', { name: person.name, time: formatTime(breakStart) })
+              : open ? t('clock.workingSince', { name: person.name, time: formatTime(open.clock_in) })
+                : t('clock.notClockedIn', { name: person.name })}
+          </p>
+        </div>
+        {data && (
+          <div className="flex flex-wrap gap-3">
+            {!open && <Button size="xl" variant="primary" icon={LogIn} loading={busy} onClick={clockIn}>{t('clock.clockIn')}</Button>}
+            {open && !breakStart && (
+              <Button size="xl" icon={Coffee} disabled={busy} onClick={() => act(() => TimeClockService.startBreak(person.id), t('clock.breakStarted'))}>{t('clock.startBreak')}</Button>
+            )}
+            {open && breakStart && (
+              <Button size="xl" variant="primary" icon={Coffee} disabled={busy} onClick={() => act(() => TimeClockService.endBreak(person.id), t('clock.breakEnded'))}>{t('clock.endBreak')}</Button>
+            )}
+            {open && <Button size="xl" variant={breakStart ? 'secondary' : 'primary'} icon={LogOut} loading={busy} onClick={clockOut}>{t('clock.clockOut')}</Button>}
+          </div>
+        )}
+      </Card>
+
+      {data && (
+        <StatStrip
+          stats={[
+            { label: t('clock.today'), value: durationText(sum(data.today), t) },
+            { label: t('clock.weekTotal'), value: durationText(sum(data.current), t) },
+            { label: t('clock.weekBreaks'), value: durationText(data.current.reduce((total, e) => total + e.break_minutes, 0), t) },
+            { label: t('clock.weekOvertime'), value: durationText(overtimeMinutes(data.current, now), t) },
+          ]}
+        />
+      )}
+
+      <Card padding="none">
+        <DataTable
+          caption={t('clock.mine')}
+          columns={columns}
+          rows={data?.week ?? []}
+          rowKey={(e) => e.id}
+          loading={!data}
+          empty={<EmptyState icon={Clock} title={t('clock.emptyWeek')} hint={t('clock.emptyWeekHint')} />}
+        />
+      </Card>
+    </>
+  );
+};

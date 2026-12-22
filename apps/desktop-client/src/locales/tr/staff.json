@@ -1,0 +1,513 @@
+{
+  "cancel": "Vazgeç",
+  "save": "Kaydet",
+  "close": "Kapat",
+  "clearFilters": "Filtreleri temizle",
+  "language": "Dil",
+  "secret": {
+    "show": "Göster",
+    "hide": "Gizle"
+  },
+  "roleName": {
+    "admin": "Yönetici",
+    "manager": "Müdür",
+    "cashier": "Kasiyer",
+    "stockClerk": "Depo görevlisi"
+  },
+  "roleAbout": {
+    "admin": "Kullanıcılar ve roller dahil her şeyi yapar",
+    "manager": "Dükkanı yönetir: iade, indirim, stok ve raporlar",
+    "cashier": "Satış yapar, satış bekletir, müşterilerle ilgilenir",
+    "stockClerk": "Ürün, stok ve siparişlerle ilgilenir"
+  },
+  "error": {
+    "MISSING": "Bu kayıt artık yok",
+    "USERNAME_SHORT": "En az 3 karakter kullan, boşluk olmasın",
+    "USERNAME_TAKEN": "Bu kullanıcı adı başkasında",
+    "NAME_REQUIRED": "Bir ad yaz",
+    "ROLE_REQUIRED": "Bir rol seç",
+    "SECRET_REQUIRED": "Bir PIN ya da parola belirle",
+    "PIN_FORMAT": "PIN 4 ile 6 rakam olmalı",
+    "PIN_WEAK": "Tahmini çok kolay. 1111 ya da 1234 kullanma",
+    "PASSWORD_SHORT": "En az 6 karakter kullan",
+    "SELF": "Bunu kendi hesabına yapamazsın",
+    "LAST_ADMIN": "Tek yönetici bu. Önce başka birini yönetici yap",
+    "ADMIN_ONLY": "Bir yöneticiyi sadece yönetici değiştirebilir",
+    "SYSTEM_ROLE": "Hazır roller değiştirilemez. Bunun yerine çoğalt",
+    "ROLE_IN_USE": "Bu rol hâlâ kullanılıyor",
+    "ROLE_NAME_TAKEN": "Bu ad başka bir rolde var",
+    "failed": "Olmadı. Tekrar dene"
+  },
+  "users": {
+    "title": "Kullanıcılar",
+    "add": "Kullanıcı ekle",
+    "search": "Ad, kullanıcı adı ya da rol ara",
+    "name": "Ad",
+    "username": "Kullanıcı adı",
+    "role": "Rol",
+    "status": "Durum",
+    "lastSignIn": "Son giriş",
+    "hourlyRate": "Saat ücreti",
+    "all": "Tümü",
+    "active": "Aktif",
+    "inactive": "Pasif",
+    "never": "Hiç",
+    "you": "Sen",
+    "noRole": "Rol yok",
+    "older": "Eski hesap",
+    "resetPin": "Yeni PIN belirle",
+    "resetPassword": "Yeni parola belirle",
+    "savePin": "PIN'i kaydet",
+    "savePassword": "Parolayı kaydet",
+    "pinSaved": "{{name}} için yeni PIN kaydedildi",
+    "passwordSaved": "{{name}} için yeni parola kaydedildi",
+    "activate": "Aktif et",
+    "deactivate": "Pasif yap",
+    "activated": "{{name}} tekrar giriş yapabilir",
+    "deactivated": "{{name}} artık giriş yapamaz",
+    "deactivateTitle": "{{name}} pasif yapılsın mı?",
+    "deactivateMessage": "Hesabı tekrar aktif edene kadar {{name}} giriş yapamaz.",
+    "delete": "Kullanıcıyı sil",
+    "deleteTitle": "{{name}} silinsin mi?",
+    "deleteMessage": "{{name}} giriş yapamaz. Eski satışlarda ve saatlerde adı kalır. Bu geri alınamaz.",
+    "deleted": "{{name}} silindi",
+    "saved": "{{name}} kaydedildi",
+    "added": "{{name}} eklendi. Giriş adı: {{username}}",
+    "move": "Kullanıcılara taşı",
+    "moveTitle": "{{name}} kullanıcılara taşınsın mı?",
+    "moveMessage": "PIN, rol ve eski satışlar aynı kalır. Eski hesap kapanır.",
+    "moved": "{{name}} artık kullanıcı",
+    "empty": "Henüz kullanıcı yok",
+    "emptyHint": "Burada çalışan herkesin kendi girişi olur.",
+    "noMatch": "Eşleşen kullanıcı yok",
+    "isActive": "Aktif",
+    "isInactive": "Pasif"
+  },
+  "userForm": {
+    "editTitle": "{{name}} düzenle",
+    "fullName": "Ad soyad",
+    "usernameHint": "Girişte bu yazılır",
+    "ownRole": "Rolünü başkası değiştirebilir",
+    "chooseRole": "Rol seç",
+    "email": "E-posta (isteğe bağlı)",
+    "pin": "PIN",
+    "newPin": "Yeni PIN",
+    "pinRepeat": "PIN tekrar",
+    "pinHint": "4 ile 6 rakam",
+    "pinDiffers": "İki PIN aynı değil",
+    "password": "Parola",
+    "newPassword": "Yeni parola",
+    "passwordRepeat": "Parola tekrar",
+    "passwordHint": "İsteğe bağlı. Kasada PIN yeter",
+    "passwordRule": "En az 6 karakter",
+    "passwordDiffers": "İki parola aynı değil",
+    "badEmail": "E-posta adresini kontrol et",
+    "hourlyRate": "Saat ücreti, € (isteğe bağlı)",
+    "badRate": "0 ya da daha büyük bir tutar yaz",
+    "commission": "Prim, %",
+    "commissionHint": "Kendi satışlarından pay",
+    "badCommission": "0 ile 100 arası bir sayı yaz"
+  },
+  "roles": {
+    "title": "Roller",
+    "add": "Rol ekle",
+    "search": "Rol ara",
+    "name": "Rol adı",
+    "description": "Açıklama",
+    "permissions": "İzinler",
+    "people": "Kişi",
+    "ofTotal": "{{count}} / {{total}}",
+    "builtIn": "Hazır",
+    "needsRepair": "Onarılmalı",
+    "duplicate": "Çoğalt",
+    "duplicateToChange": "Değiştirmek için çoğalt",
+    "copyName": "{{name}} kopyası",
+    "editTitle": "{{name}} düzenle",
+    "readOnly": "Hazır rol değiştirilemez.",
+    "save": "Rolü kaydet",
+    "saved": "{{name}} kaydedildi",
+    "delete": "Rolü sil",
+    "deleteTitle": "{{name}} silinsin mi?",
+    "deleteMessage": "Bu rol kimsede yok. Bu geri alınamaz.",
+    "deleted": "{{name}} silindi",
+    "inUse_one": "{{name}} rolü {{count}} kişide. Önce ona başka rol ver",
+    "inUse_other": "{{name}} rolü {{count}} kişide. Önce onlara başka rol ver",
+    "repair_one": "{{count}} kayıt eski sürümden kalma ve hiçbir izin vermiyor. Karşılık gelen izinler aşağıda işaretli; kontrol edip kaydet.",
+    "repair_other": "{{count}} kayıt eski sürümden kalma ve hiçbir izin vermiyor. Karşılık gelen izinler aşağıda işaretli; kontrol edip kaydet.",
+    "wholeGroup": "Tümü",
+    "noMatch": "Eşleşen rol yok",
+    "empty": "Henüz rol yok",
+    "emptyHint": "Rol, kişinin neler yapabileceğini belirler."
+  },
+  "group": {
+    "pos": "Kasa",
+    "inventory": "Ürün ve stok",
+    "reports": "Raporlar",
+    "settings": "Ayarlar",
+    "customers": "Müşteriler",
+    "employees": "Ekip",
+    "suppliers": "Satın alma",
+    "locations": "Şubeler"
+  },
+  "perm": {
+    "pos_sell": {
+      "name": "Satış yap",
+      "about": "Kasada ödeme al"
+    },
+    "pos_refund": {
+      "name": "İade yap",
+      "about": "İade edilen ürünün parasını geri ver"
+    },
+    "pos_void": {
+      "name": "Satış iptali",
+      "about": "Tamamlanmış satışı iptal et"
+    },
+    "pos_discount": {
+      "name": "İndirim yap",
+      "about": "Satışın fiyatını düşür"
+    },
+    "pos_price_override": {
+      "name": "Kasada fiyat değiştir",
+      "about": "Satış sırasında farklı fiyat yaz"
+    },
+    "pos_open_drawer": {
+      "name": "Para çekmecesini aç",
+      "about": "Satış olmadan aç"
+    },
+    "pos_park_sale": {
+      "name": "Satış beklet",
+      "about": "Satışı kenara al, sonra bitir"
+    },
+    "inventory_view": {
+      "name": "Ürünleri gör",
+      "about": "Ürün ve stoklara bak"
+    },
+    "inventory_edit": {
+      "name": "Ürün düzenle",
+      "about": "Ad, fiyat ve bilgileri değiştir"
+    },
+    "inventory_create": {
+      "name": "Ürün ekle",
+      "about": "Yeni ürün oluştur"
+    },
+    "inventory_delete": {
+      "name": "Ürün sil",
+      "about": "Ürünü listeden kaldır"
+    },
+    "inventory_adjust": {
+      "name": "Stok düzelt",
+      "about": "Sayım, kayıp ve hasarı işle"
+    },
+    "reports_view": {
+      "name": "Raporları gör",
+      "about": "Satış geçmişi, gün sonu ve işlem kayıtları"
+    },
+    "reports_export": {
+      "name": "Rapor dışa aktar",
+      "about": "Raporları dosya olarak kaydet"
+    },
+    "reports_analytics": {
+      "name": "Analizleri gör",
+      "about": "Kâr, eğilim ve primler"
+    },
+    "settings_general": {
+      "name": "Dükkan ayarları",
+      "about": "İşletme bilgisi, fiş ve tercihler"
+    },
+    "settings_users": {
+      "name": "Kullanıcı yönetimi",
+      "about": "Kişi ekle, PIN yenile, işlem kayıtlarını gör"
+    },
+    "settings_roles": {
+      "name": "Rol yönetimi",
+      "about": "Her rolün ne yapacağını belirle"
+    },
+    "settings_system": {
+      "name": "Sistem ayarları",
+      "about": "Yazıcı, eşitleme ve veri"
+    },
+    "customers_view": {
+      "name": "Müşterileri gör",
+      "about": "Müşterilere bak"
+    },
+    "customers_edit": {
+      "name": "Müşteri düzenle",
+      "about": "Müşteri ekle ve değiştir"
+    },
+    "customers_delete": {
+      "name": "Müşteri sil",
+      "about": "Müşterileri kaldır"
+    },
+    "customers_credit": {
+      "name": "Müşteri kredisi ve borcu",
+      "about": "Mağaza kredisi ver, borç kaydet"
+    },
+    "employees_view": {
+      "name": "Ekibi gör",
+      "about": "Mesai saatinde herkesin saatleri"
+    },
+    "employees_manage": {
+      "name": "Personel yönetimi",
+      "about": "Kişi ekle, saatlerini düzelt"
+    },
+    "employees_timeclock": {
+      "name": "Mesai kayıtları",
+      "about": "Giriş çıkış kayıtlarını gör"
+    },
+    "employees_approve_time": {
+      "name": "Saat onayla",
+      "about": "Ödemeden önce saatleri onayla"
+    },
+    "suppliers_view": {
+      "name": "Tedarikçileri gör",
+      "about": "Tedarikçilere bak"
+    },
+    "suppliers_manage": {
+      "name": "Tedarikçi yönetimi",
+      "about": "Tedarikçi ekle ve değiştir"
+    },
+    "suppliers_orders": {
+      "name": "Satın alma siparişi",
+      "about": "Mal sipariş et ve teslim al"
+    },
+    "locations_view": {
+      "name": "Şubeleri gör",
+      "about": "Şubelere bak"
+    },
+    "locations_manage": {
+      "name": "Şube yönetimi",
+      "about": "Şube ekle ve değiştir"
+    },
+    "locations_transfer": {
+      "name": "Stok transferi",
+      "about": "Şubeler arasında mal gönder"
+    }
+  },
+  "clock": {
+    "title": "Mesai saati",
+    "mine": "Benim saatlerim",
+    "team": "Ekip",
+    "colleague": "Arkadaşın için bas",
+    "range": "{{from}} – {{to}}",
+    "previousWeek": "Önceki hafta",
+    "nextWeek": "Sonraki hafta",
+    "thisWeek": "Bu hafta",
+    "duration": "{{hours}} sa {{minutes}} dk",
+    "notClockedIn": "{{name}}, giriş yapmadın",
+    "workingSince": "{{name}}, {{time}} saatinden beri çalışıyorsun",
+    "onBreakSince": "{{name}}, {{time}} saatinden beri moladasın",
+    "clockIn": "Giriş yap",
+    "clockOut": "Çıkış yap",
+    "startBreak": "Mola başlat",
+    "endBreak": "Molayı bitir",
+    "clockedIn": "{{name}} giriş yaptı",
+    "clockedOut": "{{name}} çıkış yaptı",
+    "breakStarted": "Mola başladı",
+    "breakEnded": "Mola bitti",
+    "today": "Bugün",
+    "weekTotal": "Bu hafta",
+    "weekBreaks": "Bu haftaki molalar",
+    "weekOvertime": "Bu haftaki fazla mesai",
+    "day": "Gün",
+    "in": "Giriş",
+    "out": "Çıkış",
+    "break": "Mola",
+    "breakMinutes": "Mola, dakika",
+    "hours": "Süre",
+    "hoursDecimal": "Saat",
+    "days": "Gün",
+    "overtime": "Fazla mesai",
+    "running": "Çalışıyor",
+    "onBreak": "Molada",
+    "approved": "Onaylı",
+    "waiting": "Onay bekliyor",
+    "yes": "Evet",
+    "no": "Hayır",
+    "emptyWeek": "Bu hafta kayıt yok",
+    "emptyWeekHint": "İşe başlayınca giriş yap.",
+    "emptyTeamHint": "Biri giriş yapınca kayıtlar burada görünür.",
+    "person": "Kişi",
+    "since": "Başlangıç",
+    "workingNow": "Şu an çalışanlar",
+    "nobody": "Şu an giriş yapan yok.",
+    "teamHours": "Ekibin haftalık süresi",
+    "toApprove": "Onay bekleyen",
+    "byPerson": "Kişi toplamları",
+    "entries": "Kayıtlar",
+    "everyone": "Herkes",
+    "export": "CSV indir",
+    "approve": "Onayla",
+    "approveAll": "Hepsini onayla ({{count}})",
+    "approveAllTitle_one": "{{count}} kayıt onaylansın mı?",
+    "approveAllTitle_other": "{{count}} kayıt onaylansın mı?",
+    "approveAllMessage": "Önce saatleri kontrol et. Sonradan düzeltilen kaydın onayı kalkar.",
+    "correct": "Düzelt",
+    "choosePerson": "Kişi seç",
+    "theirPin": "Onun PIN'i",
+    "wrongPin": "PIN yanlış"
+  },
+  "entry": {
+    "title": "Saati düzelt",
+    "about": "{{name}}, {{date}}",
+    "startRequired": "Giriş saatini yaz",
+    "endRequired": "Çıkış saatini yaz",
+    "endBeforeStart": "Çıkış girişten sonra olmalı",
+    "future": "Bu saat henüz gelmedi",
+    "badBreak": "Vardiyadan kısa, tam dakika yaz",
+    "note": "Sebep",
+    "noteHint": "Kayıtla birlikte saklanır",
+    "noteRequired": "Neden değiştirdiğini yaz",
+    "breakRunning": "Saat {{time}} itibarıyla molada, çıkış saatine kadar sayılır",
+    "stillWorking": "Hâlâ çalışıyorsa boş bırak",
+    "save": "Saati kaydet",
+    "saved": "{{name}} saatleri kaydedildi"
+  },
+  "log": {
+    "title": "İşlem kayıtları",
+    "search": "Ara",
+    "who": "Kim",
+    "what": "Ne yaptı",
+    "item": "Konu",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "time": "Saat",
+    "details": "Ayrıntı",
+    "anyone": "Herkes",
+    "anyAction": "Tüm işlemler",
+    "anyItem": "Tüm konular",
+    "unknownPerson": "Bilinmeyen kişi",
+    "failedSignIn": "Hatalı giriş denemesi",
+    "withPin": "PIN ile",
+    "withPassword": "Parola ile",
+    "loadMore": "Daha eskileri göster",
+    "noMatch": "Bu filtrelere uyan kayıt yok",
+    "empty": "Henüz kayıt yok",
+    "emptyHint": "Girişler, satışlar ve değişiklikler burada görünür."
+  },
+  "action": {
+    "create": "Ekledi",
+    "update": "Değiştirdi",
+    "delete": "Sildi",
+    "login": "Giriş yaptı",
+    "logout": "Çıkış yaptı",
+    "refund": "İade yaptı",
+    "void": "İptal etti",
+    "discount": "İndirim yaptı",
+    "price_override": "Fiyat değiştirdi",
+    "stock_adjust": "Stok düzeltti",
+    "permission_change": "Yetki değiştirdi",
+    "clock_in": "Mesaiye başladı",
+    "clock_out": "Mesaiyi bitirdi",
+    "settings_change": "Ayar değiştirdi"
+  },
+  "type": {
+    "user": "Kullanıcı",
+    "failed_login": "Hatalı giriş",
+    "role": "Rol",
+    "time_entry": "Mesai",
+    "sale": "Satış",
+    "parked_sale": "Bekleyen satış",
+    "product": "Ürün",
+    "variant": "Varyant",
+    "batch": "Parti",
+    "stock": "Stok",
+    "stock_count": "Stok sayımı",
+    "inventory": "Stok",
+    "shift": "Vardiya",
+    "cash": "Kasa parası",
+    "gift_card": "Hediye kartı",
+    "customer": "Müşteri",
+    "debt": "Müşteri borcu",
+    "layaway": "Kaparolu satış",
+    "promotion": "Kampanya",
+    "supplier": "Tedarikçi",
+    "purchase_order": "Satın alma siparişi",
+    "location": "Şube",
+    "transfer": "Stok transferi",
+    "stock_transfer": "Stok transferi",
+    "settings": "Ayarlar",
+    "receipt_template": "Fiş tasarımı",
+    "commission_payout": "Prim ödemesi"
+  },
+  "history": {
+    "userAdded": "{{name}} kullanıcısı eklendi",
+    "userSaved": "{{name}} kullanıcısı değiştirildi",
+    "userDeleted": "{{name}} kullanıcısı silindi",
+    "userMoved": "{{name}} eski hesabı kullanıcılara taşındı",
+    "roleChanged": "{{name}} artık {{role}} rolünde",
+    "activated": "{{name}} aktif edildi",
+    "deactivated": "{{name}} pasif yapıldı",
+    "pinReset": "{{name}} için yeni PIN",
+    "passwordReset": "{{name}} için yeni parola",
+    "roleAdded": "{{name}} rolü eklendi, {{count}} izinli",
+    "roleSaved": "{{name}} rolü değişti, {{count}} izin",
+    "roleDeleted": "{{name}} rolü silindi",
+    "clockIn": "{{name}} mesaiye başladı",
+    "clockOut": "{{name}} mesaiyi bitirdi",
+    "corrected": "{{name}} saati düzeltildi, {{date}}, {{times}}: {{note}}",
+    "approvedOne": "{{name}} saatleri onaylandı, {{date}}",
+    "approvedMany": "{{count}} mesai kaydı onaylandı"
+  },
+  "login": {
+    "title": "Devam etmek için giriş yap",
+    "recent": "Bu bilgisayarda son girenler",
+    "method": "Giriş şekli",
+    "keypad": "Rakam tuşları",
+    "erase": "Son rakamı sil",
+    "clear": "Temizle",
+    "signIn": "Giriş yap",
+    "usernameRequired": "Kullanıcı adını yaz",
+    "passwordRequired": "Parolanı yaz",
+    "wrongPin": "Kullanıcı adı ya da PIN yanlış",
+    "wrongPassword": "Kullanıcı adı ya da parola yanlış",
+    "forgot": "Unuttuysan yönetici Kullanıcılar ekranından yenisini belirleyebilir.",
+    "locked_one": "Çok fazla yanlış deneme. {{count}} saniye sonra tekrar dene",
+    "locked_other": "Çok fazla yanlış deneme. {{count}} saniye sonra tekrar dene",
+    "changeDefault": "Eski varsayılan PIN ya da parolayla girdin. Yöneticiden yenisini belirlemesini iste."
+  },
+  "lock": {
+    "title": "Ekran kilitli",
+    "about": "{{name}} oturumda. Devam eden satış korunuyor.",
+    "secret": "PIN ya da parola",
+    "unlock": "Kilidi aç",
+    "signOut": "Çıkış yap",
+    "wrong": "PIN ya da parola yanlış",
+    "removed": "Bu hesap artık aktif olmadığı için oturum kapatıldı"
+  },
+  "setup": {
+    "progress": "Adım {{step}} / {{total}}",
+    "shop": {
+      "title": "Dükkanın",
+      "about": "Fişlerde bunlar görünür. Sonradan Ayarlar'dan değiştirebilirsin."
+    },
+    "owner": {
+      "title": "Sahip hesabı",
+      "about": "Bu kişi yöneticidir ve her şeyi yapabilir."
+    },
+    "start": {
+      "title": "Neyle başlansın",
+      "about": "İki durumda da sonra kendi ürünlerini ekleyebilirsin."
+    },
+    "shopName": "İşletme adı",
+    "address": "Adres",
+    "vatNumber": "KDV numarası",
+    "taxRate": "KDV oranı, %",
+    "taxHint": "Raf fiyatlarına KDV dahil. Para birimi: EUR",
+    "nameRequired": "İşletme adını yaz",
+    "badRate": "0 ile 100 arası bir oran yaz",
+    "passwordHint": "En az {{length}} karakter",
+    "passwordShort": "En az {{length}} karakter kullan",
+    "noRecovery": "Parolayı bir yere yaz ve sakla. Yönetici parolasını kimse kurtaramaz.",
+    "empty": "Boş dükkan",
+    "emptyAbout": "Henüz ürün yok. Kendininkileri ekle.",
+    "sample": "Örnek ürün ve müşteriler",
+    "sampleAbout": "Denemek için. Gerçekten başlarken sil.",
+    "back": "Geri",
+    "next": "Devam",
+    "finish": "Dükkanı oluştur",
+    "creating": "Dükkan ve sahip hesabı oluşturuluyor.",
+    "creatingSample": "Dükkan, örnek ürünler ve sahip hesabı oluşturuluyor.",
+    "done": "Dükkan hazır. {{username}} ile giriş yap",
+    "failed": "Kurulum bitmedi. Bir şey kaybolmadı, tekrar dene."
+  }
+}

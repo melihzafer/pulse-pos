@@ -1,458 +1,272 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { db, Customer, Sale, formatCurrency } from '@pulse/core-logic';
-import { ArrowLeft, User, ShoppingBag, Award, FileText, Tag, Gift, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Clock, Gift, Pencil, ShoppingBag, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+import { db, LayawayService, logActivity, LOYALTY, roundMoney, useAuthStore, useSettingsStore, type CreditTransaction, type LayawayOrder } from '@pulse/core-logic';
+import { Badge, Button, DataTable, EmptyState, Field, Input, Modal, Page, Panel, SkeletonRows, StatStrip, Textarea, type Column } from '../../components/ui';
+import { usePermission } from '../../hooks/usePermission';
+import { formatDate, formatDateTime, formatNumber, money, parseAmount } from '../../lib/format';
+import type { ScreenProps } from '../../lib/navigation';
+import { useUnsavedChanges, mayLeave } from '../../lib/unsaved';
+import { saleNumber, withItems, type SaleWithItems } from '../reports/data';
+import { LoadError, useLoaded } from '../reports/shared';
+import { itemsSummary, methodLabel } from '../sales/labels';
+import { CustomerFormDialog } from './CustomerFormDialog';
+import { useDeleteCustomer } from './useDeleteCustomer';
+import { accountsByCustomer, giveStoreCredit, salesFigures, saveNotes } from './data';
 
-interface CustomerProfileScreenProps {
+interface Props {
   customerId: string;
   onBack: () => void;
+  onNavigate?: ScreenProps['onNavigate'];
 }
 
-type TabType = 'overview' | 'history' | 'loyalty' | 'notes';
+async function loadProfile(customerId: string, workspaceId: string) {
+  const customer = await db.customers.get(customerId);
+  if (!customer || customer._deleted) return null;
+  const [sales, figures, accounts, layaways, credit] = await Promise.all([
+    db.sales.where('customer_id').equals(customerId).toArray().then(withItems),
+    salesFigures(workspaceId),
+    accountsByCustomer(workspaceId),
+    LayawayService.getLayawayOrders(customer.workspace_id, { customerId }),
+    db.credit_transactions.where('customer_id').equals(customerId).toArray(),
+  ]);
+  sales.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+  credit.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return { customer, sales, figures: figures.get(customerId) ?? { visits: 0, spent: 0, lastVisit: undefined }, account: accounts.get(customerId), layaways, credit };
+}
 
-export const CustomerProfileScreen: React.FC<CustomerProfileScreenProps> = ({ customerId, onBack }) => {
-  const { t } = useTranslation();
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [sales, setSales] = useState<Sale[]>([]);
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
-  const [loading, setLoading] = useState(true);
-  const [notes, setNotes] = useState('');
-  const [isEditingNotes, setIsEditingNotes] = useState(false);
+export const CustomerProfileScreen: React.FC<Props> = ({ customerId, onBack, onNavigate }) => {
+  const { t } = useTranslation('customers');
+  const { t: reportText } = useTranslation('reports');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canEdit = usePermission('customers.edit');
+  const canDelete = usePermission('customers.delete');
+  const canCredit = usePermission('customers.credit');
+  const [editing, setEditing] = useState(false);
+  const [givingCredit, setGivingCredit] = useState(false);
+  const remove = useDeleteCustomer();
+  const { data, failed, retry } = useLoaded(() => loadProfile(customerId, workspaceId), [customerId, workspaceId]);
 
-  const loadCustomerData = async () => {
-    try {
-      setLoading(true);
-      const customerData = await db.customers.get(customerId);
-      if (!customerData) {
-        toast.error(t('customer.notFound', 'Customer not found'));
-        onBack();
-        return;
-      }
-      setCustomer(customerData);
-      setNotes(customerData.notes || '');
+  const back = async () => { if (await mayLeave()) onBack(); };
+  const backButton = <Button variant="ghost" icon={ArrowLeft} onClick={back}>{t('back')}</Button>;
 
-      // Load purchase history
-      const customerSales = await db.sales
-        .where('customer_id')
-        .equals(customerId)
-        .reverse()
-        .sortBy('created_at');
-      setSales(customerSales);
-    } catch (error) {
-      console.error('Failed to load customer:', error);
-      toast.error(t('customer.loadError', 'Failed to load customer data'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadCustomerData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customerId]);
-
-  const handleSaveNotes = async () => {
-    if (!customer) return;
-    try {
-      await db.customers.update(customerId, {
-        notes,
-        updated_at: new Date().toISOString()
-      });
-      toast.success(t('customer.notesSaved', 'Notes saved'));
-      setIsEditingNotes(false);
-    } catch (error) {
-      console.error('Failed to save notes:', error);
-      toast.error(t('customer.notesSaveError', 'Failed to save notes'));
-    }
-  };
-
-  const getTierColor = (tier: string) => {
-    switch (tier) {
-      case 'platinum': return 'bg-gradient-to-br from-slate-400 to-slate-600';
-      case 'gold': return 'bg-gradient-to-br from-yellow-400 to-yellow-600';
-      case 'silver': return 'bg-gradient-to-br from-gray-300 to-gray-500';
-      default: return 'bg-gradient-to-br from-amber-600 to-amber-800';
-    }
-  };
-
-  const getTierProgress = (tier: string, points: number) => {
-    const thresholds = { bronze: 500, silver: 1000, gold: 2500, platinum: Infinity };
-    const currentThreshold = thresholds[tier as keyof typeof thresholds] || 500;
-    if (currentThreshold === Infinity) return 100;
-    return Math.min((points / currentThreshold) * 100, 100);
-  };
-
-  const getNextTier = (tier: string) => {
-    const tiers = ['bronze', 'silver', 'gold', 'platinum'];
-    const currentIndex = tiers.indexOf(tier);
-    return currentIndex < tiers.length - 1 ? tiers[currentIndex + 1] : null;
-  };
-
-  const getPointsToNextTier = (tier: string, points: number) => {
-    const thresholds = { bronze: 500, silver: 1000, gold: 2500 };
-    const nextThreshold = thresholds[tier as keyof typeof thresholds];
-    return nextThreshold ? nextThreshold - points : 0;
-  };
-
-  if (loading) {
+  if (!data) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-blue-600 dark:text-blue-400 text-xl">{t('common.loading', 'Loading...')}</div>
-      </div>
+      <Page title={t('profile.title')} actions={backButton}>
+        {failed ? <LoadError onRetry={retry} /> : data === null ? <EmptyState title={t('profile.gone')} action={<Button onClick={onBack}>{t('profile.backToList')}</Button>} /> : <SkeletonRows />}
+      </Page>
     );
   }
 
-  if (!customer) {
-    return null;
-  }
+  const { customer, sales, figures, account, layaways, credit } = data;
+  const points = customer.points ?? 0;
+  const next = [...LOYALTY.tiers].reverse().find((tier) => tier.points > points);
+  const owes = account?.current_balance ?? 0;
+  const creditBalance = customer.credit_balance ?? 0;
+  const canSales = Boolean(onNavigate) && (hasPermission('pos.sell') || hasPermission('reports.view'));
 
-  const tierProgress = getTierProgress(customer.tier || 'bronze', customer.points || 0);
-  const nextTier = getNextTier(customer.tier || 'bronze');
-  const pointsNeeded = getPointsToNextTier(customer.tier || 'bronze', customer.points || 0);
+  const saleColumns: Column<SaleWithItems>[] = [
+    { key: 'number', header: t('profile.receipt'), cell: (s) => <span className="font-mono">{saleNumber(s)}</span> },
+    { key: 'date', header: t('profile.date'), className: 'whitespace-nowrap', sortValue: (s) => s.created_at, cell: (s) => formatDateTime(s.created_at) },
+    {
+      key: 'items', header: t('profile.items'), className: 'w-full max-w-0',
+      cell: (s) => <div className="truncate" title={itemsSummary(s.items)}>{itemsSummary(s.items)}</div>,
+    },
+    {
+      key: 'method', header: t('profile.paidWith'), className: 'whitespace-nowrap',
+      cell: (s) => (s.status === 'void' ? <Badge tone="bad">{reportText('state.void')}</Badge> : (s.refunded_amount ?? 0) > 0 ? <Badge tone="warn">{t('profile.refunded', { amount: money(s.refunded_amount) })}</Badge> : methodLabel(s, reportText)),
+    },
+    { key: 'total', header: t('profile.total'), align: 'right', sortValue: (s) => s.total_amount, cell: (s) => money(s.total_amount) },
+  ];
+
+  const layawayColumns: Column<LayawayOrder>[] = [
+    { key: 'number', header: t('layaway.order'), cell: (o) => <span className="font-mono">{o.order_number}</span> },
+    { key: 'date', header: t('profile.date'), cell: (o) => formatDate(o.created_at) },
+    { key: 'status', header: t('layaway.status'), cell: (o) => <Badge tone={o.status === 'active' ? 'accent' : o.status === 'completed' ? 'good' : 'neutral'}>{t(`layaway.state.${o.status}`)}</Badge> },
+    { key: 'total', header: t('layaway.total'), align: 'right', cell: (o) => money(o.total) },
+    { key: 'left', header: t('layaway.left'), align: 'right', cell: (o) => (o.status === 'active' ? money(o.balance_due) : <span className="text-ink-faint">–</span>) },
+  ];
+
+  const creditColumns: Column<CreditTransaction>[] = [
+    { key: 'date', header: t('profile.date'), className: 'whitespace-nowrap', cell: (c) => formatDateTime(c.created_at) },
+    { key: 'type', header: t('profile.what'), cell: (c) => t(`credit.type.${c.type}`) },
+    // The register writes its own English reason on redemptions; the type already says it
+    { key: 'reason', header: t('credit.reason'), className: 'w-full max-w-0', cell: (c) => <div className="truncate" title={c.reason}>{c.type === 'redeemed' ? '' : c.reason}</div> },
+    { key: 'amount', header: t('profile.amount'), align: 'right', cell: (c) => `${c.type === 'redeemed' || c.type === 'expired' ? '−' : '+'}${money(Math.abs(c.amount))}` },
+    { key: 'after', header: t('profile.balanceAfter'), align: 'right', cell: (c) => money(c.balance_after) },
+  ];
 
   return (
-    <div className="h-screen bg-gray-50 dark:bg-zinc-900 flex flex-col">
-      {/* Header */}
-      <div className="bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 p-6">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-gray-600 dark:text-zinc-300 hover:text-gray-900 dark:hover:text-white mb-4"
+    <Page
+      title={customer.name}
+      subtitle={[customer.phone, customer.email].filter(Boolean).join(', ') || t('noContact')}
+      actions={
+        <>
+          {backButton}
+          {canDelete && <Button variant="danger-ghost" icon={Trash2} onClick={async () => { if (await remove(customer.id, customer.name, creditBalance)) onBack(); }}>{t('delete.short')}</Button>}
+          {canEdit && <Button variant="primary" icon={Pencil} onClick={() => setEditing(true)}>{t('profile.edit')}</Button>}
+        </>
+      }
+    >
+      <StatStrip
+        stats={[
+          { label: t('list.spent'), value: money(figures.spent), hint: figures.visits ? t('profile.average', { amount: money(roundMoney(figures.spent / figures.visits)) }) : undefined },
+          { label: t('list.visits'), value: formatNumber(figures.visits), hint: figures.lastVisit ? t('profile.last', { date: formatDate(figures.lastVisit) }) : t('profile.never') },
+          { label: t('list.points'), value: formatNumber(points), hint: t(`tier.${customer.tier ?? 'bronze'}`) },
+          { label: t('list.credit'), value: money(creditBalance) },
+          { label: t('list.debt'), value: money(owes), tone: owes > 0 ? 'warn' : 'neutral', hint: account?.status === 'suspended' ? t('debt.suspended') : undefined },
+        ]}
+      />
+      <p className="text-sm text-ink-muted">
+        {t('profile.loyaltyRule', { amount: money(LOYALTY.spendPerPoint) })}
+        {next && ` ${t('profile.toNext', { count: next.points - points, tier: t(`tier.${next.tier}`) })}`}
+      </p>
+      {(customer.tags?.length ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center gap-2" aria-label={t('profile.tags')}>
+          {customer.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
+        </div>
+      )}
+
+      <Panel title={t('profile.purchases')} flush>
+        <DataTable
+          columns={saleColumns}
+          rows={sales}
+          rowKey={(s) => s.id}
+          onRowClick={canSales ? (s) => onNavigate?.('sales', { id: s.id }) : undefined}
+          pageSize={8}
+          empty={<EmptyState icon={ShoppingBag} title={t('profile.noPurchases')} hint={t('profile.noPurchasesHint')} />}
+        />
+      </Panel>
+
+      {hasPermission('pos.sell') && (
+        <Panel title={t('profile.layaways')} flush actions={onNavigate && <Button size="sm" onClick={() => onNavigate('layaway', { new: '1', customer: customer.id })}>{t('layaway.new')}</Button>}>
+          <DataTable
+            columns={layawayColumns}
+            rows={layaways}
+            rowKey={(o) => o.id}
+            onRowClick={onNavigate ? (o) => onNavigate('layaway', { id: o.id }) : undefined}
+            pageSize={5}
+            empty={<EmptyState className="!py-6" icon={Clock} title={t('profile.noLayaways')} />}
+          />
+        </Panel>
+      )}
+
+      <Panel
+        title={t('profile.debt')}
+        actions={canCredit && onNavigate && (
+          <Button size="sm" icon={Wallet} onClick={() => onNavigate('customer-debt', { id: customer.id })}>{t(account ? 'profile.openDebt' : 'debt.open')}</Button>
+        )}
+      >
+        <p className="text-sm text-ink-muted">
+          {!account ? t('profile.noDebtAccount')
+            : t(account.credit_limit > 0 ? 'profile.debtWithLimit' : 'profile.debtNoLimit', { amount: money(owes), limit: money(account.credit_limit) })}
+        </p>
+      </Panel>
+
+      <Panel title={t('profile.credit')} flush actions={canCredit && <Button size="sm" icon={Gift} onClick={() => setGivingCredit(true)}>{t('credit.give')}</Button>}>
+        <DataTable
+          columns={creditColumns}
+          rows={credit}
+          rowKey={(c) => c.id}
+          pageSize={5}
+          empty={<EmptyState className="!py-6" icon={Gift} title={creditBalance > 0 ? t('profile.creditNoHistory', { amount: money(creditBalance) }) : t('profile.noCredit')} />}
+        />
+      </Panel>
+
+      <Notes key={customer.id} customerId={customer.id} name={customer.name} saved={customer.notes ?? ''} canEdit={canEdit} />
+
+      {editing && <CustomerFormDialog customer={customer} onClose={() => setEditing(false)} />}
+      {givingCredit && <CreditDialog customerId={customer.id} name={customer.name} balance={creditBalance} onClose={() => setGivingCredit(false)} />}
+    </Page>
+  );
+};
+
+const Notes: React.FC<{ customerId: string; name: string; saved: string; canEdit: boolean }> = ({ customerId, name, saved, canEdit }) => {
+  const { t } = useTranslation('customers');
+  const [text, setText] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  const changed = text.trim() !== saved;
+  useUnsavedChanges(changed);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await saveNotes(customerId, text);
+      await logActivity('update', 'customer', t('log.notes', { name }), customerId);
+      toast.success(t('form.saved', { name }));
+    } catch (error) {
+      console.error('Notes were not saved:', error);
+      toast.error(t('error.save'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Panel title={t('profile.notes')} actions={changed && <Button size="sm" variant="primary" loading={saving} onClick={save}>{t('profile.saveNotes')}</Button>}>
+      <Textarea aria-label={t('profile.notes')} value={text} onChange={(e) => setText(e.target.value)} readOnly={!canEdit} placeholder={t('profile.notesPlaceholder')} />
+    </Panel>
+  );
+};
+
+const CreditDialog: React.FC<{ customerId: string; name: string; balance: number; onClose: () => void }> = ({ customerId, name, balance, onClose }) => {
+  const { t } = useTranslation('customers');
+  const [amountText, setAmountText] = useState('');
+  const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const amount = parseAmount(amountText);
+
+  const save = async () => {
+    setTried(true);
+    if (!(amount >= 0.01) || !reason.trim()) return;
+    const { currentUser, currentCashier } = useAuthStore.getState();
+    const userId = (currentUser ?? currentCashier)?.id;
+    if (!userId) return;
+    setSaving(true);
+    try {
+      await giveStoreCredit(customerId, amount, reason, userId);
+      await logActivity('update', 'customer', t('log.credit', { amount: money(amount), name, reason: reason.trim() }), customerId);
+      toast.success(t('credit.given', { amount: money(amount), name }));
+      onClose();
+    } catch (error) {
+      console.error('Store credit was not saved:', error);
+      toast.error(t('error.save'));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      size="sm"
+      title={t('credit.give')}
+      description={t('credit.explain', { name })}
+      onClose={onClose}
+      onSubmit={save}
+      dismissible={!saving}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={saving}>{t('cancel')}</Button>
+          <Button type="submit" variant="primary" loading={saving}>{t('credit.give')}</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field
+          label={t('credit.amount')}
+          required
+          error={tried && !(amount >= 0.01) ? t('pay.invalid') : undefined}
+          hint={amount >= 0.01 ? t('credit.after', { amount: money(roundMoney(balance + amount)) }) : undefined}
         >
-          <ArrowLeft size={20} />
-          <span>{t('common.back', 'Back')}</span>
-        </button>
-
-        {/* Customer Header Card */}
-        <div className="flex items-start gap-6">
-          <div className={`w-24 h-24 ${getTierColor(customer.tier || 'bronze')} rounded-2xl flex items-center justify-center text-white text-4xl font-bold shadow-lg`}>
-            {customer.name.charAt(0).toUpperCase()}
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-3 mb-2">
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{customer.name}</h1>
-              <span className={`px-3 py-1 rounded-full text-sm font-semibold text-white ${getTierColor(customer.tier || 'bronze')}`}>
-                {(customer.tier || 'bronze').toUpperCase()}
-              </span>
-            </div>
-            <div className="flex gap-6 text-sm text-gray-600 dark:text-zinc-400">
-              {customer.phone && <div>📞 {customer.phone}</div>}
-              {customer.email && <div>✉️ {customer.email}</div>}
-            </div>
-            <div className="grid grid-cols-4 gap-4 mt-4">
-              <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg">
-                <div className="text-xs text-blue-600 dark:text-blue-400 font-semibold mb-1">{t('customer.totalSpent', 'Total Spent')}</div>
-                <div className="text-xl font-bold text-blue-700 dark:text-blue-300">{formatCurrency(customer.total_spent)}</div>
-              </div>
-              <div className="bg-purple-50 dark:bg-purple-900/20 p-3 rounded-lg">
-                <div className="text-xs text-purple-600 dark:text-purple-400 font-semibold mb-1">{t('customer.points', 'Points')}</div>
-                <div className="text-xl font-bold text-purple-700 dark:text-purple-300">{customer.points}</div>
-              </div>
-              <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">
-                <div className="text-xs text-green-600 dark:text-green-400 font-semibold mb-1">{t('customer.visits', 'Visits')}</div>
-                <div className="text-xl font-bold text-green-700 dark:text-green-300">{customer.visit_count}</div>
-              </div>
-              <div className="bg-orange-50 dark:bg-orange-900/20 p-3 rounded-lg">
-                <div className="text-xs text-orange-600 dark:text-orange-400 font-semibold mb-1">{t('customer.avgOrder', 'Avg Order')}</div>
-                <div className="text-xl font-bold text-orange-700 dark:text-orange-300">
-                  {customer.visit_count > 0 ? formatCurrency(customer.total_spent / customer.visit_count) : formatCurrency(0)}
-                </div>
-              </div>
-            </div>
-            
-            {/* Store Credit Balance */}
-            {(customer.credit_balance || 0) > 0 && (
-              <div className="mt-4 p-4 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-xl border-2 border-emerald-200 dark:border-emerald-800">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    <span className="font-semibold">{t('storeCredit.balance', 'Store Credit Balance')}</span>
-                  </div>
-                  <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">
-                    {formatCurrency(customer.credit_balance || 0)}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+          <Input inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
+        </Field>
+        <Field label={t('credit.reason')} required error={tried && !reason.trim() ? t('credit.reasonMissing') : undefined}>
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} autoComplete="off" />
+        </Field>
       </div>
-
-      {/* Tabs */}
-      <div className="bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700">
-        <div className="flex gap-1 px-6">
-          {[
-            { id: 'overview', label: t('customer.overview', 'Overview'), icon: User },
-            { id: 'history', label: t('customer.history', 'Purchase History'), icon: ShoppingBag },
-            { id: 'loyalty', label: t('customer.loyalty', 'Loyalty'), icon: Award },
-            { id: 'notes', label: t('customer.notes', 'Notes'), icon: FileText },
-          ].map(tab => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as TabType)}
-                className={`flex items-center gap-2 px-4 py-3 border-b-2 transition-colors ${
-                  activeTab === tab.id
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white'
-                }`}
-              >
-                <Icon size={18} />
-                <span className="font-medium">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Tab Content */}
-      <div className="flex-1 overflow-auto p-6">
-        {activeTab === 'overview' && (
-          <div className="space-y-6">
-            {/* Recent Activity */}
-            <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                <TrendingUp size={20} className="text-blue-500" />
-                {t('customer.recentActivity', 'Recent Activity')}
-              </h3>
-              {sales.slice(0, 5).length === 0 ? (
-                <p className="text-gray-500 dark:text-zinc-400 text-center py-8">{t('customer.noActivity', 'No recent activity')}</p>
-              ) : (
-                <div className="space-y-3">
-                  {sales.slice(0, 5).map(sale => (
-                    <div key={sale.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-700/50 rounded-lg">
-                      <div>
-                        <div className="font-medium text-gray-900 dark:text-white">{new Date(sale.created_at || '').toLocaleDateString()}</div>
-                        <div className="text-sm text-gray-500 dark:text-zinc-400">{sale.items?.length || 0} items</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-bold text-gray-900 dark:text-white">{formatCurrency(sale.total_amount)}</div>
-                        <div className="text-xs text-gray-500 dark:text-zinc-400">{sale.payment_method}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Tags */}
-            {customer.tags && customer.tags.length > 0 && (
-              <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                  <Tag size={20} className="text-blue-500" />
-                  {t('customer.tags', 'Tags')}
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {customer.tags.map((tag, index) => (
-                    <span key={index} className="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-sm font-medium">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'history' && (
-          <div className="bg-white dark:bg-zinc-800 rounded-xl shadow-sm overflow-hidden">
-            {sales.length === 0 ? (
-              <div className="p-12 text-center">
-                <ShoppingBag size={64} className="mx-auto text-gray-300 dark:text-zinc-600 mb-4" />
-                <p className="text-gray-500 dark:text-zinc-400 text-lg">{t('customer.noPurchases', 'No purchases yet')}</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-50 dark:bg-zinc-700/50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-                        {t('customer.date', 'Date')}
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-                        {t('customer.receipt', 'Receipt #')}
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-                        {t('customer.items', 'Items')}
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-                        {t('customer.total', 'Total')}
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-                        {t('customer.payment', 'Payment')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
-                    {sales.map(sale => (
-                      <tr key={sale.id} className="hover:bg-gray-50 dark:hover:bg-zinc-700/30 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                          {new Date(sale.created_at || '').toLocaleString()}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600 dark:text-zinc-400">
-                          #{sale.id.slice(0, 8)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                          {sale.items?.length || 0}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                          {formatCurrency(sale.total_amount)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          <span className="px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded text-xs font-medium">
-                            {sale.payment_method}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'loyalty' && (
-          <div className="space-y-6">
-            {/* Tier Progress */}
-            <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                <Award size={20} className="text-blue-500" />
-                {t('customer.tierProgress', 'Tier Progress')}
-              </h3>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700 dark:text-zinc-300">
-                      {((customer.tier || 'bronze').charAt(0).toUpperCase() + (customer.tier || 'bronze').slice(1))}
-                    </span>
-                    {nextTier && (
-                      <span className="text-sm text-gray-500 dark:text-zinc-400">
-                        {pointsNeeded} points to {nextTier.charAt(0).toUpperCase() + nextTier.slice(1)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="h-4 bg-gray-200 dark:bg-zinc-700 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full ${getTierColor(customer.tier || 'bronze')} transition-all duration-500`}
-                      style={{ width: `${tierProgress}%` }}
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 mt-6">
-                  <div className="text-center p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
-                    <div className="text-3xl font-bold text-purple-700 dark:text-purple-300">{customer.points}</div>
-                    <div className="text-sm text-purple-600 dark:text-purple-400 mt-1">{t('customer.currentPoints', 'Current Points')}</div>
-                  </div>
-                  <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                    <div className="text-3xl font-bold text-blue-700 dark:text-blue-300">{Math.floor(customer.total_spent * 0.1)}</div>
-                    <div className="text-sm text-blue-600 dark:text-blue-400 mt-1">{t('customer.lifetimePoints', 'Lifetime Points Earned')}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Tier Benefits */}
-            <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                <Gift size={20} className="text-blue-500" />
-                {t('customer.tierBenefits', 'Tier Benefits')}
-              </h3>
-              <div className="space-y-3">
-                {(customer.tier || 'bronze') === 'bronze' && (
-                  <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
-                    <div className="font-medium text-amber-800 dark:text-amber-300">Bronze Benefits</div>
-                    <ul className="text-sm text-amber-700 dark:text-amber-400 mt-2 space-y-1 ml-4 list-disc">
-                      <li>Earn 1 point per 10 BGN spent</li>
-                      <li>Access to exclusive promotions</li>
-                    </ul>
-                  </div>
-                )}
-                {(customer.tier || 'bronze') === 'silver' && (
-                  <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                    <div className="font-medium text-gray-800 dark:text-gray-300">Silver Benefits</div>
-                    <ul className="text-sm text-gray-700 dark:text-gray-400 mt-2 space-y-1 ml-4 list-disc">
-                      <li>All Bronze benefits</li>
-                      <li>5% discount on all purchases</li>
-                      <li>Early access to sales</li>
-                    </ul>
-                  </div>
-                )}
-                {(customer.tier || 'bronze') === 'gold' && (
-                  <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                    <div className="font-medium text-yellow-800 dark:text-yellow-300">Gold Benefits</div>
-                    <ul className="text-sm text-yellow-700 dark:text-yellow-400 mt-2 space-y-1 ml-4 list-disc">
-                      <li>All Silver benefits</li>
-                      <li>10% discount on all purchases</li>
-                      <li>Birthday gift</li>
-                      <li>Free delivery</li>
-                    </ul>
-                  </div>
-                )}
-                {(customer.tier || 'bronze') === 'platinum' && (
-                  <div className="p-3 bg-slate-50 dark:bg-zinc-700/50 rounded-lg">
-                    <div className="font-medium text-slate-800 dark:text-zinc-300">Platinum Benefits</div>
-                    <ul className="text-sm text-slate-700 dark:text-zinc-400 mt-2 space-y-1 ml-4 list-disc">
-                      <li>All Gold benefits</li>
-                      <li>15% discount on all purchases</li>
-                      <li>Priority customer service</li>
-                      <li>Monthly exclusive gift</li>
-                      <li>VIP event invitations</li>
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'notes' && (
-          <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <FileText size={20} className="text-blue-500" />
-                {t('customer.notesPreferences', 'Notes & Preferences')}
-              </h3>
-              {!isEditingNotes ? (
-                <button
-                  onClick={() => setIsEditingNotes(true)}
-                  className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-                >
-                  {t('common.edit', 'Edit')}
-                </button>
-              ) : (
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      setNotes(customer.notes || '');
-                      setIsEditingNotes(false);
-                    }}
-                    className="px-4 py-2 bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 rounded-lg hover:bg-gray-300 dark:hover:bg-zinc-600 transition-colors"
-                  >
-                    {t('common.cancel', 'Cancel')}
-                  </button>
-                  <button
-                    onClick={handleSaveNotes}
-                    className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-                  >
-                    {t('common.save', 'Save')}
-                  </button>
-                </div>
-              )}
-            </div>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              disabled={!isEditingNotes}
-              placeholder={t('customer.notesPlaceholder', 'Add notes about customer preferences, allergies, special requests...')}
-              className="w-full h-64 p-4 border border-gray-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-900 text-gray-900 dark:text-white resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 dark:disabled:bg-slate-800 disabled:cursor-not-allowed"
-            />
-          </div>
-        )}
-      </div>
-    </div>
+    </Modal>
   );
 };

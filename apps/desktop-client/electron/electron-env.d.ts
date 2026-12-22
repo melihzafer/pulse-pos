@@ -21,7 +21,7 @@ declare namespace NodeJS {
   }
 }
 
-// Used in Renderer process, expose in `preload.ts`
+// main.tsx still listens here when it exists. preload.ts no longer exposes it.
 interface Window {
-  ipcRenderer: import('electron').IpcRenderer
+  ipcRenderer?: import('electron').IpcRenderer
 }

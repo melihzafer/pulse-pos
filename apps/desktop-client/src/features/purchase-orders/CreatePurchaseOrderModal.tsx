@@ -1,428 +1,303 @@
-import { useState, useEffect } from 'react';
-import { Plus, Trash2, Search } from 'lucide-react';
-import { PurchaseOrderService, SupplierService, db } from '@pulse/core-logic';
+import { useEffect, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { LocalSupplier, LocalProduct } from '@pulse/core-logic';
+import {
+  PurchaseOrderService, SupplierService, lineTotal, logActivity, orderTotals, roundMoney, signedInPerson,
+  splitOrderNotes, useSettingsStore, type LocalPurchaseOrder, type LocalPurchaseOrderItem,
+} from '@pulse/core-logic';
+import { Button, confirm, Field, IconButton, Input, Modal, Select, Textarea } from '../../components/ui';
+import { useBarcodeScanner } from '../../hooks/useBarcodeScanner';
+import { useBusiness } from '../../hooks/useBusiness';
+import { formatNumber, money, parseAmount, toDateInput } from '../../lib/format';
+import { costText, findByCode, parseCost, parseQuantity, useCatalog, type CatalogProduct } from './catalog';
+import { ProductPicker } from './ProductPicker';
 
-import { useSettingsStore } from '../settings/store';
+interface Line {
+  productId: string;
+  name: string;
+  quantity: string;
+  cost: string;
+}
 
 interface CreatePurchaseOrderModalProps {
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (orderId: string) => void;
+  /** Opens a draft for editing */
+  draft?: { po: LocalPurchaseOrder; items: LocalPurchaseOrderItem[] };
+  supplierId?: string;
 }
 
-interface POItem {
-  productId: string;
-  productName: string;
-  quantity: number;
-  unitCost: number;
-}
+const amountOf = (text: string) => (text.trim() === '' ? 0 : parseAmount(text));
+const dateInDays = (days: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return toDateInput(date);
+};
 
-export function CreatePurchaseOrderModal({ onClose, onSuccess }: CreatePurchaseOrderModalProps) {
-  const { workspaceId } = useSettingsStore();
-  const [suppliers, setSuppliers] = useState<LocalSupplier[]>([]);
-  const [products, setProducts] = useState<LocalProduct[]>([]);
-  const [lowStockProducts, setLowStockProducts] = useState<Array<{
-    product: LocalProduct;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    preferredSupplier: { supplier: any; link: any } | null;
-    suggestedQuantity: number;
-  }>>([]);
-  
-  const [selectedSupplierId, setSelectedSupplierId] = useState('');
-  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
-  const [tax, setTax] = useState('0');
-  const [shipping, setShipping] = useState('0');
-  const [notes, setNotes] = useState('');
-  const [items, setItems] = useState<POItem[]>([]);
-  
-  const [showProductSearch, setShowProductSearch] = useState(false);
-  const [productSearchQuery, setProductSearchQuery] = useState('');
-  const [saving, setSaving] = useState(false);
+export function CreatePurchaseOrderModal({ onClose, onSuccess, draft, supplierId: presetSupplier }: CreatePurchaseOrderModalProps) {
+  const { t } = useTranslation('purchasing');
+  const workspaceId = useSettingsStore((s) => s.workspaceId);
+  const taxRate = useBusiness().default_tax_rate ?? 20;
 
-  useEffect(() => {
-    loadData();
-  }, [workspaceId]);
+  const [supplierId, setSupplierId] = useState(draft?.po.supplier_id ?? presetSupplier ?? '');
+  const [expected, setExpected] = useState(draft?.po.expected_delivery_date ? toDateInput(new Date(draft.po.expected_delivery_date)) : '');
+  const [dateTyped, setDateTyped] = useState(Boolean(draft));
+  const [lines, setLines] = useState<Line[]>(() =>
+    draft?.items.map((i) => ({ productId: i.product_id, name: i.product_name, quantity: String(i.quantity_ordered), cost: costText(i.unit_cost) })) ?? []);
+  const [tax, setTax] = useState(draft?.po.tax ? String(draft.po.tax) : '');
+  const [shipping, setShipping] = useState(draft?.po.shipping ? String(draft.po.shipping) : '');
+  const [note, setNote] = useState(splitOrderNotes(draft?.po.notes).order);
+  const [dirty, setDirty] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState<'draft' | 'sent' | null>(null);
 
-  const loadData = async () => {
-    try {
-      const [suppliersData, productsData, lowStock] = await Promise.all([
-        SupplierService.getSuppliers(workspaceId, { activeOnly: true }),
-        db.products.toArray(),
-        PurchaseOrderService.getLowStockProducts(workspaceId),
-      ]);
-      setSuppliers(suppliersData.filter((s) => s.is_active));
-      setProducts(productsData);
-      setLowStockProducts(lowStock);
-    } catch (error) {
-      console.error('Failed to load data:', error);
-      toast.error('Failed to load data');
-    }
-  };
-
-  const handleAddItem = (product: LocalProduct) => {
-    if (items.find((item) => item.productId === product.id)) {
-      toast.error('Product already added');
-      return;
-    }
-
-    setItems([
-      ...items,
-      {
-        productId: product.id,
-        productName: product.name,
-        quantity: 1,
-        unitCost: product.cost_price || 0,
-      },
-    ]);
-    setShowProductSearch(false);
-    setProductSearchQuery('');
-  };
-
-  const handleRemoveItem = (productId: string) => {
-    setItems(items.filter((item) => item.productId !== productId));
-  };
-
-  const handleUpdateItem = (productId: string, field: 'quantity' | 'unitCost', value: number) => {
-    setItems(
-      items.map((item) =>
-        item.productId === productId ? { ...item, [field]: value } : item
-      )
-    );
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!selectedSupplierId) {
-      toast.error('Please select a supplier');
-      return;
-    }
-
-    if (items.length === 0) {
-      toast.error('Please add at least one item');
-      return;
-    }
-
-    try {
-      setSaving(true);
-      await PurchaseOrderService.createPurchaseOrder(workspaceId, {
-        supplierId: selectedSupplierId,
-        expectedDeliveryDate: expectedDeliveryDate || undefined,
-        notes: notes || undefined,
-        items: items.map((item) => ({
-          productId: item.productId,
-          quantityOrdered: item.quantity,
-          unitCost: item.unitCost,
-        })),
-      });
-      toast.success('Purchase order created successfully');
-      onSuccess();
-    } catch (error) {
-      console.error('Failed to create purchase order:', error);
-      toast.error('Failed to create purchase order');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
-  const taxAmount = parseFloat(tax) || 0;
-  const shippingAmount = parseFloat(shipping) || 0;
-  const total = subtotal + taxAmount + shippingAmount;
-
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(productSearchQuery.toLowerCase()) ||
-    p.barcode?.toLowerCase().includes(productSearchQuery.toLowerCase())
+  const suppliers = useLiveQuery(async () => (await SupplierService.getSuppliers(workspaceId)).sort((a, b) => a.name.localeCompare(b.name)), [workspaceId]);
+  const catalog = useCatalog(workspaceId, supplierId || undefined);
+  const lowStock = useLiveQuery(
+    () => (supplierId ? PurchaseOrderService.getLowStockProducts(workspaceId, supplierId) : Promise.resolve([])),
+    [workspaceId, supplierId]
   );
 
+  const supplier = suppliers?.find((s) => s.id === supplierId);
+  const choices = suppliers?.filter((s) => s.is_active || s.id === draft?.po.supplier_id) ?? [];
+
+  // The lead time gives the expected date until someone types their own
+  const leadTime = supplier?.lead_time_days;
+  useEffect(() => {
+    if (!dateTyped) setExpected(leadTime === undefined ? '' : dateInDays(leadTime));
+  }, [leadTime, supplierId, dateTyped]);
+
+  const onList = new Set(lines.map((l) => l.productId));
+  const suggestions = (lowStock ?? []).filter((s) => s.suggestedQuantity > 0 && !onList.has(s.product.id));
+
+  const parsed = lines.map((l) => ({ quantity: parseQuantity(l.quantity), cost: l.cost.trim() === '' ? 0 : parseCost(l.cost) }));
+  const taxAmount = amountOf(tax);
+  const shippingAmount = amountOf(shipping);
+  const totals = orderTotals(
+    parsed.map((p) => ({ quantityOrdered: p.quantity || 0, unitCost: p.cost || 0 })),
+    taxAmount || 0, shippingAmount || 0
+  );
+  const vatSuggestion = roundMoney((totals.subtotal * taxRate) / 100);
+
+  const change = (apply: () => void) => { apply(); setDirty(true); };
+  const update = (productId: string, field: 'quantity' | 'cost', value: string) =>
+    change(() => setLines((list) => list.map((l) => (l.productId === productId ? { ...l, [field]: value } : l))));
+
+  const costFor = (productId: string, fallback = 0) => catalog?.products.find((p) => p.id === productId)?.cost ?? fallback;
+
+  /** Picking or scanning a product that is already listed adds to its quantity */
+  const add = (product: CatalogProduct, multiplier: number) => change(() =>
+    setLines((list) =>
+      list.some((l) => l.productId === product.id)
+        ? list.map((l) => (l.productId === product.id ? { ...l, quantity: String((parseQuantity(l.quantity) || 0) + multiplier) } : l))
+        : [...list, { productId: product.id, name: product.name, quantity: String(multiplier), cost: costText(product.cost) }]
+    ));
+
+  const addSuggested = () => change(() =>
+    setLines((list) => [
+      ...list,
+      ...suggestions.map((s) => ({
+        productId: s.product.id,
+        name: s.product.name,
+        quantity: String(s.suggestedQuantity),
+        cost: costText(costFor(s.product.id, s.product.cost_price)),
+      })),
+    ]));
+
+  useBarcodeScanner({
+    onScan: (code) => {
+      const match = catalog && findByCode(catalog, code);
+      if (match) add(match.product, match.multiplier);
+      else toast.error(t('picker.unknownCode', { code }));
+    },
+  });
+
+  const close = async () => {
+    if (dirty && !(await confirm({ title: t('form.discardTitle'), message: t('form.discardMessage'), confirmLabel: t('form.discard'), danger: true }))) return;
+    onClose();
+  };
+
+  /** A second click in the same tick still sees the old state */
+  const busy = useRef(false);
+
+  const save = async (status: 'draft' | 'sent') => {
+    if (busy.current) return;
+    setSubmitted(true);
+    const badLine = parsed.some((p) => !(p.quantity > 0) || !(p.cost >= 0));
+    if (!supplierId || lines.length === 0 || badLine || !(taxAmount >= 0) || !(shippingAmount >= 0)) return;
+
+    busy.current = true;
+    setSaving(status);
+    const data = {
+      supplierId,
+      status,
+      expectedDeliveryDate: expected ? new Date(`${expected}T12:00:00`).toISOString() : undefined,
+      notes: note,
+      tax: taxAmount,
+      shipping: shippingAmount,
+      items: lines.map((l, i) => ({ productId: l.productId, quantityOrdered: parsed[i].quantity, unitCost: parsed[i].cost })),
+    };
+    try {
+      const po = draft
+        ? await PurchaseOrderService.updateDraft(draft.po.id, data)
+        : (await PurchaseOrderService.createPurchaseOrder(workspaceId, { ...data, createdBy: signedInPerson()?.id })).po;
+      const message = t(status === 'sent' ? 'toast.placed' : 'toast.draftSaved', { number: po.po_number });
+      void logActivity(draft ? 'update' : 'create', 'purchase_order', `${message} (${supplier?.name ?? ''}, ${money(po.total)})`, po.id);
+      toast.success(message);
+      onSuccess(po.id);
+    } catch (error) {
+      console.error('Saving the purchase order failed:', error);
+      toast.error(t('toast.saveFailed'));
+      busy.current = false;
+      setSaving(null);
+    }
+  };
+
+  const noEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault(); };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
-        {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-6 py-4">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-            Create Purchase Order
-          </h2>
+    <Modal
+      open
+      size="xl"
+      title={draft ? t('form.editTitle', { number: draft.po.po_number }) : t('form.newTitle')}
+      onClose={() => void close()}
+      onSubmit={() => void save('draft')}
+      dismissible={!saving}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => void close()} disabled={Boolean(saving)}>{t('form.cancel')}</Button>
+          <Button type="submit" loading={saving === 'draft'} disabled={Boolean(saving)}>{t('form.saveDraft')}</Button>
+          <Button variant="primary" loading={saving === 'sent'} disabled={Boolean(saving)} onClick={() => void save('sent')}>{t('form.place')}</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <Field
+            label={t('form.supplier')}
+            required
+            error={submitted && !supplierId ? t('form.supplierMissing') : undefined}
+            hint={suppliers && choices.length === 0 ? t('form.noSuppliers') : undefined}
+          >
+            <Select value={supplierId} onChange={(e) => change(() => setSupplierId(e.target.value))}>
+              <option value="">{t('form.chooseSupplier')}</option>
+              {choices.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('form.expected')} hint={leadTime !== undefined && !dateTyped ? t('form.fromLeadTime', { count: leadTime }) : undefined}>
+            <Input type="date" value={expected} onChange={(e) => change(() => { setExpected(e.target.value); setDateTyped(true); })} />
+          </Field>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* Basic Info */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                Supplier *
-              </label>
-              <select
-                value={selectedSupplierId}
-                onChange={(e) => setSelectedSupplierId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
-                required
-              >
-                <option value="">Select Supplier</option>
-                {suppliers.map((supplier) => (
-                  <option key={supplier.id} value={supplier.id}>
-                    {supplier.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+        <div>
+          <ProductPicker catalog={catalog} onPick={add} added={onList} autoFocus={Boolean(presetSupplier) && !draft} />
+          {submitted && lines.length === 0 && <p role="alert" className="mt-1.5 text-sm text-bad">{t('form.noLines')}</p>}
+        </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                Expected Delivery Date
-              </label>
-              <input
-                type="date"
-                value={expectedDeliveryDate}
-                onChange={(e) => setExpectedDeliveryDate(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
-              />
-            </div>
+        {suggestions.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-soft px-3 py-2 text-sm">
+            <p className="min-w-0 flex-1 text-warn">
+              {t('form.lowStock', { count: suggestions.length })}{' '}
+              {suggestions.slice(0, 4).map((s) => `${s.product.name} (${formatNumber(s.suggestedQuantity, 3)})`).join(', ')}
+              {suggestions.length > 4 && '…'}
+            </p>
+            <Button size="sm" onClick={addSuggested}>{t('form.addSuggested')}</Button>
           </div>
+        )}
 
-          {/* Low Stock Suggestions */}
-          {lowStockProducts.length > 0 && (
-            <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-              <h4 className="text-sm font-medium text-yellow-800 dark:text-yellow-300 mb-2">
-                Low Stock Products ({lowStockProducts.length})
-              </h4>
-              <div className="space-y-2">
-                {lowStockProducts.slice(0, 3).map((item) => (
-                  <div
-                    key={item.product.id}
-                    className="flex items-center justify-between text-sm"
-                  >
-                    <span className="text-yellow-700 dark:text-yellow-400">
-                      {item.product.name} (Stock: {item.product.stock_quantity})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleAddItem(item.product)}
-                      className="text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                    >
-                      Add
-                    </button>
-                  </div>
+        {lines.length > 0 && (
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-ink-muted">
+                  <th scope="col" className="h-10 px-3 text-left font-medium">{t('columns.product')}</th>
+                  <th scope="col" className="w-28 px-3 text-right font-medium">{t('columns.quantity')}</th>
+                  <th scope="col" className="w-48 px-3 text-right font-medium">{t('columns.unitCostNet')}</th>
+                  <th scope="col" className="w-28 px-3 text-right font-medium">{t('columns.total')}</th>
+                  <th scope="col" className="w-14"><span className="sr-only">{t('form.removeLine')}</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {lines.map((line, i) => (
+                  <tr key={line.productId}>
+                    <td className="px-3 py-1.5 text-ink">
+                      {line.name}
+                      {catalog?.products.some((p) => p.id === line.productId && p.hasVariants) && (
+                        <p className="text-warn">{t('form.variantLine')}</p>
+                      )}
+                      {Number.isNaN(parsed[i].cost) && <p role="alert" className="text-bad">{t('form.badCost')}</p>}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      <Input
+                        inputMode="decimal"
+                        className="text-right"
+                        aria-label={t('form.quantityOf', { name: line.name })}
+                        aria-invalid={submitted && !(parsed[i].quantity > 0) ? true : undefined}
+                        value={line.quantity}
+                        onChange={(e) => update(line.productId, 'quantity', e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        onKeyDown={noEnter}
+                      />
+                    </td>
+                    <td className="px-3 py-1.5">
+                      <Input
+                        inputMode="decimal"
+                        className="text-right"
+                        aria-label={t('form.costOf', { name: line.name })}
+                        aria-invalid={!(parsed[i].cost >= 0) ? true : undefined}
+                        value={line.cost}
+                        onChange={(e) => update(line.productId, 'cost', e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        onKeyDown={noEnter}
+                      />
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{Number.isNaN(parsed[i].cost) ? '–' : money(lineTotal(parsed[i].quantity || 0, parsed[i].cost))}</td>
+                    <td className="px-2">
+                      <IconButton icon={Trash2} tone="danger" label={t('form.removeNamed', { name: line.name })} onClick={() => change(() => setLines((list) => list.filter((l) => l.productId !== line.productId)))} />
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            </div>
-          )}
-
-          {/* Items Section */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-                Order Items
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowProductSearch(!showProductSearch)}
-                className="flex items-center space-x-2 px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Product</span>
-              </button>
-            </div>
-
-            {/* Product Search */}
-            {showProductSearch && (
-              <div className="mb-4 p-4 bg-gray-50 dark:bg-zinc-900/50 rounded-lg">
-                <div className="relative mb-2">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Search products..."
-                    value={productSearchQuery}
-                    onChange={(e) => setProductSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
-                  />
-                </div>
-                <div className="max-h-48 overflow-y-auto scrollbar-thin space-y-1">
-                  {filteredProducts.map((product) => (
-                    <button
-                      key={product.id}
-                      type="button"
-                      onClick={() => handleAddItem(product)}
-                      className="w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded text-sm text-gray-900 dark:text-white"
-                    >
-                      {product.name} - {product.cost_price?.toFixed(2) || '0.00'} BGN
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Items Table */}
-            {items.length > 0 ? (
-              <div className="border border-gray-200 dark:border-zinc-700 rounded-lg overflow-hidden">
-                <table className="w-full">
-                  <thead className="bg-gray-50 dark:bg-zinc-900/50">
-                    <tr>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-zinc-400">
-                        Product
-                      </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
-                        Quantity
-                      </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
-                        Unit Cost
-                      </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
-                        Total
-                      </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-zinc-400">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-zinc-700">
-                    {items.map((item) => (
-                      <tr key={item.productId}>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
-                          {item.productName}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <input
-                            type="number"
-                            value={item.quantity}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                              handleUpdateItem(
-                                item.productId,
-                                'quantity',
-                                parseInt(e.target.value) || 0
-                              )
-                            }
-                            min="1"
-                            className="w-20 px-2 py-1 text-right border border-gray-300 dark:border-zinc-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white text-sm"
-                          />
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <input
-                            type="number"
-                            value={item.unitCost}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                              handleUpdateItem(
-                                item.productId,
-                                'unitCost',
-                                parseFloat(e.target.value) || 0
-                              )
-                            }
-                            min="0"
-                            step="0.01"
-                            className="w-24 px-2 py-1 text-right border border-gray-300 dark:border-zinc-600 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white text-sm"
-                          />
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-white text-right">
-                          {(item.quantity * item.unitCost).toFixed(2)}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(item.productId)}
-                            className="p-1 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-8 border-2 border-dashed border-gray-300 dark:border-zinc-700 rounded-lg">
-                <p className="text-sm text-gray-600 dark:text-zinc-400">
-                  No items added yet. Click "Add Product" to get started.
-                </p>
-              </div>
+              </tbody>
+            </table>
+            {submitted && parsed.some((p) => !(p.quantity > 0) || !(p.cost >= 0)) && (
+              <p role="alert" className="border-t border-line px-3 py-2 text-sm text-bad">{t('form.badLine')}</p>
             )}
           </div>
+        )}
 
-          {/* Additional Fields */}
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                Tax
-              </label>
-              <input
-                type="number"
-                value={tax}
-                onChange={(e) => setTax(e.target.value)}
-                min="0"
-                step="0.01"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
-              />
+        <div className="grid grid-cols-[1fr_20rem] gap-6">
+          <Field label={t('form.note')} hint={t('form.noteHint')}>
+            <Textarea rows={4} value={note} onChange={(e) => change(() => setNote(e.target.value))} />
+          </Field>
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-ink-muted">{t('totals.subtotal')}</dt>
+              <dd className="tabular-nums">{money(totals.subtotal)}</dd>
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-                Shipping
-              </label>
-              <input
-                type="number"
-                value={shipping}
-                onChange={(e) => setShipping(e.target.value)}
-                min="0"
-                step="0.01"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
-              />
+            <div className="flex items-center justify-between gap-3">
+              <dt><label htmlFor="po-tax" className="text-ink-muted">{t('totals.tax')}</label></dt>
+              <dd><Input id="po-tax" inputMode="decimal" className="w-32 text-right" placeholder="0" aria-invalid={!(taxAmount >= 0) ? true : undefined} value={tax} onChange={(e) => change(() => setTax(e.target.value))} onKeyDown={noEnter} /></dd>
             </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">
-              Notes
-            </label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-zinc-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-white"
-              placeholder="Additional notes or instructions..."
-            />
-          </div>
-
-          {/* Totals */}
-          <div className="border-t border-gray-200 dark:border-zinc-700 pt-4 space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-600 dark:text-zinc-400">Subtotal</span>
-              <span className="text-gray-900 dark:text-white">{subtotal.toFixed(2)} BGN</span>
+            {vatSuggestion > 0 && vatSuggestion !== taxAmount && (
+              <div className="text-right">
+                <button type="button" className="rounded text-accent-ink hover:underline" onClick={() => change(() => setTax(vatSuggestion.toFixed(2)))}>
+                  {t('form.addVat', { rate: taxRate, amount: money(vatSuggestion) })}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-3">
+              <dt><label htmlFor="po-shipping" className="text-ink-muted">{t('totals.shipping')}</label></dt>
+              <dd><Input id="po-shipping" inputMode="decimal" className="w-32 text-right" placeholder="0" aria-invalid={!(shippingAmount >= 0) ? true : undefined} value={shipping} onChange={(e) => change(() => setShipping(e.target.value))} onKeyDown={noEnter} /></dd>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-600 dark:text-zinc-400">Tax</span>
-              <span className="text-gray-900 dark:text-white">{taxAmount.toFixed(2)} BGN</span>
+            <div className="flex justify-between border-t border-line-strong pt-2 text-base font-semibold">
+              <dt>{t('totals.total')}</dt>
+              <dd className="tabular-nums">{money(totals.total)}</dd>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-600 dark:text-zinc-400">Shipping</span>
-              <span className="text-gray-900 dark:text-white">{shippingAmount.toFixed(2)} BGN</span>
-            </div>
-            <div className="flex justify-between text-base font-semibold pt-2 border-t border-gray-200 dark:border-zinc-700">
-              <span className="text-gray-900 dark:text-white">Total</span>
-              <span className="text-gray-900 dark:text-white">{total.toFixed(2)} BGN</span>
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving || items.length === 0}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50"
-            >
-              {saving ? 'Creating...' : 'Create Purchase Order'}
-            </button>
-          </div>
-        </form>
+          </dl>
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

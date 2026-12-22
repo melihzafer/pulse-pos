@@ -1,0 +1,170 @@
+{
+  "title": "Kasa",
+  "search": {
+    "placeholder": "Ara veya okut (F1)"
+  },
+  "top": {
+    "shift": "Vardiya",
+    "giftCard": "Hediye kartı",
+    "display": "Müşteri ekranı",
+    "shortcuts": "Klavye kısayolları (?)"
+  },
+  "shiftNotice": {
+    "text": "Açık vardiya yok.",
+    "open": "Vardiya aç"
+  },
+  "filter": {
+    "label": "Hangi ürünler",
+    "all": "Tümü",
+    "favorites": "Favoriler",
+    "category": "Kategori",
+    "anyCategory": "Tüm kategoriler"
+  },
+  "tile": {
+    "out": "Stokta yok",
+    "left_one": "{{n}} kaldı",
+    "left_other": "{{n}} kaldı",
+    "from": "{{price}} ve üzeri",
+    "options_one": "{{count}} seçenek",
+    "options_other": "{{count}} seçenek",
+    "addFavorite": "{{name}} ürününü favorilere ekle",
+    "removeFavorite": "{{name}} ürününü favorilerden çıkar",
+    "favoriteAdded": "{{name}} favorilere eklendi",
+    "favoriteRemoved": "{{name}} favorilerden çıkarıldı",
+    "favoriteFailed": "Favori kaydedilmedi. Tekrar dene."
+  },
+  "promo": {
+    "percentOff": "{{percent}} indirim",
+    "amountOff": "{{amount}} indirim",
+    "free": "{{buy}} alana {{get}} bedava",
+    "bogoOff": "{{buy}} alana {{percent}} indirim",
+    "bundle": "{{count}} ve üzeri {{percent}} indirim",
+    "tiered": "{{amount}} üstü {{percent}} indirim"
+  },
+  "grid": {
+    "noMatch": "\"{{query}}\" ile eşleşen ürün yok",
+    "noMatchHint": "Yazımı kontrol et veya barkodu okut.",
+    "clearSearch": "Aramayı temizle",
+    "noProducts": "Henüz ürün yok",
+    "noProductsHint": "Ürünler ekranında eklediklerin burada görünür.",
+    "noFavorites": "Henüz favori yok",
+    "noFavoritesHint": "Burada tutmak için üründeki yıldıza dokun.",
+    "noneInCategory": "Bu görünümde ürün yok",
+    "showAll": "Tüm ürünleri göster"
+  },
+  "variant": {
+    "hint": "Eklemek için bir seçenek seç."
+  },
+  "add": {
+    "done": "{{name}} eklendi",
+    "failed": "{{name}} eklenmedi. Tekrar dene.",
+    "blocked": "Eklenmedi. Önce açık pencereyi kapat.",
+    "unknownCode": "{{code}} koduna ait ürün yok",
+    "lookupFailed": "Kod aranamadı. Tekrar okut.",
+    "noMatch": "Eklenmedi. \"{{query}}\" ile eşleşen ürün yok.",
+    "several_one": "{{count}} ürün eşleşiyor. Dokun veya yazmaya devam et.",
+    "several_other": "{{count}} ürün eşleşiyor. Birine dokun veya yazmaya devam et."
+  },
+  "stock": {
+    "none": "{{name}} stokta yok",
+    "allInCart": "{{name}}: stoktaki {{n}} adedin tamamı sepette",
+    "capped": "{{name}}: stokta yalnızca {{n}} var"
+  },
+  "age": {
+    "title": "Müşterinin yaşını kontrol et",
+    "message": "{{name}} yaş sınırlı bir ürün. Emin değilsen kimlik iste.",
+    "confirm": "Yaş uygun"
+  },
+  "cart": {
+    "title": "Satış",
+    "count_one": "{{n}} ürün",
+    "count_other": "{{n}} ürün",
+    "parked": "Bekleyen",
+    "payItForward": "Askıda ürün",
+    "clear": "Boşalt",
+    "chooseCustomer": "Müşteri seç",
+    "changeCustomer": "Müşteriyi değiştir",
+    "profile": "Profil",
+    "removeCustomer": "Müşteriyi kaldır",
+    "emptyTitle": "Sepet boş",
+    "emptyScan": "Barkod okut",
+    "emptyTap": "Bir ürüne dokun",
+    "emptySearch": "Ya da F1'e bas, adını yaz ve Enter'a bas",
+    "each": "Birim {{price}}",
+    "donation": "Askıya bırakıldı",
+    "freeGift": "Askıdan, ücretsiz",
+    "discount": "İndirim",
+    "quantity": "{{name}} miktarı",
+    "quantityFixed": "Miktar {{n}}",
+    "decrease": "{{name}} azalt",
+    "increase": "{{name}} artır",
+    "remove": "{{name}} ürününü çıkar",
+    "removed": "{{name}} çıkarıldı",
+    "cleared": "Sepet boşaltıldı",
+    "undo": "Geri al",
+    "suggestions": "Birlikte sık alınanlar",
+    "youSave": "İndirimler",
+    "total": "Toplam",
+    "park": "Beklet",
+    "pay": "Ödeme al"
+  },
+  "park": {
+    "title": "Satışı beklet",
+    "message": "Sonra Bekleyen (F7) listesinden geri al.",
+    "note": "Not (isteğe bağlı)",
+    "confirm": "Satışı beklet",
+    "done": "{{total}} tutarındaki satış bekletildi",
+    "failed": "Satış bekletilemedi. Tekrar dene."
+  },
+  "parked": {
+    "title": "Bekleyen satışlar",
+    "empty": "Bekleyen satış yok",
+    "emptyHint": "Başka birine bakarken satışı kenara almak için F4'e bas.",
+    "restore": "Geri al",
+    "delete": "Bekleyen satışı sil",
+    "deleteTitle": "Bekleyen satış silinsin mi?",
+    "deleteMessage": "{{time}} saatinde bekletilen {{total}} tutarındaki satış silinir. Geri alınamaz.",
+    "deleteConfirm": "Satışı sil",
+    "deleted": "Bekleyen satış silindi",
+    "restored": "Bekleyen satış geri alındı",
+    "swapped": "Satış geri alındı. Önceki sepet bekletildi.",
+    "restoreFailed": "Satış geri alınamadı. Tekrar dene."
+  },
+  "shortcuts": {
+    "title": "Klavye kısayolları",
+    "hint": "Barkod okuyucu her an çalışır, bir alana yazarken bile.",
+    "search": "Aramaya git",
+    "addFromSearch": "Aranan ürünü ekle",
+    "customer": "Müşteri seç",
+    "park": "Satışı beklet",
+    "parked": "Bekleyen satışlar",
+    "pay": "Ödeme al",
+    "close": "Pencereyi kapat veya aramayı temizle",
+    "screens": "Ekran bul",
+    "help": "Bu listeyi göster"
+  },
+  "notify": {
+    "highValueTitle": "Yüksek tutarlı satış",
+    "highValue": "{{amount}} tutarında satış",
+    "lowStockTitle": "Stok azaldı",
+    "lowStock": "{{name}}: {{n}} kaldı"
+  },
+  "status": {
+    "online": "Çevrimiçi",
+    "offline": "Çevrimdışı",
+    "syncing": "Eşitleniyor...",
+    "error": "Eşitleme sorunu",
+    "offlineHint": "Satışlar bu bilgisayara kaydediliyor",
+    "errorHint": "Satışlar bu bilgisayara kaydediliyor",
+    "lastSync": "Son eşitleme: {{time}}"
+  },
+  "display": {
+    "thankYou": "Teşekkürler",
+    "change": "Para üstü",
+    "paidTotal": "Ödenen tutar: {{total}}",
+    "welcome": "Hoş geldiniz",
+    "saved": "Kazancınız {{amount}}",
+    "vatIncluded": "KDV dahil {{amount}} ({{rate}})",
+    "total": "Toplam"
+  }
+}

@@ -1,8 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { X, Search, Heart } from 'lucide-react';
+import React, { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { Product, db, PayItForwardItem, useCartStore, formatCurrency } from '@pulse/core-logic';
-import clsx from 'clsx';
+import { Gift } from 'lucide-react';
+import { toast } from 'sonner';
+import { db, useAuthStore, useCartStore, type PayItForwardItem, type Product } from '@pulse/core-logic';
+import { Button, confirm, EmptyState, Modal, SearchInput, Segmented, SkeletonRows } from '../../components/ui';
+import { formatDate, locale, money } from '../../lib/format';
+import { useScanClaim } from './scanClaim';
 
 interface PayItForwardModalProps {
   isOpen: boolean;
@@ -10,159 +14,143 @@ interface PayItForwardModalProps {
   products: Product[];
 }
 
-export const PayItForwardModal: React.FC<PayItForwardModalProps> = ({ isOpen, onClose, products }) => {
-  const { t } = useTranslation();
-  const { addToCart } = useCartStore();
-  const [mode, setMode] = useState<'donate' | 'redeem'>('donate');
-  const [poolItems, setPoolItems] = useState<PayItForwardItem[]>([]);
+export const PayItForwardModal: React.FC<PayItForwardModalProps> = (props) =>
+  props.isOpen ? <PayItForwardDialog {...props} /> : null;
+
+type Mode = 'buy' | 'give';
+const SHOWN = 60;
+const ROW = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left';
+
+const PayItForwardDialog: React.FC<PayItForwardModalProps> = ({ onClose, products }) => {
+  const { t } = useTranslation('payment');
+  const canSell = useAuthStore((s) => s.hasPermission('pos.sell'));
+  const cart = useCartStore((s) => s.items);
+  const [mode, setMode] = useState<Mode>('buy');
   const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const waiting = useLiveQuery(
+    () => db.pay_it_forward.where('status').equals('available').filter((item) => !('_deleted' in item && item._deleted)).sortBy('created_at'),
+    []
+  );
 
-  useEffect(() => {
-    if (isOpen && mode === 'redeem') {
-      loadPool();
-    }
-  }, [isOpen, mode]);
+  useScanClaim(setSearch);
 
-  const loadPool = async () => {
-    const items = await db.pay_it_forward.where('status').equals('available').toArray();
-    setPoolItems(items);
-  };
+  const matches = (name: string) => name.toLocaleLowerCase(locale()).includes(search.trim().toLocaleLowerCase(locale()));
+  const onSale = products.filter((p) => !('_deleted' in p && p._deleted));
+  const found = onSale.filter((p) => matches(p.name) || p.barcode === search.trim());
 
-  const handleDonate = (product: Product) => {
-    addToCart(product, 1, { isPayItForward: true });
-    onClose();
-  };
+  // A gift in this cart or in a parked sale must not be given a second time
+  const parked = useLiveQuery(async () => (await db.parked_sales.toArray()).flatMap((sale) => sale.items), []);
+  const taken = new Set([...cart, ...(parked ?? [])].map((line) => line.redeemedFromPifId));
+  const free = (waiting ?? []).filter((item) => !taken.has(item.id));
+  const shelf = new Map<string, PayItForwardItem[]>();
+  const held = (waiting ?? []).length > free.length;
+  for (const item of free) {
+    if (matches(item.product_name)) shelf.set(item.product_id, [...(shelf.get(item.product_id) ?? []), item]);
+  }
 
-  const handleRedeem = async (item: PayItForwardItem) => {
-    const product = products.find(p => p.id === item.product_id);
-    if (product) {
-      addToCart(product, 1, { redeemedFromPifId: item.id, priceOverride: 0 });
+  const add = async (product: Product, gift?: PayItForwardItem) => {
+    if (!canSell || busy) return;
+    setBusy(true);
+    try {
+      // Asked once per sale, like at the register: a restricted line in the cart was already confirmed
+      if (product.age_restricted && !cart.some((line) => line.product.age_restricted)) {
+        const ok = await confirm({
+          title: t('pif.age.title'),
+          message: t('pif.age.message', { name: product.name }),
+          confirmLabel: t('pif.age.confirm'),
+        });
+        if (!ok) return;
+      }
+      const result = await useCartStore.getState().addToCart(
+        product, 1, gift ? { redeemedFromPifId: gift.id, priceOverride: 0 } : { isPayItForward: true }
+      );
+      if (!result.added) return void toast.error(t('pif.noStock', { name: product.name }));
+      toast.success(t(gift ? 'pif.given' : 'pif.bought', { name: product.name }));
       onClose();
+    } catch (error) {
+      console.error('Pay It Forward line was not added:', error);
+      toast.error(t('pif.failed'));
+    } finally {
+      setBusy(false);
     }
   };
-
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const filteredPool = poolItems.filter(item => 
-    item.product_name.toLowerCase().includes(search.toLowerCase())
-  );
-
-  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[80vh]">
-        {/* Header */}
-        <div className="p-6 border-b border-gray-200 dark:border-zinc-700 flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-pink-100 dark:bg-pink-900/30 rounded-full flex items-center justify-center text-pink-600 dark:text-pink-400">
-              <Heart size={20} />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{t('pif.title', 'Pay It Forward')}</h2>
-          </div>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-zinc-400 dark:hover:text-zinc-200">
-            <X size={24} />
-          </button>
-        </div>
+    <Modal
+      open
+      size="md"
+      title={t('pif.title')}
+      onClose={onClose}
+      footer={<Button onClick={onClose}>{t('common.close', { ns: 'translation' })}</Button>}
+    >
+      <div className="space-y-3">
+        <Segmented
+          label={t('pif.modes')}
+          size="lg"
+          className="w-full"
+          value={mode}
+          onChange={(next: Mode) => {
+            setMode(next);
+            setSearch('');
+          }}
+          options={[
+            { value: 'buy', label: t('pif.buy') },
+            { value: 'give', label: t('pif.give'), count: free.length },
+          ]}
+        />
+        <p className="text-sm text-ink-muted">{t(`pif.explain.${mode}`)}</p>
+        <SearchInput
+          data-autofocus
+          value={search}
+          onChange={setSearch}
+          placeholder={mode === 'buy' ? t('pif.searchBuy') : t('pif.searchGive')}
+        />
 
-        {/* Tabs */}
-        <div className="flex border-b border-gray-200 dark:border-zinc-700">
-          <button
-            onClick={() => setMode('donate')}
-            className={clsx(
-              "flex-1 py-4 font-medium text-center transition-colors relative",
-              mode === 'donate' 
-                ? "text-pink-600 dark:text-pink-400" 
-                : "text-gray-500 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-800"
-            )}
-          >
-            {t('pif.donate', 'Donate')}
-            {mode === 'donate' && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-pink-600 dark:bg-pink-400" />
-            )}
-          </button>
-          <button
-            onClick={() => setMode('redeem')}
-            className={clsx(
-              "flex-1 py-4 font-medium text-center transition-colors relative",
-              mode === 'redeem' 
-                ? "text-blue-600 dark:text-blue-400" 
-                : "text-gray-500 dark:text-zinc-400 hover:bg-gray-50 dark:hover:bg-zinc-800"
-            )}
-          >
-            {t('pif.redeem', 'Redeem')}
-            {mode === 'redeem' && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
-            )}
-          </button>
-        </div>
-
-        {/* Search */}
-        <div className="p-4 border-b border-gray-200 dark:border-zinc-700">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-            <input
-              type="text"
-              placeholder={t('common.search', 'Search...')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-100 dark:bg-zinc-800 border-none rounded-lg focus:ring-2 focus:ring-pink-500 dark:text-white"
-            />
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto scrollbar-thin p-4">
-          {mode === 'donate' ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {filteredProducts.map(product => (
-                <button
-                  key={product.id}
-                  onClick={() => handleDonate(product)}
-                  className="p-4 bg-gray-50 dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 hover:border-pink-500 dark:hover:border-pink-500 transition-all text-left group"
-                >
-                  <div className="font-medium text-gray-900 dark:text-white mb-1 group-hover:text-pink-600 dark:group-hover:text-pink-400 transition-colors">
-                    {product.name}
-                  </div>
-                  <div className="text-sm text-gray-500 dark:text-zinc-400">
-                    {formatCurrency(product.sale_price)}
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {filteredPool.length === 0 ? (
-                <div className="text-center py-8 text-gray-500 dark:text-zinc-400">
-                  {t('pif.empty', 'No items available in the pool.')}
-                </div>
-              ) : (
-                filteredPool.map(item => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between p-4 bg-white dark:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700"
-                  >
-                    <div>
-                      <div className="font-medium text-gray-900 dark:text-white">{item.product_name}</div>
-                      <div className="text-xs text-gray-500 dark:text-zinc-400">
-                        {new Date(item.created_at).toLocaleDateString()}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => handleRedeem(item)}
-                      className="px-4 py-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors font-medium"
-                    >
-                      {t('pif.claim', 'Claim')}
+        <div className="h-[min(18rem,38vh)] overflow-y-auto rounded-lg border border-line">
+          {mode === 'buy' ? (
+            found.length === 0 ? (
+              <EmptyState title={t('pif.noProducts')} />
+            ) : (
+              <ul className="divide-y divide-line">
+                {found.slice(0, SHOWN).map((product) => (
+                  <li key={product.id}>
+                    <button type="button" disabled={!canSell || busy} onClick={() => void add(product)} className={`${ROW} hover:bg-surface-sunken focus-visible:outline-offset-[-2px] disabled:opacity-50`}>
+                      <span className="min-w-0 flex-1 text-sm font-medium">{product.name}</span>
+                      <span className="text-sm tabular-nums">{money(product.sale_price)}</span>
                     </button>
-                  </div>
-                ))
-              )}
-            </div>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : waiting === undefined || parked === undefined ? (
+            <SkeletonRows rows={4} />
+          ) : shelf.size === 0 ? (
+            free.length === 0
+              ? <EmptyState icon={Gift} title={t('pif.shelfEmpty')} hint={t(held ? 'pif.heldHint' : 'pif.shelfEmptyHint')} />
+              : <EmptyState title={t('pif.noShelfMatch')} />
+          ) : (
+            <ul className="divide-y divide-line">
+              {[...shelf].map(([productId, gifts]) => {
+                const product = onSale.find((p) => p.id === productId);
+                return (
+                  <li key={productId} className={ROW}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">{gifts[0].product_name}</span>
+                      <span className="block text-sm text-ink-muted">{t('pif.waiting', { count: gifts.length, date: formatDate(gifts[0].created_at) })}</span>
+                    </span>
+                    {product ? (
+                      <Button disabled={!canSell || busy} onClick={() => void add(product, gifts[0])}>{t('pif.giveOne')}</Button>
+                    ) : (
+                      <span className="text-sm text-ink-faint">{t('pif.gone')}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

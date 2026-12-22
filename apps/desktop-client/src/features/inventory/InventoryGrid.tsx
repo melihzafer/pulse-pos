@@ -1,246 +1,228 @@
-import React, { useState } from 'react';
-import { Edit2, Trash2, Plus, PackageMinus } from 'lucide-react';
-import { db, Product } from '@pulse/core-logic';
-import { useLiveQuery } from 'dexie-react-hooks';
-import clsx from 'clsx';
+import React, { useEffect, useRef, useState } from 'react';
+import { Package, PackagePlus, Plus, SearchX, Star, Tags, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { logActivity, sumMoney, useAuthStore } from '@pulse/core-logic';
+import { Badge, Button, Card, DataTable, EmptyState, IconButton, Page, SearchInput, Segmented, confirm, type Column } from '../../components/ui';
+import { formatPercent, money } from '../../lib/format';
+import type { ScreenProps } from '../../lib/navigation';
 import { ProductModal } from './ProductModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
-import { useSettingsStore } from '../settings/store';
+import { deleteProduct, quantityText, rangeText, useProductRows, type ProductRow } from './products/catalog';
 
-export const InventoryGrid: React.FC = () => {
-  const { t } = useTranslation();
-  const { workspaceId } = useSettingsStore();
-  const storedProducts = useLiveQuery(() => db.products.toArray());
-  const products: Product[] = storedProducts ?? [];
-  const loading = storedProducts === undefined;
-  const [sortField, setSortField] = useState<keyof Product>('name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined);
-  const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
-  const [adjustingProduct, setAdjustingProduct] = useState<Product | undefined>(undefined);
+type Filter = 'all' | 'low' | 'out';
 
-  const handleAdd = () => {
-    setEditingProduct(undefined);
-    setIsModalOpen(true);
-  };
+export const InventoryGrid: React.FC<ScreenProps> = ({ onNavigate, params }) => {
+  const { t } = useTranslation('products');
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+  const canCreate = hasPermission('inventory.create');
+  const canEdit = hasPermission('inventory.edit');
+  const canDelete = hasPermission('inventory.delete');
+  const canAdjust = hasPermission('inventory.adjust');
 
-  const handleEdit = (product: Product) => {
-    setEditingProduct(product);
-    setIsModalOpen(true);
-  };
-
-  const handleDelete = async (id: string) => {
-    if (window.confirm(t('common.deleteConfirm'))) {
-      await db.products.delete(id);
-    }
-  };
-
-  const handleSave = async (productData: Partial<Product>) => {
-    const now = new Date().toISOString();
-    try {
-      if (editingProduct) {
-        await db.products.update(editingProduct.id, { ...productData, updated_at: now, _synced: false, _dirty: true });
-      } else {
-        await db.products.add({
-          cost_price: 0,
-          sale_price: 0,
-          stock_quantity: 0,
-          min_stock_level: 5,
-          is_quick_key: false,
-          age_restricted: false,
-          ...productData,
-          name: productData.name ?? '',
-          id: crypto.randomUUID(),
-          workspace_id: workspaceId,
-          updated_at: now,
-          _synced: false,
-          _dirty: true,
-        });
-      }
-      setIsModalOpen(false);
-    } catch (error) {
-      console.error('Failed to save product:', error);
-      alert('Failed to save product');
-    }
-  };
-
-  const handleSort = (field: keyof Product) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  const sortedProducts = [...products].sort((a, b) => {
-    const aVal = a[sortField];
-    const bVal = b[sortField];
-    
-    if (typeof aVal === 'string' && typeof bVal === 'string') {
-      return sortDirection === 'asc' 
-        ? aVal.localeCompare(bVal)
-        : bVal.localeCompare(aVal);
-    }
-    
-    if (typeof aVal === 'number' && typeof bVal === 'number') {
-      return sortDirection === 'asc' ? aVal - bVal : bVal - aVal;
-    }
-    
-    return 0;
+  const rows = useProductRows();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>(params?.filter === 'low' || params?.filter === 'out' ? params.filter : 'all');
+  const [editing, setEditing] = useState<{ id?: string; barcode?: string } | null>(() => {
+    if (params?.new && canCreate) return {};
+    return params?.id && canEdit ? { id: params.id } : null;
   });
+  const [adjustingId, setAdjustingId] = useState(canAdjust ? params?.adjust : undefined);
+  const search = useRef<HTMLInputElement>(null);
 
-  const getStockStatus = (quantity: number, minLevel: number) => {
-    if (quantity === 0) return { label: t('inventory.status.outOfStock'), color: 'text-red-500 bg-red-500/10' };
-    if (quantity <= minLevel) return { label: t('inventory.status.lowStock'), color: 'text-orange-500 bg-orange-500/10' };
-    return { label: t('inventory.status.inStock'), color: 'text-green-500 bg-green-500/10' };
+  useEffect(() => { search.current?.focus(); }, []);
+
+  const all = rows ?? [];
+  const needle = query.trim().toLowerCase();
+  const found = all.filter(({ product, variants, extraBarcodes }) =>
+    !needle ||
+    [product.name, product.barcode, product.sku, ...extraBarcodes.map((b) => b.barcode), ...variants.flatMap((v) => [v.barcode, v.sku])]
+      .some((text) => text?.toLowerCase().includes(needle)));
+  const shown = found.filter((r) => (filter === 'low' ? r.low : filter === 'out' ? r.out : true));
+
+  const atCost = sumMoney(all.map((r) => r.valueAtCost));
+  const atPrice = sumMoney(all.map((r) => r.valueAtPrice));
+
+  const editingRow = all.find((r) => r.product.id === editing?.id);
+  const adjustingRow = all.find((r) => r.product.id === adjustingId);
+
+  /** A scanned or typed code followed by Enter opens that product */
+  const openMatch = () => {
+    const exact = all.find(({ product, extraBarcodes, variants }) =>
+      [product.barcode, product.sku, ...extraBarcodes.map((b) => b.barcode), ...variants.map((v) => v.barcode)]
+        .some((code) => code?.toLowerCase() === needle));
+    const match = exact ?? (shown.length === 1 ? shown[0] : undefined);
+    if (needle && match && canEdit) {
+      setEditing({ id: match.product.id });
+      setQuery('');
+    }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-blue-600 dark:text-blue-400 text-xl">{t('inventory.loading')}</div>
-      </div>
-    );
-  }
+  const remove = async ({ product, stock: sellable, unassigned }: ProductRow) => {
+    const stock = sellable + unassigned;
+    const ok = await confirm({
+      title: t('delete.title', { name: product.name }),
+      message: stock > 0 ? `${t('delete.stock', { quantity: quantityText(stock) })} ${t('delete.message')}` : t('delete.message'),
+      confirmLabel: t('delete.confirm'),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteProduct(product.id);
+    } catch (error) {
+      console.error('Product was not deleted:', error);
+      toast.error(t('delete.failed', { name: product.name }));
+      return;
+    }
+    await logActivity('delete', 'product', t('log.deleted', { name: product.name }), product.id);
+    toast.success(t('delete.done', { name: product.name }));
+  };
+
+  const columns: Column<ProductRow>[] = [
+    {
+      key: 'name',
+      header: t('col.name'),
+      sortValue: (r) => r.product.name,
+      cell: ({ product, variants }) => (
+        <div className="min-w-[9rem]">
+          <span className="flex items-center gap-1.5 font-medium">
+            {product.name}
+            {product.is_quick_key && <Star size={14} className="shrink-0 text-ink-faint" role="img" aria-label={t('row.favourite')} />}
+            {product.age_restricted && <Badge>{t('badge.age')}</Badge>}
+          </span>
+          {variants.length > 0 && <span className="block text-ink-faint">{t('variantCount', { count: variants.length })}</span>}
+        </div>
+      ),
+    },
+    {
+      key: 'barcode',
+      header: t('col.barcode'),
+      sortValue: (r) => r.product.barcode,
+      cell: ({ product }) => <span className="font-mono text-ink-muted">{product.barcode || '–'}</span>,
+    },
+    {
+      key: 'stock',
+      header: t('col.stock'),
+      align: 'right',
+      sortValue: (r) => r.stock,
+      cell: ({ stock, unassigned, low, out }) => (
+        <>
+          <span className="inline-flex items-center gap-2">
+            {out ? <Badge tone="bad">{t('badge.out')}</Badge> : low && <Badge tone="warn">{t('badge.low')}</Badge>}
+            {quantityText(stock)}
+          </span>
+          {unassigned > 0 && <span className="block whitespace-nowrap text-warn">{t('unassigned', { quantity: quantityText(unassigned) })}</span>}
+        </>
+      ),
+    },
+    ...(canEdit ? [{ key: 'cost', header: t('col.cost'), align: 'right' as const, sortValue: (r: ProductRow) => r.cost.min, cell: (r: ProductRow) => rangeText(r.cost, money) }] : []),
+    { key: 'price', header: t('col.price'), align: 'right', sortValue: (r) => r.price.min, cell: (r) => rangeText(r.price, money) },
+    ...(canEdit ? [{
+      key: 'margin',
+      header: t('col.margin'),
+      align: 'right' as const,
+      sortValue: (r: ProductRow) => r.margin?.min,
+      cell: (r: ProductRow) => r.margin === undefined
+        ? <span className="text-ink-faint">–</span>
+        : <span className={r.margin.min < 0 ? 'text-bad' : undefined}>{rangeText(r.margin, formatPercent)}</span>,
+    }] : []),
+  ];
+
+  const clearFilters = () => { setQuery(''); setFilter('all'); search.current?.focus(); };
+
+  const empty = all.length === 0 ? (
+    <EmptyState
+      icon={Package}
+      title={t('empty.title')}
+      hint={t('empty.hint')}
+      action={canCreate && <Button variant="primary" icon={Plus} onClick={() => setEditing({})}>{t('add')}</Button>}
+    />
+  ) : (
+    <EmptyState
+      icon={SearchX}
+      title={t('noMatch.title')}
+      hint={t('noMatch.hint')}
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button onClick={clearFilters}>{t('noMatch.clear')}</Button>
+          {canCreate && /^\d{6,}$/.test(needle) && found.length === 0 && (
+            <Button variant="primary" icon={Plus} onClick={() => setEditing({ barcode: needle })}>{t('noMatch.addBarcode', { code: needle })}</Button>
+          )}
+        </div>
+      }
+    />
+  );
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{t('inventory.title')}</h2>
-        <button 
-          onClick={handleAdd}
-          className="px-4 py-2 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-2xl transition-all flex items-center gap-2"
-        >
-          <Plus size={20} />
-          {t('inventory.addProduct')}
-        </button>
-      </div>
+    <Page
+      title={t('title')}
+      actions={canCreate && <Button variant="primary" icon={Plus} onClick={() => setEditing({})}>{t('add')}</Button>}
+      toolbar={
+        <>
+          <SearchInput
+            ref={search}
+            value={query}
+            onChange={setQuery}
+            // Without preventDefault the same Enter would submit the dialog it opens
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); openMatch(); } }}
+            placeholder={t('search')}
+            className="w-80"
+          />
+          <Segmented<Filter>
+            label={t('filter.label')}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: t('filter.all'), count: found.length },
+              { value: 'low', label: t('filter.low'), count: found.filter((r) => r.low).length },
+              { value: 'out', label: t('filter.out'), count: found.filter((r) => r.out).length },
+            ]}
+          />
+          {canEdit && all.length > 0 && (
+            <p className="ml-auto text-sm tabular-nums text-ink-muted">{t('value', { cost: money(atCost), price: money(atPrice) })}</p>
+          )}
+        </>
+      }
+    >
+      <Card padding="none" className="overflow-hidden">
+        {/* Enter on a row opens a form dialog; the keypress must not reach it and save it at once */}
+        <div onKeyDownCapture={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLTableRowElement) e.preventDefault(); }}>
+          <DataTable
+            caption={t('title')}
+            columns={columns}
+            rows={shown}
+            rowKey={(r) => r.product.id}
+            loading={!rows}
+            empty={empty}
+            initialSort={{ key: 'name' }}
+            onRowClick={canEdit ? (r) => setEditing({ id: r.product.id }) : undefined}
+            actions={(r) => (
+              <>
+                {canAdjust && <IconButton size="sm" icon={PackagePlus} label={t('row.adjust', { name: r.product.name })} onClick={() => setAdjustingId(r.product.id)} />}
+                <IconButton size="sm" icon={Tags} label={t('row.label', { name: r.product.name })} onClick={() => onNavigate('label-printing', { id: r.product.id })} />
+                {canDelete && <IconButton size="sm" icon={Trash2} tone="danger" label={t('row.delete', { name: r.product.name })} onClick={() => void remove(r)} />}
+              </>
+            )}
+          />
+        </div>
+      </Card>
 
-      {/* Table */}
-      <div className="flex-1 overflow-auto rounded-xl">
-        <table className="w-full">
-          <thead className="sticky top-0 bg-gradient-to-r from-gray-50 to-blue-50/30 dark:from-zinc-900 dark:to-blue-950/30 z-10 backdrop-blur-sm">
-            <tr className="border-b border-gray-200 dark:border-zinc-700">
-              <th 
-                onClick={() => handleSort('name')}
-                className="text-left p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-              >
-                {t('inventory.table.name')} {sortField === 'name' && (sortDirection === 'asc' ? '↑' : '↓')}
-              </th>
-              <th 
-                onClick={() => handleSort('barcode')}
-                className="text-left p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-              >
-                {t('inventory.table.barcode')} {sortField === 'barcode' && (sortDirection === 'asc' ? '↑' : '↓')}
-              </th>
-
-              <th 
-                onClick={() => handleSort('stock_quantity')}
-                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-              >
-                {t('inventory.table.stock')} {sortField === 'stock_quantity' && (sortDirection === 'asc' ? '↑' : '↓')}
-              </th>
-              <th 
-                onClick={() => handleSort('cost_price')}
-                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-              >
-                {t('inventory.table.cost')} {sortField === 'cost_price' && (sortDirection === 'asc' ? '↑' : '↓')}
-              </th>
-              <th 
-                onClick={() => handleSort('sale_price')}
-                className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300 cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-              >
-                {t('inventory.table.price')} {sortField === 'sale_price' && (sortDirection === 'asc' ? '↑' : '↓')}
-              </th>
-              <th className="text-center p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300">
-                {t('inventory.table.status')}
-              </th>
-              <th className="text-right p-3 text-sm font-semibold text-gray-600 dark:text-zinc-300">
-                {t('inventory.table.actions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sortedProducts.map((product) => {
-              const stockQty = product.stock_quantity ?? 0;
-              const status = getStockStatus(stockQty, product.min_stock_level);
-              return (
-                <tr key={product.id} className="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/30 transition-colors">
-                  <td className="p-3 text-gray-900 dark:text-white font-medium">{product.name}</td>
-                  <td className="p-3 text-gray-500 dark:text-zinc-400 font-mono text-sm">{product.barcode || '-'}</td>
-                  <td className="p-3 text-right font-mono text-gray-900 dark:text-white">
-                    {typeof product.stock_quantity === 'number' ? product.stock_quantity : (
-                      <span className="text-amber-600 dark:text-amber-400">Stok Yok</span>
-                    )}
-                  </td>
-                  <td className="p-3 text-right font-mono text-gray-500 dark:text-zinc-400">{product.cost_price.toFixed(2)}</td>
-                  <td className="p-3 text-right font-mono text-blue-600 dark:text-blue-400 font-semibold">{product.sale_price.toFixed(2)}</td>
-                  <td className="p-3 text-center">
-                    <span className={clsx('px-2 py-1 rounded-lg text-xs font-medium', status.color)}>
-                      {status.label}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right">
-                    <div className="flex justify-end gap-1">
-                      <button 
-                        onClick={() => {
-                          setAdjustingProduct(product);
-                          setIsAdjustmentModalOpen(true);
-                        }}
-                        title="Adjust Stock"
-                        className="p-2 text-gray-400 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
-                      >
-                        <PackageMinus size={16} />
-                      </button>
-                      <button 
-                        onClick={() => handleEdit(product)}
-                        title="Edit Product"
-                        className="p-2 text-gray-400 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                      >
-                        <Edit2 size={16} />
-                      </button>
-                      <button 
-                        onClick={() => handleDelete(product.id)}
-                        title="Delete Product"
-                        className="p-2 text-gray-400 dark:text-zinc-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-
-        {products.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-gray-400 dark:text-zinc-500 text-lg">{t('inventory.empty.title')}</p>
-            <p className="text-gray-500 dark:text-zinc-600 text-sm mt-2">{t('inventory.empty.subtitle')}</p>
-          </div>
-        )}
-      </div>
-
-      <ProductModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        product={editingProduct}
-        onSave={handleSave}
-      />
+      {editing && (!editing.id || editingRow) && (
+        <ProductModal
+          key={editing.id ?? 'new'}
+          row={editingRow}
+          initialBarcode={editing.barcode}
+          onClose={() => { setEditing(null); search.current?.focus(); }}
+          onAdjust={canAdjust ? () => setAdjustingId(editing.id) : undefined}
+          onVariants={() => onNavigate('variants', { id: editing.id ?? '' })}
+        />
+      )}
 
       <StockAdjustmentModal
-        isOpen={isAdjustmentModalOpen}
-        onClose={() => {
-          setIsAdjustmentModalOpen(false);
-          setAdjustingProduct(undefined);
-        }}
-        product={adjustingProduct}
+        isOpen={Boolean(adjustingRow)}
+        product={adjustingRow?.product}
+        onClose={() => setAdjustingId(undefined)}
       />
-    </div>
+    </Page>
   );
 };

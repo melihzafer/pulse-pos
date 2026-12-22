@@ -1,442 +1,315 @@
-import { db } from '../database';
-import type { LayawayOrder, LayawayOrderItem, LayawayPayment, LayawayOrderStatus } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { db, type LocalLayawayOrder } from '../database/dexieDb';
+import type {
+  CashTransaction, Customer, LayawayOrder, LayawayOrderItem, LayawayOrderStatus, LayawayPayment, Product,
+} from '../types';
+import { includedTax, roundMoney, sumMoney } from '../utils/money';
+import { DrawerService } from './DrawerService';
+import { TaxService } from './TaxService';
 
-const roundToCents = (amount: number) => Math.round(amount * 100) / 100;
+export const LAYAWAY = {
+  minDepositPercent: 20,
+  restockingFeePercent: 10,
+} as const;
+
+export type LayawayTender = 'cash' | 'card';
+
+/** What can go wrong. The screen maps these to a message. */
+export type LayawayErrorCode =
+  | 'NOT_FOUND' | 'NOT_ACTIVE' | 'NO_ITEMS' | 'INVALID_AMOUNT' | 'INVALID_PERCENT' | 'DEPOSIT_TOO_LOW'
+  | 'OVERPAYMENT' | 'PRODUCT_NOT_FOUND' | 'NOT_ENOUGH_STOCK' | 'BALANCE_DUE';
+export class LayawayError extends Error {
+  constructor(readonly code: LayawayErrorCode, message: string = code) {
+    super(message);
+    this.name = 'LayawayError';
+  }
+}
+
+export interface PaymentOptions {
+  method?: LayawayTender;
+  notes?: string;
+  userId?: string;
+}
+
+export interface CancelOptions {
+  /** false gives everything back */
+  applyRestockingFee?: boolean;
+  refundMethod?: LayawayTender;
+  userId?: string;
+}
+
+const tables = () => [
+  db.layaway_orders, db.layaway_order_items, db.layaway_payments, db.products, db.stock_movements, db.tax_rules,
+  ...DrawerService.tables,
+];
+
+const dirty = { _dirty: true, _synced: false } as const;
+
+async function activeOrder(layawayId: string): Promise<LocalLayawayOrder> {
+  const order = await db.layaway_orders.get(layawayId);
+  if (!order || order._deleted) throw new LayawayError('NOT_FOUND', 'Layaway order not found');
+  if (order.status !== 'active') throw new LayawayError('NOT_ACTIVE', 'This layaway order is not active');
+  return order;
+}
+
+/** Books one payment. Call inside a transaction over `tables()`. */
+async function applyPayment(order: LocalLayawayOrder, amount: number, options: PaymentOptions): Promise<LayawayPayment> {
+  if (!(amount > 0)) throw new LayawayError('INVALID_AMOUNT', 'Enter an amount above zero');
+  if (amount > order.balance_due) throw new LayawayError('OVERPAYMENT', 'The amount is more than what is left to pay');
+
+  const now = new Date().toISOString();
+  const method = options.method ?? 'cash';
+  const payment: LayawayPayment = {
+    id: crypto.randomUUID(),
+    layaway_id: order.id,
+    amount,
+    payment_date: now,
+    payment_method: method,
+    notes: options.notes,
+  };
+  await db.layaway_payments.add({ ...payment, _synced: false });
+  await DrawerService.recordMovement({
+    workspaceId: order.workspace_id,
+    type: 'pay_in',
+    source: 'layaway',
+    method,
+    amount,
+    reason: order.order_number,
+    referenceId: order.id,
+    userId: options.userId,
+  });
+
+  const balance = roundMoney(order.balance_due - amount);
+  await db.layaway_orders.update(order.id, {
+    balance_due: balance,
+    ...(balance === 0 && { status: 'completed' as const, completed_at: now }),
+    ...dirty,
+  });
+  return payment;
+}
+
+async function moveReserved(order: LayawayOrder, item: LayawayOrderItem, change: number, note: string, now: string) {
+  const product = await db.products.get(item.product_id);
+  if (!product) return;
+  await db.products.update(product.id, { stock_quantity: product.stock_quantity + change, updated_at: now, ...dirty });
+  await db.stock_movements.add({
+    id: crypto.randomUUID(),
+    workspace_id: order.workspace_id,
+    product_id: product.id,
+    quantity_change: change,
+    reason: 'correction', // the movement types have no layaway reservation
+    reference_id: order.id,
+    created_at: now,
+    adjustment_reason: 'other',
+    adjustment_notes: note,
+    _synced: false,
+  });
+}
 
 export class LayawayService {
-  /**
-   * Generate next layaway order number (LAY-001, LAY-002, etc.)
-   */
+  /** LAY-001, LAY-002 and so on. Deleted orders keep their number. */
   static async generateLayawayNumber(workspaceId: string): Promise<string> {
-    const existing = await db.layaway_orders
-      .where('workspace_id')
-      .equals(workspaceId)
-      .toArray();
+    const existing = await db.layaway_orders.where('workspace_id').equals(workspaceId).toArray();
+    const last = existing.reduce((max, o) => Math.max(max, Number(/^LAY-(\d+)$/.exec(o.order_number)?.[1] ?? 0)), 0);
+    return `LAY-${String(last + 1).padStart(3, '0')}`;
+  }
 
-    const numbers = existing
-      .map((lay) => lay.order_number)
-      .filter((num) => num.startsWith('LAY-'))
-      .map((num) => parseInt(num.replace('LAY-', ''), 10))
-      .filter((num) => !isNaN(num));
+  /** The smallest first payment for an order of this total. */
+  static minimumDeposit(total: number, percent: number = LAYAWAY.minDepositPercent): number {
+    return roundMoney(total * (percent / 100));
+  }
 
-    const maxNumber = numbers.length > 0 ? Math.max(...numbers) : 0;
-    const nextNumber = maxNumber + 1;
-
-    return `LAY-${String(nextNumber).padStart(3, '0')}`;
+  /** What cancelling gives back and what the shop keeps. */
+  static cancellation(order: Pick<LayawayOrder, 'total' | 'balance_due' | 'restocking_fee_percent'>, applyFee = true) {
+    const paid = Math.max(0, roundMoney(order.total - order.balance_due));
+    const fee = applyFee ? roundMoney(paid * ((order.restocking_fee_percent ?? LAYAWAY.restockingFeePercent) / 100)) : 0;
+    return { paid, fee, refund: roundMoney(paid - fee) };
   }
 
   /**
-   * Create a new layaway order
+   * Reserves the goods and takes the first payment, all or nothing. Prices include VAT,
+   * so the total is the sum of the lines.
    */
   static async createLayawayOrder(
     workspaceId: string,
     data: {
       customerId: string;
       userId: string;
-      items: Array<{
-        productId: string;
-        quantity: number;
-        unitPrice: number;
-      }>;
+      items: Array<{ productId: string; quantity: number; unitPrice: number }>;
       depositAmount: number;
-      depositPercentage: number;
+      paymentMethod?: LayawayTender;
+      depositPercentage?: number;
       restockingFeePercent?: number;
       notes?: string;
     }
-  ): Promise<{ order: LayawayOrder; items: LayawayOrderItem[] }> {
-    const orderNumber = await this.generateLayawayNumber(workspaceId);
-    const now = new Date().toISOString();
-
-    // Calculate totals
-    const subtotal = data.items.reduce(
-      (sum, item) => sum + item.quantity * item.unitPrice,
-      0
-    );
-    const tax = subtotal * 0.2; // 20% VAT - make configurable
-    const total = subtotal + tax;
-
-    // Validate deposit
-    const depositAmount = roundToCents(data.depositAmount);
-    const minDeposit = roundToCents(total * (data.depositPercentage / 100));
-    if (depositAmount < minDeposit) {
-      throw new Error(
-        `Deposit must be at least ${data.depositPercentage}% (${minDeposit.toFixed(2)} BGN)`
-      );
+  ): Promise<{ order: LayawayOrder; items: LayawayOrderItem[]; payment: LayawayPayment }> {
+    if (data.items.length === 0) throw new LayawayError('NO_ITEMS', 'Add at least one product');
+    if (data.items.some(i => !(i.quantity > 0) || !(i.unitPrice >= 0))) throw new LayawayError('INVALID_AMOUNT', 'Check the quantities');
+    const percent = data.depositPercentage ?? LAYAWAY.minDepositPercent;
+    const feePercent = data.restockingFeePercent ?? LAYAWAY.restockingFeePercent;
+    if (percent < LAYAWAY.minDepositPercent || percent > 100 || !(feePercent >= 0 && feePercent <= 100)) {
+      throw new LayawayError('INVALID_PERCENT', 'Percentages must be between their limits');
     }
 
-    const order: LayawayOrder = {
-      id: uuidv4(),
-      workspace_id: workspaceId,
-      order_number: orderNumber,
-      customer_id: data.customerId,
-      user_id: data.userId,
-      status: 'active',
-      subtotal,
-      tax,
-      total,
-      deposit_amount: depositAmount,
-      balance_due: roundToCents(total), // recordPayment below subtracts the deposit
-      deposit_percentage: data.depositPercentage,
-      restocking_fee_percent: data.restockingFeePercent || 10,
-      notes: data.notes,
-      created_at: now,
-    };
+    return db.transaction('rw', tables(), async () => {
+      const id = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const orderNumber = await this.generateLayawayNumber(workspaceId);
+      const items: LayawayOrderItem[] = [];
+      const taxes: number[] = [];
+      const reserved = new Map<string, number>();
+      const products: Product[] = [];
 
-    const items: LayawayOrderItem[] = [];
-    const tables = [db.layaway_orders, db.layaway_order_items, db.layaway_payments, db.products, db.stock_movements];
+      for (const line of data.items) {
+        const product = await db.products.get(line.productId);
+        if (!product || product._deleted) throw new LayawayError('PRODUCT_NOT_FOUND', `Product ${line.productId} not found`);
+        const wanted = (reserved.get(product.id) ?? 0) + line.quantity;
+        if (wanted > product.stock_quantity) throw new LayawayError('NOT_ENOUGH_STOCK', `Not enough stock of ${product.name}`);
+        reserved.set(product.id, wanted);
+        products.push(product);
 
-    // All or nothing: a failure must not leave reserved stock or an unpaid order behind
-    const saved = await db.transaction('rw', tables, async () => {
-      await db.layaway_orders.add({
-        ...order,
-        _synced: false,
-        _dirty: true,
-      });
-
-      // Create layaway items and reserve stock
-      for (const itemData of data.items) {
-        // Get product for snapshot
-        const product = await db.products.get(itemData.productId);
-        if (!product) {
-          throw new Error(`Product ${itemData.productId} not found`);
-        }
-
-        const item: LayawayOrderItem = {
-          id: uuidv4(),
-          layaway_id: order.id,
-          product_id: itemData.productId,
+        const subtotal = roundMoney(line.quantity * line.unitPrice);
+        const rate = (await TaxService.getTaxRuleForProduct(workspaceId, product.id, product.category_id))?.rate ?? 20;
+        taxes.push(includedTax(subtotal, rate));
+        items.push({
+          id: crypto.randomUUID(),
+          layaway_id: id,
+          product_id: product.id,
           product_name: product.name,
-          quantity: itemData.quantity,
-          unit_price: itemData.unitPrice,
-          subtotal: itemData.quantity * itemData.unitPrice,
-        };
-
-        await db.layaway_order_items.add({
-          ...item,
-          _synced: false,
-        });
-
-        items.push(item);
-
-        // Reserve stock (reduce available quantity)
-        await db.products.update(itemData.productId, {
-          stock_quantity: product.stock_quantity - itemData.quantity,
-          _dirty: true,
-          _synced: false,
-        });
-
-        // Create stock movement for reservation
-        await db.stock_movements.add({
-          id: uuidv4(),
-          workspace_id: workspaceId,
-          product_id: itemData.productId,
-          quantity_change: -itemData.quantity,
-          reason: 'correction', // Use 'correction' for layaway reservations
-          reference_id: order.id,
-          created_at: now,
-          adjustment_reason: 'other',
-          adjustment_notes: `Layaway reservation: ${orderNumber}`,
-          _synced: false,
+          quantity: line.quantity,
+          unit_price: roundMoney(line.unitPrice),
+          subtotal,
         });
       }
 
-      // Record the deposit payment
-      await this.recordPayment(order.id, depositAmount, 'Deposit payment');
+      const total = sumMoney(items.map(i => i.subtotal));
+      const tax = sumMoney(taxes);
+      const deposit = roundMoney(data.depositAmount);
+      const minimum = this.minimumDeposit(total, percent);
+      if (deposit < minimum) throw new LayawayError('DEPOSIT_TOO_LOW', `Deposit must be at least ${percent}% (${minimum.toFixed(2)} EUR)`);
+      if (deposit > total) throw new LayawayError('OVERPAYMENT', 'The deposit is more than the total');
 
-      return db.layaway_orders.get(order.id);
+      const order: LocalLayawayOrder = {
+        id,
+        workspace_id: workspaceId,
+        order_number: orderNumber,
+        customer_id: data.customerId,
+        user_id: data.userId,
+        status: 'active',
+        subtotal: roundMoney(total - tax),
+        tax,
+        total,
+        deposit_amount: deposit,
+        balance_due: total,
+        deposit_percentage: percent,
+        restocking_fee_percent: feePercent,
+        notes: data.notes,
+        created_at: now,
+        ...dirty,
+      };
+      await db.layaway_orders.add(order);
+      await db.layaway_order_items.bulkAdd(items.map(item => ({ ...item, _synced: false })));
+      for (const item of items) await moveReserved(order, item, -item.quantity, `Layaway reservation: ${orderNumber}`, now);
+
+      const payment = await applyPayment(order, deposit, { method: data.paymentMethod, userId: data.userId });
+      const saved = await db.layaway_orders.get(id);
+      return { order: saved ?? order, items, payment };
     });
-
-    return {
-      order: {
-        ...order,
-        balance_due: saved?.balance_due ?? order.balance_due,
-        status: saved?.status ?? order.status,
-        completed_at: saved?.completed_at,
-      },
-      items,
-    };
   }
 
-  /**
-   * Record a payment towards a layaway order
-   */
-  static async recordPayment(
-    layawayId: string,
-    amount: number,
-    notes?: string
-  ): Promise<LayawayPayment> {
-    const order = await db.layaway_orders.get(layawayId);
-    if (!order) throw new Error('Layaway order not found');
-
-    if (order.status !== 'active') {
-      throw new Error('Can only make payments on active layaway orders');
-    }
-
-    const now = new Date().toISOString();
-
-    const payment: LayawayPayment = {
-      id: uuidv4(),
-      layaway_id: layawayId,
-      amount,
-      payment_date: now,
-      notes,
-    };
-
-    await db.layaway_payments.add({
-      ...payment,
-      _synced: false,
-    });
-
-    // Update order balance
-    const newBalance = roundToCents(order.balance_due - amount);
-
-    await db.layaway_orders.update(layawayId, {
-      balance_due: newBalance,
-      _dirty: true,
-      _synced: false,
-    });
-
-    // If fully paid, complete the layaway
-    if (newBalance <= 0) {
-      await this.completeLayaway(layawayId);
-    }
-
-    return payment;
+  /** Takes money towards an order. Paying the last cent completes it. */
+  static async recordPayment(layawayId: string, amount: number, options: PaymentOptions = {}): Promise<LayawayPayment> {
+    return db.transaction('rw', tables(), async () => applyPayment(await activeOrder(layawayId), roundMoney(amount), options));
   }
 
-  /**
-   * Complete a layaway order (convert to sale)
-   */
+  /** Closes an order that has nothing left to pay. The goods left stock when they were reserved. */
   static async completeLayaway(layawayId: string): Promise<void> {
-    const order = await db.layaway_orders.get(layawayId);
-    if (!order) throw new Error('Layaway order not found');
-
-    const now = new Date().toISOString();
-
-    // Update order status
-    await db.layaway_orders.update(layawayId, {
-      status: 'completed',
-      completed_at: now,
-      _dirty: true,
-      _synced: false,
+    await db.transaction('rw', db.layaway_orders, async () => {
+      const order = await activeOrder(layawayId);
+      if (order.balance_due > 0) throw new LayawayError('BALANCE_DUE', 'There is still money to pay');
+      await db.layaway_orders.update(layawayId, { status: 'completed', completed_at: new Date().toISOString(), ...dirty });
     });
-
-    // Items are already removed from stock during reservation
-    // No additional stock adjustments needed
   }
 
-  /**
-   * Cancel a layaway order
-   */
+  /** Puts the goods back and pays back what was paid, less the fee, all or nothing. */
   static async cancelLayaway(
     layawayId: string,
-    applyRestockingFee: boolean = true
-  ): Promise<{ refundAmount: number }> {
-    const order = await db.layaway_orders.get(layawayId);
-    if (!order) throw new Error('Layaway order not found');
+    options: CancelOptions = {}
+  ): Promise<{ refundAmount: number; fee: number; paid: number }> {
+    return db.transaction('rw', tables(), async () => {
+      const order = await activeOrder(layawayId);
+      const now = new Date().toISOString();
+      const { paid, fee, refund } = this.cancellation(order, options.applyRestockingFee ?? true);
 
-    if (order.status !== 'active') {
-      throw new Error('Can only cancel active layaway orders');
-    }
+      await db.layaway_orders.update(layawayId, { status: 'cancelled', cancelled_at: now, ...dirty });
+      const items = await db.layaway_order_items.where('layaway_id').equals(layawayId).toArray();
+      for (const item of items) await moveReserved(order, item, item.quantity, `Layaway cancelled: ${order.order_number}`, now);
 
-    const now = new Date().toISOString();
-
-    // Calculate total paid
-    const payments = await db.layaway_payments
-      .where('layaway_id')
-      .equals(layawayId)
-      .toArray();
-
-    const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
-
-    // Calculate refund (minus restocking fee if applicable)
-    let refundAmount = totalPaid;
-    if (applyRestockingFee) {
-      const restockingFee = totalPaid * (order.restocking_fee_percent / 100);
-      refundAmount = totalPaid - restockingFee;
-    }
-
-    // Update order status
-    await db.layaway_orders.update(layawayId, {
-      status: 'cancelled',
-      cancelled_at: now,
-      _dirty: true,
-      _synced: false,
-    });
-
-    // Return items to stock
-    const items = await db.layaway_order_items
-      .where('layaway_id')
-      .equals(layawayId)
-      .toArray();
-
-    for (const item of items) {
-      const product = await db.products.get(item.product_id);
-      if (product) {
-        await db.products.update(item.product_id, {
-          stock_quantity: product.stock_quantity + item.quantity,
-          _dirty: true,
-          _synced: false,
-        });
-
-        // Create stock movement for return
-        await db.stock_movements.add({
-          id: uuidv4(),
-          workspace_id: order.workspace_id,
-          product_id: item.product_id,
-          quantity_change: item.quantity,
-          reason: 'correction',
-          reference_id: order.id,
-          created_at: now,
-          adjustment_reason: 'other',
-          adjustment_notes: `Layaway cancelled: ${order.order_number}`,
-          _synced: false,
+      if (refund > 0) {
+        await DrawerService.recordMovement({
+          workspaceId: order.workspace_id,
+          type: 'refund',
+          source: 'layaway',
+          method: options.refundMethod ?? 'cash',
+          amount: refund,
+          reason: order.order_number,
+          referenceId: order.id,
+          userId: options.userId,
         });
       }
-    }
-
-    return { refundAmount };
+      return { refundAmount: refund, fee, paid };
+    });
   }
 
-  /**
-   * Get all layaway orders for a workspace
-   */
+  /** Newest first */
   static async getLayawayOrders(
     workspaceId: string,
-    filters?: {
-      status?: LayawayOrderStatus;
-      customerId?: string;
-    }
+    filters?: { status?: LayawayOrderStatus; customerId?: string }
   ): Promise<LayawayOrder[]> {
-    let orders = await db.layaway_orders
+    const orders = await db.layaway_orders
       .where('workspace_id')
       .equals(workspaceId)
+      .filter(o => !o._deleted
+        && (!filters?.status || o.status === filters.status)
+        && (!filters?.customerId || o.customer_id === filters.customerId))
       .toArray();
-
-    orders = orders.filter((o) => !o._deleted);
-
-    if (filters?.status) {
-      orders = orders.filter((o) => o.status === filters.status);
-    }
-
-    if (filters?.customerId) {
-      orders = orders.filter((o) => o.customer_id === filters.customerId);
-    }
-
-    // Sort by created date descending
-    orders.sort((a, b) => {
-      const dateA = new Date(a.created_at).getTime();
-      const dateB = new Date(b.created_at).getTime();
-      return dateB - dateA;
-    });
-
-    return orders;
+    return orders.sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 
-  /**
-   * Get a single layaway order with details
-   */
   static async getLayawayOrderById(layawayId: string): Promise<{
     order: LayawayOrder;
     items: LayawayOrderItem[];
     payments: LayawayPayment[];
-    customer: any;
+    refunds: CashTransaction[];
+    customer: Customer | undefined;
   } | null> {
     const order = await db.layaway_orders.get(layawayId);
     if (!order || order._deleted) return null;
 
-    const items = await db.layaway_order_items
-      .where('layaway_id')
-      .equals(layawayId)
+    const items = await db.layaway_order_items.where('layaway_id').equals(layawayId).toArray();
+    const payments = await this.getPaymentHistory(layawayId);
+    const refunds = await db.cash_transactions
+      .where('workspace_id')
+      .equals(order.workspace_id)
+      .filter(m => m.reference_id === layawayId && m.type === 'refund')
       .toArray();
-
-    const payments = await db.layaway_payments
-      .where('layaway_id')
-      .equals(layawayId)
-      .toArray();
-
-    const customer = await db.customers.get(order.customer_id);
-
-    return {
-      order,
-      items,
-      payments,
-      customer,
-    };
+    return { order, items, payments, refunds, customer: await db.customers.get(order.customer_id) };
   }
 
-  /**
-   * Get layaway items with product details
-   */
-  static async getLayawayItemsWithProducts(layawayId: string): Promise<
-    Array<{
-      item: LayawayOrderItem;
-      product: any;
-    }>
-  > {
-    const items = await db.layaway_order_items
-      .where('layaway_id')
-      .equals(layawayId)
-      .toArray();
-
-    const results = await Promise.all(
-      items.map(async (item) => {
-        const product = await db.products.get(item.product_id);
-        return {
-          item,
-          product: product!,
-        };
-      })
-    );
-
-    return results.filter((r) => r.product);
-  }
-
-  /**
-   * Get payment history for a layaway order
-   */
+  /** Oldest first */
   static async getPaymentHistory(layawayId: string): Promise<LayawayPayment[]> {
-    const payments = await db.layaway_payments
-      .where('layaway_id')
-      .equals(layawayId)
-      .toArray();
-
-    // Sort by payment date ascending
-    payments.sort((a, b) => {
-      const dateA = new Date(a.payment_date).getTime();
-      const dateB = new Date(b.payment_date).getTime();
-      return dateA - dateB;
-    });
-
-    return payments;
+    const payments = await db.layaway_payments.where('layaway_id').equals(layawayId).toArray();
+    return payments.sort((a, b) => a.payment_date.localeCompare(b.payment_date));
   }
 
-  /**
-   * Get layaway statistics for workspace
-   */
   static async getLayawayStats(workspaceId: string): Promise<{
     activeOrders: number;
     totalValue: number;
     totalCollected: number;
     totalOutstanding: number;
   }> {
-    const orders = await db.layaway_orders
-      .where('workspace_id')
-      .equals(workspaceId)
-      .toArray();
-
-    const activeOrders = orders.filter((o) => !o._deleted && o.status === 'active');
-
-    const totalValue = activeOrders.reduce((sum, o) => sum + o.total, 0);
-    const totalOutstanding = activeOrders.reduce((sum, o) => sum + o.balance_due, 0);
-    const totalCollected = totalValue - totalOutstanding;
-
-    return {
-      activeOrders: activeOrders.length,
-      totalValue,
-      totalCollected,
-      totalOutstanding,
-    };
+    const active = await this.getLayawayOrders(workspaceId, { status: 'active' });
+    const totalValue = sumMoney(active.map(o => o.total));
+    const totalOutstanding = sumMoney(active.map(o => o.balance_due));
+    return { activeOrders: active.length, totalValue, totalCollected: roundMoney(totalValue - totalOutstanding), totalOutstanding };
   }
 }
