@@ -1,6 +1,10 @@
 import { db, LocalCommissionRate, LocalCommissionEarned, LocalCommissionPayout } from '../database/dexieDb';
 import type { CommissionRate, CommissionEarned, CommissionPayout, Sale } from '../types';
-import { roundMoney } from '../utils/money';
+import { roundMoney, sumMoney } from '../utils/money';
+
+/** A date without a time is that whole local day */
+const dayStart = (value: string) => (value.length === 10 ? new Date(`${value}T00:00:00`).toISOString() : value);
+const dayEnd = (value: string) => (value.length === 10 ? new Date(`${value}T23:59:59.999`).toISOString() : value);
 
 export const CommissionService = {
   async setRate(data: {
@@ -63,7 +67,10 @@ export const CommissionService = {
       quantity: i.quantity,
     }));
     if ((await this.getRates(sale.user_id, sale.workspace_id)).length > 0) {
-      return this.calculateForSale({ id: sale.id, cashier_id: sale.user_id, workspace_id: sale.workspace_id, items });
+      // A rate can be bound to a category, which the sale line does not carry
+      const products = await db.products.bulkGet(items.map(i => i.product_id));
+      const categorised = items.map((item, index) => ({ ...item, category_id: products[index]?.category_id }));
+      return this.calculateForSale({ id: sale.id, cashier_id: sale.user_id, workspace_id: sale.workspace_id, items: categorised });
     }
     const rate = (await db.users.get(sale.user_id))?.commission_rate ?? 0;
     if (rate <= 0) return [];
@@ -165,16 +172,19 @@ export const CommissionService = {
       .equals(userId)
       .filter(e =>
         e.workspace_id === workspaceId &&
-        (e.created_at || '') >= startDate &&
-        (e.created_at || '') <= endDate
+        e.status !== 'cancelled' &&
+        (e.created_at || '') >= dayStart(startDate) &&
+        (e.created_at || '') <= dayEnd(endDate)
       )
       .toArray();
+    const total = (status?: CommissionEarned['status']) =>
+      sumMoney(earned.filter(e => !status || e.status === status).map(e => e.amount));
 
     return {
-      totalEarned: earned.reduce((sum, e) => sum + e.amount, 0),
-      pending: earned.filter(e => e.status === 'pending').reduce((sum, e) => sum + e.amount, 0),
-      approved: earned.filter(e => e.status === 'approved').reduce((sum, e) => sum + e.amount, 0),
-      paid: earned.filter(e => e.status === 'paid').reduce((sum, e) => sum + e.amount, 0),
+      totalEarned: total(),
+      pending: total('pending'),
+      approved: total('approved'),
+      paid: total('paid'),
       transactionCount: earned.length,
     };
   },
@@ -186,42 +196,44 @@ export const CommissionService = {
     periodEnd: string;
     notes?: string;
   }): Promise<CommissionPayout> {
-    const pending = await db.commission_earned
-      .where('user_id')
-      .equals(data.userId)
-      .filter(e =>
-        e.workspace_id === data.workspaceId &&
-        e.status === 'pending'
-      )
-      .toArray();
+    // One transaction: two clicks cannot pay twice, and a failure leaves every line open
+    return db.transaction('rw', db.commission_earned, db.commission_payouts, async () => {
+      const pending = await db.commission_earned
+        .where('user_id')
+        .equals(data.userId)
+        .filter(e =>
+          e.workspace_id === data.workspaceId &&
+          e.status === 'pending' &&
+          (e.created_at || '') >= dayStart(data.periodStart) &&
+          (e.created_at || '') <= dayEnd(data.periodEnd)
+        )
+        .toArray();
 
-    if (pending.length === 0) throw new Error('NO_PENDING_COMMISSIONS');
+      if (pending.length === 0) throw new Error('NO_PENDING_COMMISSIONS');
 
-    const totalAmount = pending.reduce((sum, e) => sum + e.amount, 0);
-    const now = new Date().toISOString();
+      const now = new Date().toISOString();
+      for (const item of pending) {
+        await db.commission_earned.update(item.id, { status: 'paid', _synced: false, _dirty: true });
+      }
 
-    // Mark all pending as paid
-    for (const item of pending) {
-      await db.commission_earned.update(item.id, { status: 'paid', _dirty: true });
-    }
+      const payout: LocalCommissionPayout = {
+        id: crypto.randomUUID(),
+        workspace_id: data.workspaceId,
+        user_id: data.userId,
+        amount: sumMoney(pending.map(e => e.amount)),
+        period_start: data.periodStart,
+        period_end: data.periodEnd,
+        status: 'paid',
+        paid_at: now,
+        notes: data.notes,
+        created_at: now,
+        _synced: false,
+        _dirty: true,
+      };
 
-    const payout: LocalCommissionPayout = {
-      id: crypto.randomUUID(),
-      workspace_id: data.workspaceId,
-      user_id: data.userId,
-      amount: totalAmount,
-      period_start: data.periodStart,
-      period_end: data.periodEnd,
-      status: 'paid',
-      paid_at: now,
-      notes: data.notes,
-      created_at: now,
-      _synced: false,
-      _dirty: true,
-    };
-
-    await db.commission_payouts.add(payout);
-    return payout;
+      await db.commission_payouts.add(payout);
+      return payout;
+    });
   },
 
   async getPayouts(userId: string, workspaceId: string): Promise<CommissionPayout[]> {

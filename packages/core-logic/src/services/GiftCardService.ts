@@ -21,6 +21,12 @@ export class GiftCardService {
     return cardNumber.replace(/\s+/g, '').toUpperCase();
   }
 
+  /** The card with this number, however it was typed now or stored by an older build */
+  static async findByNumber(cardNumber: string) {
+    const spellings = [...new Set([this.normalizeCardNumber(cardNumber), cardNumber])];
+    return db.gift_cards.where('card_number').anyOf(spellings).filter((c) => !c._deleted).first();
+  }
+
   /**
    * Issue a new gift card (sell)
    */
