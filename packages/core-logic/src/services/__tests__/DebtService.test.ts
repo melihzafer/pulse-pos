@@ -12,6 +12,7 @@ vi.mock('../../database/dexieDb', () => ({
       where: vi.fn(),
       add: vi.fn(),
     },
+    transaction: async (_mode: string, _tables: unknown, fn: () => Promise<unknown>) => fn(),
   },
 }));
 

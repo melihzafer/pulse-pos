@@ -36,6 +36,15 @@ const localDay = (date: Date) =>
 
 const DAY_MINUTES = 8 * 60;
 
+/**
+ * A date without a time is a whole local day, so it becomes the first or the last moment of
+ * that day here. new Date('YYYY-MM-DD') would read it as UTC midnight and drop early shifts.
+ */
+const dayStart = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`).toISOString() : value;
+const dayEnd = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T23:59:59.999`).toISOString() : value;
+
 export const TimeClockService = {
   /**
    * Overtime of one person: what each local day has above 8 hours, so a split day still counts.
@@ -145,7 +154,7 @@ export const TimeClockService = {
     const entry = await db.time_clock_entries
       .where('user_id')
       .equals(userId)
-      .filter(e => !e.clock_out)
+      .filter(e => !e.clock_out && !e._deleted)
       .first();
 
     return {
@@ -165,7 +174,7 @@ export const TimeClockService = {
     return await db.time_clock_entries
       .where('user_id')
       .equals(userId)
-      .filter(e => e.clock_in >= startDate && e.clock_in <= endDate)
+      .filter(e => !e._deleted && e.clock_in >= dayStart(startDate) && e.clock_in <= dayEnd(endDate))
       .toArray();
   },
 
@@ -185,7 +194,7 @@ export const TimeClockService = {
     let entries = await db.time_clock_entries
       .where('workspace_id')
       .equals(workspaceId)
-      .filter(e => e.clock_in >= startDate && e.clock_in <= endDate)
+      .filter(e => !e._deleted && e.clock_in >= dayStart(startDate) && e.clock_in <= dayEnd(endDate))
       .toArray();
 
     if (options?.userId) {
@@ -242,11 +251,12 @@ export const TimeClockService = {
       ?? entry.break_minutes + (closing && clockOut ? minutesSince(breakStart, clockOut) : 0);
 
     let totalHours = entry.total_hours;
-    let overtimeHours = entry.overtime_hours;
+    // A row that never stored overtime, such as one that came from the server, counts as none
+    let overtimeHours = entry.overtime_hours ?? 0;
 
     if (Number.isNaN(clockIn.getTime()) || (clockOut && !(clockOut > clockIn))) throw new Error('INVALID_TIMES');
     const span = ((clockOut ?? new Date()).getTime() - clockIn.getTime()) / 60_000;
-    if (breakMinutes < 0 || breakMinutes > span) throw new Error('INVALID_BREAK');
+    if (!Number.isFinite(breakMinutes) || breakMinutes < 0 || breakMinutes > span) throw new Error('INVALID_BREAK');
 
     if (clockOut) {
       const totalMinutes = (clockOut.getTime() - clockIn.getTime()) / (1000 * 60) - breakMinutes;
@@ -285,16 +295,21 @@ export const TimeClockService = {
     entries: number;
   }> {
     const entries = await this.getUserEntries(userId, startDate, endDate);
-    
+
+    // Overtime is what a local day has above 8 hours, so the shifts of a day are added up first
+    const days = new Map<string, number>();
+    for (const entry of entries) {
+      if (!entry.total_hours) continue;
+      const day = localDay(new Date(entry.clock_in));
+      days.set(day, (days.get(day) ?? 0) + entry.total_hours);
+    }
+
     let regularHours = 0;
     let overtimeHours = 0;
 
-    for (const entry of entries) {
-      if (entry.total_hours) {
-        const regular = Math.min(entry.total_hours, 8);
-        regularHours += regular;
-        overtimeHours += entry.overtime_hours || 0;
-      }
+    for (const hours of days.values()) {
+      regularHours += Math.min(hours, 8);
+      overtimeHours += Math.max(0, hours - 8);
     }
 
     return {
@@ -324,7 +339,10 @@ export const TimeClockService = {
       totalHours: number;
     };
   }> {
-    const weekStart = new Date(weekStartDate);
+    // A date without a time is a local day; new Date('YYYY-MM-DD') would read it as UTC midnight
+    const weekStart = /^\d{4}-\d{2}-\d{2}$/.test(weekStartDate)
+      ? new Date(`${weekStartDate}T00:00:00`)
+      : new Date(weekStartDate);
     const weekEnd = new Date(weekStart);
     weekEnd.setDate(weekEnd.getDate() + 7);
 

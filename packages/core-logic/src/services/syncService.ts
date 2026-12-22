@@ -2,6 +2,12 @@ import { db } from '../database';
 import { isSupabaseConfigured, supabase } from '../database/supabaseClient';
 import { Sale, StockMovement } from '../types';
 
+/**
+ * A row still to send. Rows written by older builds carry no synced_at at all, and a row
+ * that reached the server always has a time there, so anything without one is pending.
+ */
+const isPending = (row: { synced_at?: string; _synced?: boolean }) => !row.synced_at && row._synced !== true;
+
 class SyncService {
   private isOnline: boolean = navigator.onLine;
   private isSyncing: boolean = false;
@@ -142,10 +148,7 @@ class SyncService {
     const failures: unknown[] = [];
     try {
       // Get unsynced sales
-      const unsyncedSales = await db.sales
-        .where('synced_at')
-        .equals('')
-        .toArray();
+      const unsyncedSales = await db.sales.filter(isPending).toArray();
 
       console.log(`Pushing ${unsyncedSales.length} unsynced sales`);
 
@@ -154,10 +157,7 @@ class SyncService {
       }
 
       // Get unsynced stock movements
-      const unsyncedMovements = await db.stock_movements
-        .where('synced_at')
-        .equals('')
-        .toArray();
+      const unsyncedMovements = await db.stock_movements.filter(isPending).toArray();
 
       console.log(`Pushing ${unsyncedMovements.length} unsynced stock movements`);
 
@@ -267,15 +267,9 @@ class SyncService {
     pendingMovements: number;
     lastSync: string | null;
   }> {
-    const unsyncedSales = await db.sales
-      .where('synced_at')
-      .equals('')
-      .count();
+    const unsyncedSales = await db.sales.filter(isPending).count();
 
-    const unsyncedMovements = await db.stock_movements
-      .where('synced_at')
-      .equals('')
-      .count();
+    const unsyncedMovements = await db.stock_movements.filter(isPending).count();
 
     const lastSync = await db.sync_metadata.get({ key: 'last_sync_timestamp' });
 

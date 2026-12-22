@@ -602,6 +602,10 @@ export class PulseDatabase extends Dexie {
           .equals(PLACEHOLDER_WORKSPACE_ID)
           .modify({ workspace_id: DEFAULT_WORKSPACE_ID });
       }
+      // No index to search by yet, so every row is read
+      await tx.table('cash_transactions').toCollection().modify((row: LocalCashTransaction) => {
+        if (row.workspace_id === PLACEHOLDER_WORKSPACE_ID) row.workspace_id = DEFAULT_WORKSPACE_ID;
+      });
     });
 
     // Scale barcodes look products up by sku. The daily report reads cash movements by

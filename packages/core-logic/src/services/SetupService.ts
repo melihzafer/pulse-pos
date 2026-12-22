@@ -82,12 +82,27 @@ export const SetupService = {
 
     await db.workspace_settings.put(settings);
 
-    // 2. Initialize default tax rules
+    // 2. Initialize default tax rules. A run that was interrupted and repeated has one already,
+    // so the default it created is brought in line with the settings of this run.
     await TaxService.initializeDefaultTaxRules(workspaceId, defaultTaxRate, defaultTaxType);
+    await db.tax_rules
+      .where('workspace_id')
+      .equals(workspaceId)
+      .filter(rule => !rule._deleted && rule.is_active && rule.applies_to === 'all' && rule.is_default)
+      .modify({
+        name: `Default Tax (${defaultTaxRate}%)`,
+        rate: defaultTaxRate,
+        type: defaultTaxType,
+        updated_at: new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      });
 
     // The first shop, so sales, stock and hours have a location from the first day
     const location = await LocationService.getOrCreateDefaultLocation(workspaceId);
-    if (settings.address && !location.address) await db.locations.update(location.id, { address: settings.address });
+    if (settings.address && location.address !== settings.address) {
+      await db.locations.update(location.id, { address: settings.address });
+    }
 
     // 3. Sample products and customers, only when asked for
     if (data.seedDemoData) await DemoDataService.seed(workspaceId);

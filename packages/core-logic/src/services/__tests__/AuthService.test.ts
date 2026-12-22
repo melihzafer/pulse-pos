@@ -12,9 +12,10 @@ const storage = vi.hoisted(() => {
 });
 
 import { db } from '../../database/dexieDb';
+import { DEFAULT_WORKSPACE_ID } from '../../database/workspace';
 import { useAuthStore } from '../../store/authStore';
 import { hashSecret, verifySecret } from '../../utils/credentials';
-import { AuthService } from '../AuthService';
+import { AuthService, PERMISSION_KEYS, isAdminRole } from '../AuthService';
 import { LoginLockedError } from '../LoginThrottle';
 import { SetupService } from '../SetupService';
 
@@ -89,6 +90,21 @@ describe('first-run setup', () => {
     expect(await db.workspace_settings.count()).toBe(1);
   });
 
+  it('applies the settings of a repeated run to what the first one created', async () => {
+    const spy = vi.spyOn(AuthService, 'createFirstAdmin').mockRejectedValueOnce(new Error('closed'));
+    await expect(SetupService.runSetup({
+      ...setup, defaultTaxRate: 20, defaultTaxType: 'inclusive', address: 'A',
+    })).rejects.toThrow('closed');
+    spy.mockRestore();
+
+    await SetupService.runSetup({ ...setup, defaultTaxRate: 10, defaultTaxType: 'exclusive', address: 'B' });
+
+    expect(await SetupService.getSettings(WS)).toMatchObject({ default_tax_rate: 10, default_tax_type: 'exclusive' });
+    const rules = await db.tax_rules.where('workspace_id').equals(WS).toArray();
+    expect(rules.filter(r => r.applies_to === 'all' && r.is_default)).toMatchObject([{ rate: 10, type: 'exclusive' }]);
+    expect((await db.locations.where('workspace_id').equals(WS).toArray()).map(l => l.address)).toEqual(['B']);
+  });
+
   it('is not shown to installs that already have accounts', async () => {
     await db.cashiers.add(till());
     expect(await SetupService.isSetupComplete()).toBe(true);
@@ -159,6 +175,93 @@ describe('existing accounts', () => {
     expect(useAuthStore.getState().usesDefaultSecret).toBe(true);
     await useAuthStore.getState().login('owner', owner.pin);
     expect(useAuthStore.getState().usesDefaultSecret).toBe(false);
+  });
+});
+
+describe('manager PIN for older accounts', () => {
+  it('accepts an older manager', async () => {
+    await db.cashiers.add(till({ role: 'manager' }));
+    expect(await AuthService.verifyManagerPin('5930', WS)).toBe(true);
+  });
+
+  it('accepts an older admin', async () => {
+    await db.cashiers.add(till({ role: 'admin' }));
+    expect(await AuthService.verifyManagerPin('5930', WS)).toBe(true);
+  });
+
+  it('refuses an older cashier', async () => {
+    await db.cashiers.add(till({ role: 'cashier' }));
+    expect(await AuthService.verifyManagerPin('5930', WS)).toBe(false);
+  });
+
+  it('refuses an inactive or deleted older manager', async () => {
+    await db.cashiers.add(till({ role: 'manager', is_active: false }));
+    expect(await AuthService.verifyManagerPin('5930', WS)).toBe(false);
+    await db.cashiers.update('c1', { is_active: true, _deleted: true });
+    expect(await AuthService.verifyManagerPin('5930', WS)).toBe(false);
+  });
+});
+
+describe('activity logs', () => {
+  it('returns the logs of the workspace asked for', async () => {
+    await AuthService.logActivity('ws-A', 'u1', 'login', 'user', 'u1', 'A');
+    await AuthService.logActivity('ws-B', 'u2', 'login', 'user', 'u2', 'B');
+
+    expect((await AuthService.getActivityLogs('ws-A')).map(log => log.workspace_id)).toEqual(['ws-A']);
+  });
+
+  it('still takes an options object without a workspace', async () => {
+    await AuthService.logActivity('ws-A', 'u1', 'login', 'user', 'u1', 'A');
+    await AuthService.logActivity('ws-B', 'u2', 'login', 'user', 'u2', 'B');
+
+    expect(await AuthService.getActivityLogs({ userId: 'u2' })).toMatchObject([{ workspace_id: 'ws-B' }]);
+    expect(await AuthService.getActivityLogs({ action: 'login' })).toHaveLength(2);
+  });
+});
+
+describe('the built-in Admin role', () => {
+  it('is not an admin role once it is deleted', () => {
+    expect(isAdminRole({ name: 'Admin', is_system: true })).toBe(true);
+    expect(isAdminRole({ name: 'Admin', is_system: true, _deleted: true })).toBe(false);
+  });
+
+  it('is the only role the first account may be given', async () => {
+    await db.roles.add({
+      id: 'custom-admin', workspace_id: WS, name: 'Admin', is_system: false, permissions: ['pos.sell'],
+      created_at: new Date().toISOString(), _synced: false, _dirty: true,
+    });
+
+    await expect(AuthService.createFirstAdmin(owner)).rejects.toThrow('Admin role is missing');
+    expect(await db.users.count()).toBe(0);
+  });
+
+  it('keeps every permission whatever its stored list says', async () => {
+    await AuthService.createFirstAdmin(owner);
+    const admin = await db.roles.where('workspace_id').equals(WS).filter(r => r.name === 'Admin').first();
+    await db.roles.update(admin!.id, { permissions: [] });
+
+    const { id } = await stored();
+    expect(await AuthService.hasPermission(id, 'pos.sell')).toBe(true);
+    expect(await AuthService.getUserPermissions(id)).toEqual([...PERMISSION_KEYS]);
+    expect(await AuthService.verifyManagerPin(owner.pin, WS)).toBe(true);
+  });
+
+  it('is looked for in the workspace the account moves to', async () => {
+    await db.roles.bulkAdd([
+      { id: 'other-manager', workspace_id: 'other', name: 'Manager', is_system: true, permissions: [], created_at: '', _synced: false, _dirty: true },
+      { id: 'ws-seller', workspace_id: WS, name: 'Seller', is_system: false, permissions: [], created_at: '', _synced: false, _dirty: true },
+    ]);
+    await db.cashiers.add(till({ role: 'manager' }));
+
+    await expect(AuthService.moveCashierToUser('c1', { workspaceId: WS })).rejects.toMatchObject({ code: 'ROLE_REQUIRED' });
+    expect(await db.users.count()).toBe(0);
+  });
+
+  it('is where a role made by name alone is stored', async () => {
+    const role = await AuthService.createRole('Seller', ['pos.sell']);
+
+    expect(role.workspace_id).toBe(DEFAULT_WORKSPACE_ID);
+    expect((await AuthService.getRoles(DEFAULT_WORKSPACE_ID)).map(r => r.id)).toContain(role.id);
   });
 });
 

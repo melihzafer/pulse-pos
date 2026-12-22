@@ -111,6 +111,18 @@ describe('LayawayService', () => {
     expect(await db.cash_transactions.count()).toBe(2);
   });
 
+  it('refuses percentages that are not numbers', async () => {
+    await expect(LayawayService.createLayawayOrder(WORKSPACE, {
+      customerId: 'c1', userId: 'u1', depositAmount: 24,
+      items: [{ productId: 'p1', quantity: 1, unitPrice: 120 }],
+      depositPercentage: Number.NaN,
+    })).rejects.toThrow('Percentages');
+
+    expect(await db.layaway_orders.count()).toBe(0);
+    expect(await db.layaway_payments.count()).toBe(0);
+    expect(await stock()).toBe(5);
+  });
+
   it('numbers orders without gaps, also after a failed one', async () => {
     const first = await create(24);
     await expect(create(1)).rejects.toThrow();
