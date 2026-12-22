@@ -12,6 +12,23 @@ const withoutSecrets = (value: unknown): unknown => {
   return Object.fromEntries(Object.entries(value).filter(([key]) => !SECRETS.has(key)).map(([key, v]) => [key, withoutSecrets(v)]));
 };
 
+/** Records and settings this computer keeps outside the database */
+const STORED = ['pulse-label-settings', 'pulse-z-reports', 'pulse-running-breaks'];
+
+function storedOutside(): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of STORED) {
+    const text = localStorage.getItem(key);
+    if (!text) continue;
+    try {
+      out[key] = withoutSecrets(JSON.parse(text));
+    } catch {
+      out[key] = text; // kept as it is rather than lost
+    }
+  }
+  return out;
+}
+
 /** Every table of the database as one object, passwords and PINs left out */
 export async function collectBackup(templateName: string) {
   const tables = await db.transaction('r', db.tables, async () => {
@@ -28,6 +45,7 @@ export async function collectBackup(templateName: string) {
     created_at: new Date().toISOString(),
     preferences,
     receipt_designs: loadTemplates(templateName),
+    stored: storedOutside(),
     tables,
   };
 }

@@ -35,9 +35,14 @@ export function SupplierProductModal({ supplier, existing, onClose }: SupplierPr
   const amount = parseCost(price);
   const moq = parseQuantity(minimum);
 
+  /** The price filled in from the last pick: it follows the product, a typed one stays */
+  const filled = useRef('');
   const choose = (picked: CatalogProduct) => {
     setProduct({ id: picked.id, name: picked.name });
-    setPrice((current) => current || costText(picked.cost));
+    const own = costText(picked.cost);
+    const previous = filled.current;
+    filled.current = own;
+    setPrice((current) => (current && current !== previous ? current : own));
   };
 
   useBarcodeScanner({
