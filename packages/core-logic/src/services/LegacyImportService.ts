@@ -84,14 +84,16 @@ function common({ _deleted, _meta, _rev, _attachments, ...fields }: Row): any {
 }
 
 function toProduct({ priceCents, ...row }: Row): LocalProduct {
+  const fields = common(row);
   return {
     cost_price: 0,
-    sale_price: (priceCents ?? 0) / 100,
     stock_quantity: 0,
     min_stock_level: 5,
     is_quick_key: false,
     age_restricted: false,
-    ...common(row),
+    ...fields,
+    // An old row that never had a sale price keeps the one computed from its cents
+    sale_price: fields.sale_price ?? (priceCents ?? 0) / 100,
   };
 }
 

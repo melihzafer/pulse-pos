@@ -146,7 +146,8 @@ export class LayawayService {
     if (data.items.some(i => !(i.quantity > 0) || !(i.unitPrice >= 0))) throw new LayawayError('INVALID_AMOUNT', 'Check the quantities');
     const percent = data.depositPercentage ?? LAYAWAY.minDepositPercent;
     const feePercent = data.restockingFeePercent ?? LAYAWAY.restockingFeePercent;
-    if (percent < LAYAWAY.minDepositPercent || percent > 100 || !(feePercent >= 0 && feePercent <= 100)) {
+    // Written so that NaN fails the check too: every comparison with NaN is false
+    if (!(percent >= LAYAWAY.minDepositPercent && percent <= 100) || !(feePercent >= 0 && feePercent <= 100)) {
       throw new LayawayError('INVALID_PERCENT', 'Percentages must be between their limits');
     }
 

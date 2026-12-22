@@ -82,6 +82,26 @@ describe('pushChanges', () => {
     await expect(syncService.pushChanges()).rejects.toThrow('sales failed');
     expect(await syncService.getSyncStatus()).toMatchObject({ pendingSales: 1, pendingMovements: 0 });
   });
+
+  it('sends rows that were never given a sync time', async () => {
+    await db.sales.add({
+      id: 'old-sale', workspace_id: 'ws', user_id: 'u1', total_amount: 2, payment_method: 'cash',
+      status: 'completed', created_at: '2026-01-01T00:00:00.000Z', items: [], _synced: false, _dirty: true,
+    });
+    await db.stock_movements.add({
+      id: 'old-move', workspace_id: 'ws', product_id: 'cola', quantity_change: -1, reason: 'sale',
+      created_at: '2026-01-01T00:00:00.000Z', _synced: false,
+    });
+
+    expect(await syncService.getSyncStatus()).toMatchObject({ pendingSales: 1, pendingMovements: 1 });
+
+    await syncService.pushChanges();
+
+    expect(sizes()).toEqual({ sales: 1, stock_movements: 1 });
+    expect((await db.sales.get('old-sale'))?.synced_at).toBeTruthy();
+    expect((await db.stock_movements.get('old-move'))?.synced_at).toBeTruthy();
+    expect(await syncService.getSyncStatus()).toMatchObject({ pendingSales: 0, pendingMovements: 0 });
+  });
 });
 
 describe('without a backend', () => {

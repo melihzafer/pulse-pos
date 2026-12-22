@@ -48,4 +48,23 @@ describe('DebtService with a real database', () => {
     const account = await open();
     await expect(DebtService.updateCreditLimit(account.id, -1)).rejects.toThrow('INVALID_LIMIT');
   });
+
+  it('opens one account when two requests race', async () => {
+    const results = await Promise.allSettled([open(), open()]);
+
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map(r => (r.reason as Error).message))
+      .toEqual(['ACCOUNT_EXISTS']);
+    expect(await db.customer_debt_accounts.count()).toBe(1);
+  });
+
+  it('keeps a closed account closed', async () => {
+    const account = await open();
+    await DebtService.closeAccount(account.id);
+
+    await expect(DebtService.reactivateAccount(account.id)).rejects.toThrow('ACCOUNT_NOT_ACTIVE');
+    await expect(DebtService.suspendAccount(account.id)).rejects.toThrow('ACCOUNT_NOT_ACTIVE');
+
+    expect((await db.customer_debt_accounts.get(account.id))?.status).toBe('closed');
+  });
 });

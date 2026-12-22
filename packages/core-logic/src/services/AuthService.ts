@@ -1,4 +1,5 @@
 import { db, Cashier, LocalUser, LocalRole, LocalActivityLog } from '../database/dexieDb';
+import { DEFAULT_WORKSPACE_ID } from '../database/workspace';
 import type { User, Role, Permission, ActivityLogAction } from '../types';
 import { hashSecret, verifySecret } from '../utils/credentials';
 import { LoginThrottle } from './LoginThrottle';
@@ -108,7 +109,8 @@ export const isValidPin = (pin: string) => /^\d{4,6}$/.test(pin);
 export const isWeakPin = (pin: string) => /^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin);
 
 /** Only the built-in role counts: a custom role that happens to be called Admin gets no extra rights */
-export const isAdminRole = (role?: Pick<Role, 'name' | 'is_system'> | null) => Boolean(role?.is_system) && role?.name === 'Admin';
+export const isAdminRole = (role?: (Pick<Role, 'name' | 'is_system'> & { _deleted?: boolean }) | null) =>
+  Boolean(role?.is_system) && role?.name === 'Admin' && !role?._deleted;
 
 /** Keys the old role editor saved, which no screen ever checked */
 const LEGACY_PERMISSION_KEYS: Record<string, string[]> = {
@@ -217,7 +219,7 @@ export const AuthService = {
     const adminRole = await db.roles
       .where('workspace_id')
       .equals(data.workspaceId)
-      .filter(r => r.name === 'Admin')
+      .filter(r => r.is_system && r.name === 'Admin' && !r._deleted)
       .first();
     if (!adminRole) throw new Error('Admin role is missing');
     return this.createUser({ ...data, roleId: adminRole.id });
@@ -292,7 +294,8 @@ export const AuthService = {
     const role = await db.roles.get(user.role_id);
     if (!role || role._deleted) return false;
 
-    return role.permissions.includes(permissionKey);
+    // The built-in Admin may do everything, whatever list happens to be stored
+    return isAdminRole(role) || role.permissions.includes(permissionKey);
   },
 
   /**
@@ -305,7 +308,7 @@ export const AuthService = {
     const role = await db.roles.get(user.role_id);
     if (!role || role._deleted) return [];
 
-    return role.permissions;
+    return isAdminRole(role) ? [...PERMISSION_KEYS] : role.permissions;
   },
 
   /** True when this account still signs in and holds the built-in Admin role (or is an older admin account) */
@@ -486,7 +489,9 @@ export const AuthService = {
       if (options.actorId && cashier.role === 'admin' && !(await this.isAdminAccount(options.actorId))) {
         throw new StaffError('ADMIN_ONLY');
       }
-      const role = await db.roles.filter(r => r.is_system && r.name === roleName && !r._deleted).first();
+      const role = await db.roles
+        .filter(r => r.workspace_id === options.workspaceId && r.is_system && r.name === roleName && !r._deleted)
+        .first();
       if (!role) throw new StaffError('ROLE_REQUIRED');
       if (await db.users.filter(u => sameName(u.username, username) && !u._deleted).first()) {
         throw new StaffError('USERNAME_TAKEN');
@@ -603,7 +608,7 @@ export const AuthService = {
     if (typeof nameOrRoleData === 'string') {
       // New simplified API: createRole(name, permissions, description)
       roleData = {
-        workspaceId: 'default',
+        workspaceId: DEFAULT_WORKSPACE_ID,
         name: nameOrRoleData,
         description,
         permissions: permissions || [],
@@ -672,7 +677,7 @@ export const AuthService = {
     const roles = await db.roles.where('workspace_id').equals(workspaceId).toArray();
     const managerRoles = new Set(
       roles
-        .filter(r => !r._deleted && (r.permissions.includes('pos.refund') || r.permissions.includes('pos.void')))
+        .filter(r => !r._deleted && (isAdminRole(r) || r.permissions.includes('pos.refund') || r.permissions.includes('pos.void')))
         .map(r => r.id),
     );
     const managers = await db.users
@@ -681,8 +686,15 @@ export const AuthService = {
       .filter(u => u.is_active && !u._deleted && !!u.pin_code && managerRoles.has(u.role_id))
       .toArray();
 
-    for (const user of managers) {
-      if ((await verifySecret(pin, user.pin_code, 'pin')).valid) {
+    // Older accounts still sign in with their own role; a manager or an admin can refund and void
+    const olderManagers = await db.cashiers
+      .where('workspace_id')
+      .equals(workspaceId)
+      .filter(c => c.is_active && !c._deleted && !!c.pin_code && (c.role === 'admin' || c.role === 'manager'))
+      .toArray();
+
+    for (const account of [...managers, ...olderManagers]) {
+      if ((await verifySecret(pin, account.pin_code, 'pin')).valid) {
         await LoginThrottle.succeed(key);
         return true;
       }
@@ -743,7 +755,8 @@ export const AuthService = {
   ): Promise<LocalActivityLog[]> {
     // Handle both old API (workspaceId, options) and new API (just options)
     let actualOptions: typeof options = {};
-    
+    let workspaceId: string | undefined;
+
     if (typeof workspaceIdOrOptions === 'object' && workspaceIdOrOptions !== null) {
       // New API: just options object
       actualOptions = {
@@ -756,11 +769,15 @@ export const AuthService = {
       };
     } else if (typeof workspaceIdOrOptions === 'string') {
       // Old API: workspaceId + options
+      workspaceId = workspaceIdOrOptions;
       actualOptions = options || {};
     }
 
     let results = await db.activity_logs.toArray();
 
+    if (workspaceId) {
+      results = results.filter(log => log.workspace_id === workspaceId);
+    }
     if (actualOptions?.userId) {
       results = results.filter(log => log.user_id === actualOptions.userId);
     }

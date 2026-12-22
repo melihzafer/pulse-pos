@@ -19,31 +19,35 @@ export const DebtService = {
     creditLimit?: number;
   }): Promise<CustomerDebtAccount> {
     const creditLimit = checkedLimit(data.creditLimit ?? 0);
-    const existing = await db.customer_debt_accounts
-      .where('customer_id')
-      .equals(data.customerId)
-      .filter(a => a.workspace_id === data.workspaceId && a.status !== 'closed')
-      .first();
 
-    if (existing) throw new Error('ACCOUNT_EXISTS');
+    // Checked and added in one transaction, so two requests cannot open two accounts
+    return db.transaction('rw', db.customer_debt_accounts, async () => {
+      const existing = await db.customer_debt_accounts
+        .where('customer_id')
+        .equals(data.customerId)
+        .filter(a => a.workspace_id === data.workspaceId && a.status !== 'closed')
+        .first();
 
-    const now = new Date().toISOString();
-    const account: LocalCustomerDebtAccount = {
-      id: crypto.randomUUID(),
-      workspace_id: data.workspaceId,
-      customer_id: data.customerId,
-      credit_limit: creditLimit,
-      current_balance: 0,
-      is_active: true,
-      status: 'active',
-      created_at: now,
-      updated_at: now,
-      _synced: false,
-      _dirty: true,
-    };
+      if (existing) throw new Error('ACCOUNT_EXISTS');
 
-    await db.customer_debt_accounts.add(account);
-    return account;
+      const now = new Date().toISOString();
+      const account: LocalCustomerDebtAccount = {
+        id: crypto.randomUUID(),
+        workspace_id: data.workspaceId,
+        customer_id: data.customerId,
+        credit_limit: creditLimit,
+        current_balance: 0,
+        is_active: true,
+        status: 'active',
+        created_at: now,
+        updated_at: now,
+        _synced: false,
+        _dirty: true,
+      };
+
+      await db.customer_debt_accounts.add(account);
+      return account;
+    });
   },
 
   async getAccount(accountId: string): Promise<CustomerDebtAccount | undefined> {
@@ -194,36 +198,45 @@ export const DebtService = {
   },
 
   async suspendAccount(accountId: string): Promise<void> {
-    await db.customer_debt_accounts.update(accountId, {
-      status: 'suspended',
-      is_active: false,
-      updated_at: new Date().toISOString(),
-      _synced: false,
-      _dirty: true,
+    await db.transaction('rw', db.customer_debt_accounts, async () => {
+      // A closed account stays closed: its ledger is settled
+      if ((await db.customer_debt_accounts.get(accountId))?.status === 'closed') throw new Error('ACCOUNT_NOT_ACTIVE');
+      await db.customer_debt_accounts.update(accountId, {
+        status: 'suspended',
+        is_active: false,
+        updated_at: new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      });
     });
   },
 
   async reactivateAccount(accountId: string): Promise<void> {
-    await db.customer_debt_accounts.update(accountId, {
-      status: 'active',
-      is_active: true,
-      updated_at: new Date().toISOString(),
-      _synced: false,
-      _dirty: true,
+    await db.transaction('rw', db.customer_debt_accounts, async () => {
+      if ((await db.customer_debt_accounts.get(accountId))?.status === 'closed') throw new Error('ACCOUNT_NOT_ACTIVE');
+      await db.customer_debt_accounts.update(accountId, {
+        status: 'active',
+        is_active: true,
+        updated_at: new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      });
     });
   },
 
   async closeAccount(accountId: string): Promise<void> {
-    const account = await db.customer_debt_accounts.get(accountId);
-    if (!account) throw new Error('ACCOUNT_NOT_FOUND');
-    if (roundMoney(account.current_balance) !== 0) throw new Error('BALANCE_NOT_ZERO');
+    await db.transaction('rw', db.customer_debt_accounts, async () => {
+      const account = await db.customer_debt_accounts.get(accountId);
+      if (!account) throw new Error('ACCOUNT_NOT_FOUND');
+      if (roundMoney(account.current_balance) !== 0) throw new Error('BALANCE_NOT_ZERO');
 
-    await db.customer_debt_accounts.update(accountId, {
-      status: 'closed',
-      is_active: false,
-      updated_at: new Date().toISOString(),
-      _synced: false,
-      _dirty: true,
+      await db.customer_debt_accounts.update(accountId, {
+        status: 'closed',
+        is_active: false,
+        updated_at: new Date().toISOString(),
+        _synced: false,
+        _dirty: true,
+      });
     });
   },
 

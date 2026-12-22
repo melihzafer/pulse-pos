@@ -63,6 +63,17 @@ describe('import from the old RxDB database', () => {
     old.close();
   });
 
+  it('turns an old price in cents into a sale price', async () => {
+    await writeOld('products', 1, [
+      oldProduct('cents', { sale_price: undefined, priceCents: 250 }),
+      oldProduct('bare', { sale_price: undefined }),
+    ]);
+
+    expect(await LegacyImportService.importFromRxDb()).toEqual({ products: 2, customers: 0 });
+    expect((await db.products.get('cents'))?.sale_price).toBe(2.5);
+    expect((await db.products.get('bare'))?.sale_price).toBe(0);
+  });
+
   it('does not touch a table that already has rows', async () => {
     await writeOld('products', 1, [oldProduct('a')]);
     await DemoDataService.seed('ws');
@@ -100,6 +111,21 @@ describe('upgrade to one workspace id', () => {
     const upgraded = new PulseDatabase();
     expect((await upgraded.products.toArray()).map(p => p.workspace_id)).toEqual([DEFAULT_WORKSPACE_ID, 'real']);
     expect((await upgraded.suppliers.get('s'))?.workspace_id).toBe(DEFAULT_WORKSPACE_ID);
+    upgraded.close();
+  });
+
+  it('moves placeholder cash transactions too', async () => {
+    await db.delete();
+    const v23 = new Dexie('PulseDB');
+    v23.version(23).stores({ cash_transactions: 'id, shift_id, type, created_at, *_synced' });
+    await v23.table('cash_transactions').add({
+      id: 't1', shift_id: '', type: 'sale', amount: 5, created_at: '2026-01-01T00:00:00.000Z',
+      workspace_id: PLACEHOLDER_WORKSPACE_ID,
+    });
+    v23.close();
+
+    const upgraded = new PulseDatabase();
+    expect((await upgraded.cash_transactions.get('t1'))?.workspace_id).toBe(DEFAULT_WORKSPACE_ID);
     upgraded.close();
   });
 });
