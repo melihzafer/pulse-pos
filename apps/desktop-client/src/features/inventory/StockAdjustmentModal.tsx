@@ -69,7 +69,7 @@ const AdjustmentDialog: React.FC<Omit<StockAdjustmentModalProps, 'isOpen' | 'pro
 
     setSaving(true);
     try {
-      const location = await LocationService.getOrCreateDefaultLocation(workspaceId);
+      const tillLocation = useSettingsStore.getState().locationId || (await LocationService.getOrCreateDefaultLocation(workspaceId)).id;
       const change = mode === 'set' ? { setTo: quantity } : { quantityChange: mode === 'add' ? quantity : -quantity };
       const level = await StockService.adjustStock({
         ...change,
@@ -78,7 +78,7 @@ const AdjustmentDialog: React.FC<Omit<StockAdjustmentModalProps, 'isOpen' | 'pro
         reason: chosenReason,
         notes: notes.trim() || undefined,
         userId: signedInPerson()?.id,
-        locationId: location.id,
+        locationId: tillLocation,
       });
       await logActivity('stock_adjust', 'product', t('log.adjusted', { name, from: quantityText(current ?? 0), to: quantityText(level), reason: t(`reason.${chosenReason}`) }), product.id);
       toast.success(t('stock.saved', { name, quantity: quantityText(level) }));

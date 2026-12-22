@@ -261,8 +261,8 @@ const Variants: React.FC<{ product: Product }> = ({ product }) => {
   const sharesBad = canAdjust && pool > 0 && (sharing.invalid || sharing.total > pool);
 
   const stockBy = async () => {
-    const location = await LocationService.getOrCreateDefaultLocation(workspaceId);
-    return { userId: signedInPerson()?.id, locationId: location.id, note: t('variants.moveNote') };
+    const tillLocation = useSettingsStore.getState().locationId || (await LocationService.getOrCreateDefaultLocation(workspaceId)).id;
+    return { userId: signedInPerson()?.id, locationId: tillLocation, note: t('variants.moveNote') };
   };
 
   const logMoved = async (quantity: number) => {

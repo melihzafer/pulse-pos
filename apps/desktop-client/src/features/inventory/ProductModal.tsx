@@ -141,7 +141,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({ row, initialBarcode 
       name: form.name.trim(),
       barcode: form.barcode.trim(),
       sku: form.sku.trim(),
-      cost_price: hasVariants && product ? product.cost_price : form.cost.trim() ? cost : 0,
+      // An untouched field keeps the stored cost, which can be finer than the two decimals shown
+      cost_price: product && (hasVariants || form.cost === (product.cost_price ? amountText(product.cost_price) : '')) ? product.cost_price : form.cost.trim() ? cost : 0,
       sale_price: hasVariants && product ? product.sale_price : price,
       min_stock_level: hasVariants && product ? product.min_stock_level : parseQuantity(form.minStock),
       is_quick_key: form.favourite,
@@ -149,14 +150,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({ row, initialBarcode 
     };
     setSaving(true);
     try {
-      const location = await LocationService.getOrCreateDefaultLocation(workspaceId);
+      const tillLocation = useSettingsStore.getState().locationId || (await LocationService.getOrCreateDefaultLocation(workspaceId)).id;
       const id = await saveProduct(draft, extras, {
         id: product?.id,
         workspaceId,
         openingStock: form.opening.trim() ? parseQuantity(form.opening) : 0,
         openingNote: t('form.openingNote'),
         userId: signedInPerson()?.id,
-        locationId: location.id,
+        locationId: tillLocation,
       });
       const details = !product
         ? t('log.created', { name: draft.name, price: money(draft.sale_price) })
