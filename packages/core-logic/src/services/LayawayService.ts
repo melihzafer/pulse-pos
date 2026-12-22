@@ -3,6 +3,7 @@ import type {
   CashTransaction, Customer, LayawayOrder, LayawayOrderItem, LayawayOrderStatus, LayawayPayment, Product,
 } from '../types';
 import { includedTax, roundMoney, sumMoney } from '../utils/money';
+import { BatchService } from './BatchService';
 import { DrawerService } from './DrawerService';
 import { TaxService } from './TaxService';
 
@@ -39,7 +40,7 @@ export interface CancelOptions {
 
 const tables = () => [
   db.layaway_orders, db.layaway_order_items, db.layaway_payments, db.products, db.stock_movements, db.tax_rules,
-  ...DrawerService.tables,
+  db.product_batches, db.batch_transactions, ...DrawerService.tables,
 ];
 
 const dirty = { _dirty: true, _synced: false } as const;
@@ -49,6 +50,15 @@ async function activeOrder(layawayId: string): Promise<LocalLayawayOrder> {
   if (!order || order._deleted) throw new LayawayError('NOT_FOUND', 'Layaway order not found');
   if (order.status !== 'active') throw new LayawayError('NOT_ACTIVE', 'This layaway order is not active');
   return order;
+}
+
+/**
+ * The goods are handed over: they leave their batches now. While only reserved they stay
+ * in them, so that cancelling has nothing to put back.
+ */
+async function handOver(layawayId: string) {
+  const items = await db.layaway_order_items.where('layaway_id').equals(layawayId).toArray();
+  for (const item of items) await BatchService.consumeFromBatches(item.product_id, item.quantity);
 }
 
 /** Books one payment. Call inside a transaction over `tables()`. */
@@ -84,6 +94,7 @@ async function applyPayment(order: LocalLayawayOrder, amount: number, options: P
     ...(balance === 0 && { status: 'completed' as const, completed_at: now }),
     ...dirty,
   });
+  if (balance === 0) await handOver(order.id);
   return payment;
 }
 
@@ -224,10 +235,11 @@ export class LayawayService {
 
   /** Closes an order that has nothing left to pay. The goods left stock when they were reserved. */
   static async completeLayaway(layawayId: string): Promise<void> {
-    await db.transaction('rw', db.layaway_orders, async () => {
+    await db.transaction('rw', tables(), async () => {
       const order = await activeOrder(layawayId);
       if (order.balance_due > 0) throw new LayawayError('BALANCE_DUE', 'There is still money to pay');
       await db.layaway_orders.update(layawayId, { status: 'completed', completed_at: new Date().toISOString(), ...dirty });
+      await handOver(layawayId);
     });
   }
 

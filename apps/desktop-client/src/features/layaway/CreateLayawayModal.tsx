@@ -8,6 +8,7 @@ import { Button, confirm, EmptyState, Field, IconButton, Input, Modal, SearchInp
 import { useBusiness } from '../../hooks/useBusiness';
 import { usePermission } from '../../hooks/usePermission';
 import { amountText, formatNumber, locale, money, parseAmount } from '../../lib/format';
+import { parseQuantity } from '../locations/quantity';
 import { searchProducts, useRegisterProducts, type RegisterProduct } from '../pos/catalog';
 import { useScanClaim } from '../pos/scanClaim';
 import { CustomerPicker } from '../customers/CustomerPicker';
@@ -77,7 +78,8 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customer
 
   const inStock = useMemo(() => products.filter((p) => p.stock_quantity > 0), [products]);
   const found = bestFirst(searchProducts(inStock, variants, search), search);
-  const quantityOf = (line: Line) => parseAmount(line.quantity);
+  // Weighed goods are typed to the gram
+  const quantityOf = (line: Line) => parseQuantity(line.quantity);
   const lineError = (line: Line) => {
     const quantity = quantityOf(line);
     if (!(quantity > 0)) return t('layaway.badQuantity');
