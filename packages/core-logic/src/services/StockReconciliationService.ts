@@ -165,8 +165,8 @@ export const StockReconciliationService = {
   },
 
   /** Saves what was typed for one line; null means "not counted". */
-  async setCount(countId: string, quantity: number | null, userId: string): Promise<ReconciliationCount> {
-    return db.transaction('rw', lineTables(), () => this.updateCount(countId, quantity, userId));
+  async setCount(countId: string, quantity: number | null, userId: string, keepBaseline = false): Promise<ReconciliationCount> {
+    return db.transaction('rw', lineTables(), () => this.updateCount(countId, quantity, userId, keepBaseline));
   },
 
   /** One scan adds one unit, or the pack size of a multi-pack barcode. */
@@ -178,7 +178,10 @@ export const StockReconciliationService = {
     });
   },
 
-  /** The writing part of `setCount`. */
+  /**
+   * The writing part of `setCount`. With `keepBaseline` the line keeps the stock it was
+   * compared with when it was first counted, which is what correcting a typo needs.
+   */
   async updateCount(countId: string, countedQuantity: number | null, userId: string, keepBaseline = false): Promise<ReconciliationCount> {
     const count: CountLine | undefined = await db.reconciliation_counts.get(countId);
     if (!count) throw new Error('COUNT_NOT_FOUND');
@@ -311,9 +314,15 @@ export const StockReconciliationService = {
   },
 
   async cancelReconciliation(id: string): Promise<void> {
-    await db.stock_reconciliations.update(id, {
-      status: 'cancelled',
-      _dirty: true,
+    await db.transaction('rw', db.stock_reconciliations, async () => {
+      const count = await db.stock_reconciliations.get(id);
+      if (!count) throw new Error('RECONCILIATION_NOT_FOUND');
+      // Applied or cancelled already: the stock it corrected stays as it is
+      if (count.status !== 'in_progress') throw new Error('RECONCILIATION_NOT_IN_PROGRESS');
+      await db.stock_reconciliations.update(id, {
+        status: 'cancelled',
+        _dirty: true,
+      });
     });
   },
 };

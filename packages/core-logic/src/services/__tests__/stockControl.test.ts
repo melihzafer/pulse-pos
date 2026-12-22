@@ -86,6 +86,30 @@ describe('stock count', () => {
     expect(await db.stock_movements.count()).toBe(0);
   });
 
+  it('keeps the old baseline when a counted line is corrected as a typo after sales', async () => {
+    const count = await start();
+    const line = await lineFor(count.id, 'a');
+    await Counts.setCount(line.id, 10, 'u1');
+    await db.products.update('a', { stock_quantity: 5 }); // sold after the shelf was counted
+    await Counts.setCount(line.id, 9, 'u1', true); // only the typed number was wrong
+
+    expect(await lineFor(count.id, 'a')).toMatchObject({ system_quantity: 10, counted_quantity: 9, variance: -1, variance_value: -0.5 });
+    await Counts.completeReconciliation(count.id, 'u1');
+    expect(await stockOf('a')).toBe(4);
+    const movements = await db.stock_movements.toArray();
+    expect(movements).toHaveLength(1);
+    expect(movements[0].quantity_change).toBe(-1);
+  });
+
+  it('does not discard a count that was already applied', async () => {
+    const count = await start();
+    await Counts.setCount((await lineFor(count.id, 'a')).id, 8, 'u1');
+    await Counts.completeReconciliation(count.id, 'u1');
+
+    await expect(Counts.cancelReconciliation(count.id)).rejects.toThrow('RECONCILIATION_NOT_IN_PROGRESS');
+    expect((await Counts.getReconciliation(count.id))?.status).toBe('completed');
+  });
+
   it('takes a counted shortage out of the batches', async () => {
     const batch = await BatchService.receive({ workspaceId: W, productId: 'a', quantity: 8, cost: 0.4, expiryDate: '2030-01-01', addToStock: false });
     const count = await start();
@@ -211,6 +235,30 @@ describe('batches', () => {
     expect(result.consumed.map((c) => c.batch_id)).toEqual([good.id]);
     expect(result.shortage).toBe(2);
     expect((await db.product_batches.get(old.id))?.quantity).toBe(4);
+  });
+
+  it('keeps weighed quantities exact when selling from batches', async () => {
+    const batch = await BatchService.receive({ workspaceId: W, productId: 'a', quantity: 0.3, cost: 0.4, expiryDate: '2030-01-01', addToStock: true });
+
+    const first = await BatchService.consumeFromBatches('a', 0.1);
+    expect(first.shortage).toBe(0);
+    expect((await db.product_batches.get(batch.id))?.quantity).toBe(0.2);
+
+    const second = await BatchService.consumeFromBatches('a', 0.2);
+    expect(second.shortage).toBe(0);
+    expect((await db.product_batches.get(batch.id))?.quantity).toBe(0);
+    expect((await BatchService.getHistory(batch.id)).find((e) => e.type === 'sell')).toMatchObject({ balance_after: 0 });
+  });
+
+  it('does not sell from a deleted batch', async () => {
+    const batch = await receive(5, true);
+    await db.product_batches.update(batch.id, { _deleted: true });
+
+    const result = await BatchService.consumeFromBatches('a', 3);
+    expect(result.consumed).toEqual([]);
+    expect(result.shortage).toBe(3);
+    expect((await db.product_batches.get(batch.id))?.quantity).toBe(5);
+    expect(await db.batch_transactions.where('batch_id').equals(batch.id).count()).toBe(1);
   });
 
   it('is still good on its last day', () => {

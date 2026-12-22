@@ -448,10 +448,14 @@ export const StockTransferService = {
         const quantity = roundQuantity(received[item.id] ?? item.quantity_approved);
         if (!(quantity >= 0 && quantity <= item.quantity_approved)) throw new TransferError('INVALID_QUANTITY', item.product_name);
         await db.stock_transfer_items.update(item.id, { quantity_received: quantity, ...pending });
-        // A product deleted while on the way has no stock to book into
-        if (quantity > 0 && (await moveQuantity(
+        if (!(quantity > 0)) continue;
+        // A product or variant deleted while on the way has no stock to book into
+        const product = await db.products.get(item.product_id);
+        const variant = item.variant_id ? await db.product_variants.get(item.variant_id) : undefined;
+        if (!product || product._deleted || (item.variant_id && (!variant || variant._deleted))) continue;
+        if (await moveQuantity(
           transfer.workspace_id, transfer.to_location_id, shelf, item, quantity, noteOf(transfer, userId), item.batches,
-        ))) {
+        )) {
           await addMovement(transfer, transfer.to_location_id, item, quantity, userId);
         }
       }

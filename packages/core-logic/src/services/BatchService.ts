@@ -227,7 +227,7 @@ export const BatchService = {
   }> {
     // The date is checked too: the is_expired flag is only set when someone opens the batch screen
     const sellable = (b: LocalProductBatch) =>
-      !b.is_expired && !b.is_depleted && b.quantity > 0 && !(b.expiry_date && daysToExpiry(b.expiry_date) < 0);
+      !b._deleted && !b.is_expired && !b.is_depleted && b.quantity > 0 && !(b.expiry_date && daysToExpiry(b.expiry_date) < 0);
 
     // What expires first is sold first; batches without a date come last
     let query = db.product_batches
@@ -251,8 +251,9 @@ export const BatchService = {
     for (const batch of batches) {
       if (remaining <= 0) break;
 
-      const fromBatch = Math.min(batch.quantity, remaining);
-      const newQty = batch.quantity - fromBatch;
+      // Weighed goods: every step is rounded, so the batch never keeps a fraction of a gram
+      const fromBatch = roundQuantity(Math.min(batch.quantity, remaining));
+      const newQty = roundQuantity(batch.quantity - fromBatch);
 
       await db.batch_transactions.add({
         id: crypto.randomUUID(),
@@ -278,10 +279,10 @@ export const BatchService = {
         cost: batch.cost || 0,
       });
 
-      remaining -= fromBatch;
+      remaining = roundQuantity(remaining - fromBatch);
     }
 
-    return { consumed, shortage: remaining };
+    return { consumed, shortage: roundQuantity(remaining) };
   },
 
   async markExpiredBatches(workspaceId: string): Promise<number> {

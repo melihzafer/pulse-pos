@@ -342,6 +342,8 @@ export const VariantService = {
     return db.transaction('rw', tables, async () => {
       const saved = (await this.getProductAttributes(product.id)).map((a) => ({ name: a.attribute_name, values: a.attribute_values }));
       const existing = await variantsOf(product.id);
+      // Only variants of this product may be switched off, and nothing is written otherwise
+      if (switchOff.some((id) => !existing.some((variant) => variant.id === id))) throw new Error('VARIANT_NOT_FOUND');
       const defaults = this.newVariantDefaults(product, existing);
       const returning = this.returningVariants(saved, attrs, existing);
 
@@ -366,6 +368,9 @@ export const VariantService = {
     const { note, ...actor } = by;
     const tables = [db.products, db.product_variants, db.product_barcodes, db.stock_movements];
     await db.transaction('rw', tables, async () => {
+      // Only variants of this product may be changed, and nothing is written otherwise
+      const own = new Set((await variantsOf(productId)).map((variant) => variant.id));
+      if (changes.some((change) => !own.has(change.id))) throw new Error('VARIANT_NOT_FOUND');
       for (const { id, stock_quantity, sale_price, cost_price, ...change } of changes) {
         await this.updateVariant(id, {
           ...change,
