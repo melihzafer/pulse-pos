@@ -25,3 +25,4 @@ export * from './StockService';
 export * from './DemoDataService';
 export * from './LegacyImportService';
 export * from './LoginThrottle';
+export * from './labels';
