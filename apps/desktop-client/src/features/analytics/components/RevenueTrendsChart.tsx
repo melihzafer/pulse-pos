@@ -108,7 +108,7 @@ export const PaymentMethods: React.FC<{ summary: PeriodSummary; className?: stri
     .sort((a, b) => b.amount - a.amount);
   const total = rows.reduce((sum, r) => sum + r.amount, 0);
   return (
-    <Panel title={t('payments.title')} description={summary.giftCardsSold > 0 ? t('payments.withGiftCards', { amount: money(summary.giftCardsSold) }) : t('payments.description')} className={className}>
+    <Panel title={t('payments.title')} description={summary.giftCardsSold + summary.giftCardsReturned > 0 ? t('payments.withGiftCards', { amount: money(summary.giftCardsSold + summary.giftCardsReturned) }) : t('payments.description')} className={className}>
       {rows.length === 0 ? <p className="text-sm text-ink-muted">{t('analytics.empty')}</p> : (
         <table className="w-full text-sm">
           <caption className="sr-only">{t('payments.title')}</caption>

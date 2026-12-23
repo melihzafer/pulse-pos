@@ -100,7 +100,7 @@ export const useCartStore = create<CartStore>((set, get) => {
       let available: number | undefined;
       if (!redeemedFromPifId) {
         const stock = await stockOf(product, variant?.id);
-        const room = roomFor(line, stock);
+        const room = line.isPayItForward ? Math.floor(roomFor(line, stock)) : roomFor(line, stock);
         if (room < quantity) {
           available = stock;
           take = room;
@@ -137,7 +137,8 @@ export const useCartStore = create<CartStore>((set, get) => {
       // Each of these stands for exactly one thing
       if (line.giftCard || line.redeemedFromPifId) return line.quantity;
       if (line.isPayItForward) quantity = Math.max(1, Math.round(quantity)); // gifts are whole things
-      const room = quantity > line.quantity ? roomFor(line, await stockOf(line.product, line.variant?.id), line.id) : Infinity;
+      const free = quantity > line.quantity ? roomFor(line, await stockOf(line.product, line.variant?.id), line.id) : Infinity;
+      const room = line.isPayItForward ? Math.floor(free) : free; // gifts are whole things
       const next = roundQuantity(Math.max(Math.min(quantity, room), Math.min(line.quantity, quantity)));
       await reprice(get().items.map((i) => (i.id === cartItemId ? { ...i, quantity: next } : i)));
       return next;
@@ -197,7 +198,7 @@ export const useCartStore = create<CartStore>((set, get) => {
           const key = variantKey(line);
           const room = roomFor(line, await stockOf(line.product, line.variant?.id)) - (used.get(key) ?? 0);
           if (quantity > room) {
-            quantity = Math.max(0, roundQuantity(room));
+            quantity = Math.max(0, line.isPayItForward ? Math.floor(room) : roundQuantity(room));
             short.add(line.product.name);
           }
           used.set(key, (used.get(key) ?? 0) + quantity);

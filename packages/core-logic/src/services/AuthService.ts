@@ -282,7 +282,8 @@ export const AuthService = {
   async assertWithin(actorId: string | undefined, permissions: string[]): Promise<void> {
     if (!actorId || !(await db.users.get(actorId)) || (await this.isAdminAccount(actorId))) return;
     const held = new Set<string>(await this.getUserPermissions(actorId));
-    if (permissions.some((key) => !held.has(key))) throw new StaffError('ABOVE_YOU');
+    // Keys from older builds grant nothing, so they stand in nobody's way
+    if (permissions.some((key) => PERMISSION_KEYS.includes(key) && !held.has(key))) throw new StaffError('ABOVE_YOU');
   },
 
   /**
@@ -460,7 +461,7 @@ export const AuthService = {
       if (actorId && (isAdminRole(role) || isAdminRole(nextRole)) && !(await this.isAdminAccount(actorId))) {
         throw new StaffError('ADMIN_ONLY');
       }
-      if (actorId !== userId) await this.assertWithin(actorId, [...(role?.permissions ?? []), ...(nextRole?.permissions ?? [])]);
+      if (actorId !== userId) await this.assertWithin(actorId, [...(role && !role._deleted ? role.permissions : []), ...(nextRole?.permissions ?? [])]);
       const losesAdmin = isAdminRole(role) && user.is_active && (updates.isActive === false || !isAdminRole(nextRole));
       if (losesAdmin && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
 
@@ -505,6 +506,7 @@ export const AuthService = {
         .filter(r => r.workspace_id === options.workspaceId && r.is_system && r.name === roleName && !r._deleted)
         .first();
       if (!role) throw new StaffError('ROLE_REQUIRED');
+      await this.assertWithin(options.actorId, role.permissions);
       if (await db.users.filter(u => sameName(u.username, username) && !u._deleted).first()) {
         throw new StaffError('USERNAME_TAKEN');
       }
@@ -547,6 +549,9 @@ export const AuthService = {
         if (actorId && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
         if (removes && cashier.is_active && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
       }
+      const name = { admin: 'Admin', manager: 'Manager', cashier: 'Cashier' }[cashier.role];
+      const role = await db.roles.filter(r => r.is_system && r.name === name && !r._deleted).first();
+      if (actorId !== cashierId) await this.assertWithin(actorId, role?.permissions ?? []);
       await db.cashiers.update(cashierId, { ...change, _dirty: true });
     });
   },
@@ -835,9 +840,10 @@ export const AuthService = {
     await db.transaction('rw', db.users, db.cashiers, db.roles, async () => {
       const user = await db.users.get(userId);
       if (!user || user._deleted) return;
-      await this.assertWithin(actorId, (await db.roles.get(user.role_id))?.permissions ?? []);
-      if (isAdminRole(await db.roles.get(user.role_id))) {
-        if (actorId && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
+      const role = await db.roles.get(user.role_id);
+      if (isAdminRole(role) && actorId && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
+      await this.assertWithin(actorId, role && !role._deleted ? role.permissions : []);
+      if (isAdminRole(role)) {
         if (user.is_active && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
       }
       await db.users.update(userId, { _deleted: true, _dirty: true });
@@ -854,11 +860,12 @@ export const AuthService = {
   /**
    * Delete a role
    */
-  async deleteRole(roleId: string): Promise<void> {
-    await db.transaction('rw', db.roles, db.users, async () => {
+  async deleteRole(roleId: string, actorId?: string): Promise<void> {
+    await db.transaction('rw', db.roles, db.users, db.cashiers, async () => {
       const role = await db.roles.get(roleId);
       if (!role) return;
       if (role.is_system) throw new StaffError('SYSTEM_ROLE');
+      await this.assertWithin(actorId, role.permissions);
       if (await db.users.filter(u => u.role_id === roleId && !u._deleted).count()) throw new StaffError('ROLE_IN_USE');
       await db.roles.update(roleId, { _deleted: true, _dirty: true });
     });

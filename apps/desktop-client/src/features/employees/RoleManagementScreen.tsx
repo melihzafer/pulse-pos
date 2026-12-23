@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Copy, Plus, Shield, Trash2 } from 'lucide-react';
-import { AuthService, PERMISSION_KEYS, db, logActivity, repairPermissions, useSettingsStore, type LocalRole } from '@pulse/core-logic';
+import { AuthService, PERMISSION_KEYS, db, logActivity, repairPermissions, signedInPerson, useSettingsStore, type LocalRole } from '@pulse/core-logic';
 import { Badge, Button, Card, DataTable, EmptyState, IconButton, Page, SearchInput, confirm, type Column } from '../../components/ui';
 import { RequirePermission } from '../../components/RequirePermission';
 import type { ScreenProps } from '../../lib/navigation';
@@ -61,7 +61,7 @@ const RoleList: React.FC = () => {
     }
     if (!(await confirm({ title: t('roles.deleteTitle', { name }), message: t('roles.deleteMessage'), confirmLabel: t('roles.delete'), danger: true }))) return;
     try {
-      await AuthService.deleteRole(role.id);
+      await AuthService.deleteRole(role.id, signedInPerson()?.id);
       toast.success(t('roles.deleted', { name }));
       await logActivity('delete', 'role', t('history.roleDeleted', { name }), role.id);
     } catch (error) {

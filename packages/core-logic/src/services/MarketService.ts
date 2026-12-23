@@ -60,7 +60,8 @@ export class MarketService {
           return { 
             product: scaleProduct, 
             quantity, 
-            priceOverride: unit > 0 && roundMoney(unit * quantity) === parsed.value ? undefined : parsed.value / quantity,
+            // Always set, so the label price survives a later price change and the pack stays its own line
+            priceOverride: unit > 0 && roundMoney(unit * quantity) === parsed.value ? unit : parsed.value / quantity,
             isScaleItem: true
           };
         } else if (parsed.type === 'weight_embedded') {

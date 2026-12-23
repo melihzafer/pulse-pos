@@ -146,6 +146,7 @@ export const ReturnService = {
           await db.gift_cards.update(card.id, { balance: 0, is_active: false, _synced: false, _dirty: true });
         }
         if (item.is_pay_it_forward) {
+          if (!Number.isInteger(c.quantity)) throw new Error('TOO_MANY');
           // The gift leaves the shelf again, unless somebody already had it
           const waiting = await db.pay_it_forward
             .filter((g) => g.product_id === item.product_id && g.created_at === sale.created_at && g.status === 'available').toArray();

@@ -23,6 +23,8 @@ export interface PeriodSummary {
   /** Total charged. Gift cards sold are money received in advance and listed on their own. */
   sales: number;
   giftCardsSold: number;
+  /** Gift cards given back in the period, already taken off `giftCardsSold` */
+  giftCardsReturned: number;
   refunds: number;
   /** sales - refunds */
   net: number;
@@ -180,6 +182,7 @@ export const DrawerService = {
       discounts,
       sales: roundMoney(charged - giftCardsSold),
       giftCardsSold: roundMoney(giftCardsSold - sumMoney([...giftBack.values()])),
+      giftCardsReturned: sumMoney([...giftBack.values()]),
       refunds,
       net: roundMoney(charged - giftCardsSold - refunds),
       tax: roundMoney(sumMoney(sales.map((s) => saleTax(s, rate))) - sumMoney(returns.map((r) => r.tax_amount))),
