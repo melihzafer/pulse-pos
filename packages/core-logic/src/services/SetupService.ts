@@ -104,10 +104,7 @@ export const SetupService = {
       await db.locations.update(location.id, { address: settings.address });
     }
 
-    // 3. Sample products and customers, only when asked for
-    if (data.seedDemoData) await DemoDataService.seed(workspaceId);
-
-    // 4. Create roles, permissions and the admin account
+    // 3. Create roles, permissions and the admin account
     await AuthService.createFirstAdmin({
       workspaceId,
       username: data.adminUsername.trim(),
@@ -115,6 +112,10 @@ export const SetupService = {
       password: data.adminPassword,
       pin: data.adminPin,
     });
+
+    // 4. Sample products and customers, only when asked for. Last, so that a setup refused
+    // for a weak PIN leaves none behind for the next try.
+    if (data.seedDemoData) await DemoDataService.seed(workspaceId);
 
     return settings;
   },

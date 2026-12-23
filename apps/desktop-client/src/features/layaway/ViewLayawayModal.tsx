@@ -37,6 +37,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
   const canViewCustomer = usePermission('customers.view');
   const [cancelling, setCancelling] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const completingNow = useRef(false);
   const details = useLiveQuery(() => LayawayService.getLayawayOrderById(layawayId), [layawayId]);
 
   // The dialog opens on a loading skeleton, so the main button is focused once it exists
@@ -61,7 +62,8 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
   ];
 
   const complete = async () => {
-    if (!canSell) return;
+    if (!canSell || completingNow.current) return;
+    completingNow.current = true;
     setCompleting(true);
     try {
       await LayawayService.completeLayaway(order.id);
@@ -71,6 +73,7 @@ export const ViewLayawayModal: React.FC<ViewLayawayModalProps> = ({ layawayId, o
       console.error('Layaway was not completed:', error);
       toast.error(layawayError(error, t));
     } finally {
+      completingNow.current = false;
       setCompleting(false);
     }
   };
@@ -165,9 +168,11 @@ const CancelDialog: React.FC<{ order: LayawayOrder; shop: ReturnType<typeof useB
   const [method, setMethod] = useState<Tender>('cash');
   const [saving, setSaving] = useState(false);
   const { paid, fee, refund } = LayawayService.cancellation(order, keepFee);
+  const busy = useRef(false);
 
   const cancel = async () => {
-    if (!canCancel) return;
+    if (!canCancel || busy.current) return;
+    busy.current = true;
     setSaving(true);
     try {
       const result = await LayawayService.cancelLayaway(order.id, { applyRestockingFee: keepFee, refundMethod: method, userId: signedInPerson()?.id });
@@ -180,6 +185,7 @@ const CancelDialog: React.FC<{ order: LayawayOrder; shop: ReturnType<typeof useB
     } catch (error) {
       console.error('Layaway was not cancelled:', error);
       toast.error(layawayError(error, t));
+      busy.current = false;
       setSaving(false);
     }
   };

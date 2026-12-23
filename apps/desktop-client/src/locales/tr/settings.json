@@ -55,6 +55,7 @@
     "moveTitle": "Bu bilgisayar {{name}} için kullanılsın mı?",
     "moveStock": "Ürün stokları {{name}} için kayıtlı miktarlara geçer. Şimdiki sayılar ayrıldığın şube için saklanır.",
     "moveLabel": "Yeni satışlar {{name}} için sayılır. Stok sayıları aynı kalır.",
+    "moveBlocked": "Bu kasayı taşımadan önce vardiyayı kapat ve sepeti boşalt.",
     "moveConfirm": "Şubeyi değiştir",
     "moved": "Bu kasa artık {{name}} şubesinde"
   },

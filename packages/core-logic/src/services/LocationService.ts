@@ -152,7 +152,7 @@ export const LocationService = {
     }
 
     const returns = await db.returns.where('created_at').between(from.toISOString(), to.toISOString(), true, true)
-      .filter((r) => inPeriod(r) && r.status === 'completed').toArray();
+      .filter((r) => inPeriod(r) && !r._deleted && r.status === 'completed').toArray();
     const returnItems = returns.length ? await db.return_items.where('return_id').anyOf(returns.map((r) => r.id)).toArray() : [];
     const originals = await db.sales.bulkGet(returns.map((r) => r.original_sale_id));
     const soldLines = await db.sale_items.bulkGet(returnItems.map((r) => r.original_sale_item_id));

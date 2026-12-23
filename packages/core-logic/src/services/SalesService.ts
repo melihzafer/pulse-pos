@@ -134,7 +134,7 @@ export const SalesService = {
       await spend(payments, sale, now);
       await issueGiftCards(items, sale, now);
       for (const id of new Set(items.map(i => i.appliedPromotionId))) {
-        if (id) await db.promotions.where('id').equals(id).modify(p => { p.times_used = (p.times_used ?? 0) + 1; p._dirty = true; });
+        if (id) await db.promotions.where('id').equals(id).modify(p => { p.times_used = (p.times_used ?? 0) + 1; p._dirty = true; p._synced = false; });
       }
       return { sale, stock };
     });

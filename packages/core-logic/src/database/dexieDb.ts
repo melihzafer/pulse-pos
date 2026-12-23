@@ -615,7 +615,7 @@ export class PulseDatabase extends Dexie {
       cash_transactions: 'id, shift_id, workspace_id, type, created_at, *_synced',
     }).upgrade(async tx => {
       const locations: LocalLocation[] = await tx.table('locations').toArray();
-      const first = locations.sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))[0];
+      const first = locations.filter((l) => !l._deleted).sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))[0];
       if (!first) return; // the first sale creates one, see LocationService.getOrCreateDefaultLocation
       await tx.table('sales').toCollection().modify((sale: LocalSale) => {
         sale.location_id ??= first.id;

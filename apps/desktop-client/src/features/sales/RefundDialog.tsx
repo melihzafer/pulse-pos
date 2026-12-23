@@ -146,7 +146,7 @@ export const RefundDialog: React.FC<Props> = ({ sale, customer, refundable, retu
                     )}
                   </label>
                   <div className="flex items-center gap-1">
-                    <IconButton icon={Minus} label={t('refund.less', { name })} disabled={quantity <= 0} onClick={() => set(line, String(Math.max(0, roundMoney(quantity - 1))))} />
+                    <IconButton icon={Minus} label={t('refund.less', { name })} disabled={quantity <= 0} onClick={() => set(line, String(Math.max(0, Math.round((quantity - 1) * 1000) / 1000)))} />
                     <Input
                       className="!w-16 text-center"
                       inputMode={weighed ? 'decimal' : 'numeric'}

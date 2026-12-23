@@ -65,6 +65,8 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customer
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const openedAt = useRef(0);
+  /** A second Enter in the same tick still sees the old state */
+  const busy = useRef(false);
   useEffect(() => { openedAt.current = performance.now(); }, [step]);
   const justOpened = () => performance.now() - openedAt.current < SETTLE_MS;
 
@@ -123,7 +125,8 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customer
   };
 
   const create = async () => {
-    if (!canSell || !customer || !person || !itemsReady || depositProblem || feeProblem || saving || justOpened()) return;
+    if (!canSell || !customer || !person || !itemsReady || depositProblem || feeProblem || busy.current || justOpened()) return;
+    busy.current = true;
     setSaving(true);
     try {
       const { order, items, payment } = await LayawayService.createLayawayOrder(workspaceId, {
@@ -143,6 +146,7 @@ export const CreateLayawayModal: React.FC<CreateLayawayModalProps> = ({ customer
     } catch (error) {
       console.error('Layaway was not created:', error);
       toast.error(layawayError(error, t));
+      busy.current = false;
       setSaving(false);
     }
   };

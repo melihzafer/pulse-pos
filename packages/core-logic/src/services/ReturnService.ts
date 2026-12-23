@@ -63,7 +63,7 @@ export const ReturnService = {
     const now = new Date().toISOString();
     const tables = [
       ...DrawerService.tables, db.return_items, db.sale_items, db.products, db.product_variants, db.stock_movements, db.customers,
-      db.credit_transactions, db.gift_cards, db.customer_debt_accounts, db.debt_transactions, db.sync_metadata,
+      db.credit_transactions, db.gift_cards, db.promotions, db.customer_debt_accounts, db.debt_transactions, db.sync_metadata,
     ];
     return db.transaction('rw', tables, async () => {
       const sale = await db.sales.get(input.saleId);
@@ -158,6 +158,12 @@ export const ReturnService = {
         _synced: false,
         _dirty: true,
       });
+      // A sale given back in full did not use up its offers
+      if (left <= 0) {
+        for (const id of new Set(refundable.map(r => r.item.promotion_id))) {
+          if (id) await db.promotions.where('id').equals(id).modify(p => { p.times_used = Math.max(0, (p.times_used ?? 0) - 1); p._dirty = true; p._synced = false; });
+        }
+      }
       if (sale.customer_id) {
         await LoyaltyService.reverse(
           sale.customer_id,

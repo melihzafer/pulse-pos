@@ -138,7 +138,7 @@ export function ReceivePurchaseOrderModal({ purchaseOrder, onClose, onSuccess }:
           variantId: l.variant?.id,
           quantityReceived: l.quantity,
           batchNumber: l.entry.batch,
-          expiryDate: l.entry.expiry ? new Date(`${l.entry.expiry}T12:00:00`).toISOString() : undefined,
+          expiryDate: l.entry.expiry || undefined,
         })),
         { note: stamped || undefined, updateCost, userId: signedInPerson()?.id }
       );

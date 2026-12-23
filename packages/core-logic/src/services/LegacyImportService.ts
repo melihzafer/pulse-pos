@@ -86,25 +86,28 @@ function common({ _deleted, _meta, _rev, _attachments, ...fields }: Row): any {
 function toProduct({ priceCents, ...row }: Row): LocalProduct {
   const fields = common(row);
   return {
-    cost_price: 0,
-    stock_quantity: 0,
-    min_stock_level: 5,
     is_quick_key: false,
     age_restricted: false,
     ...fields,
     // An old row that never had a sale price keeps the one computed from its cents
     sale_price: fields.sale_price ?? (priceCents ?? 0) / 100,
+    // Old rows can hold null where a number is expected
+    cost_price: Number(fields.cost_price) || 0,
+    stock_quantity: Number(fields.stock_quantity) || 0,
+    min_stock_level: Number(fields.min_stock_level ?? 5),
   };
 }
 
 function toCustomer({ loyalty_points, ...row }: Row): LocalCustomer {
+  const fields = common(row);
   return {
-    points: loyalty_points ?? 0,
     tier: 'bronze',
     total_spent: 0,
     visit_count: 0,
     tags: [],
     credit_balance: 0,
-    ...common(row),
+    ...fields,
+    // Newer old rows carry both names, one of them still at zero
+    points: Number(fields.points || loyalty_points) || 0,
   };
 }

@@ -126,7 +126,8 @@ export class LayawayService {
 
   /** The smallest first payment for an order of this total. */
   static minimumDeposit(total: number, percent: number = LAYAWAY.minDepositPercent): number {
-    return roundMoney(total * (percent / 100));
+    // A percentage of a few cents rounds to nothing, but something has to be paid
+    return total > 0 ? Math.min(total, Math.max(0.01, roundMoney(total * (percent / 100)))) : 0;
   }
 
   /** What cancelling gives back and what the shop keeps. */

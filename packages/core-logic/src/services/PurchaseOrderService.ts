@@ -384,7 +384,7 @@ export class PurchaseOrderService {
   static async getPOItemsWithProducts(poId: string): Promise<Array<{ item: LocalPurchaseOrderItem; product: LocalProduct | undefined }>> {
     const items = await activeItems(poId);
     const products = await db.products.bulkGet(items.map((item) => item.product_id));
-    return items.map((item, index) => ({ item, product: products[index] }));
+    return items.map((item, index) => ({ item, product: products[index]?._deleted ? undefined : products[index] }));
   }
 
   /**

@@ -310,18 +310,17 @@ export const BatchService = {
   },
 
   async getExpiringSoon(workspaceId: string, daysAhead: number = 30, locationId?: string): Promise<ProductBatch[]> {
-    const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + daysAhead);
-    const futureDateStr = futureDate.toISOString();
-
     return db.product_batches
       .where('workspace_id')
       .equals(workspaceId)
       .filter(b =>
+        !b._deleted &&
         !b.is_expired &&
         !b.is_depleted &&
-        b.expiry_date != null &&
-        b.expiry_date <= futureDateStr &&
+        // Counted in days: stored dates come both with and without a time
+        Boolean(b.expiry_date) &&
+        daysToExpiry(b.expiry_date as string) >= 0 &&
+        daysToExpiry(b.expiry_date as string) <= daysAhead &&
         b.quantity > 0 &&
         (!locationId || b.location_id === locationId)
       )

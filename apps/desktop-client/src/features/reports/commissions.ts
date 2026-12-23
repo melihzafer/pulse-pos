@@ -18,7 +18,7 @@ export async function earnedLines(workspaceId: string, range: Range): Promise<Ea
   const sold = new Map(items.flatMap((i) => (i ? [[i.id, i.quantity] as const] : [])));
   const sales = [...new Set(rows.map((e) => e.sale_id))];
   const returns = sales.length
-    ? await db.returns.where('original_sale_id').anyOf(sales).filter((r) => r.status === 'completed').toArray()
+    ? await db.returns.where('original_sale_id').anyOf(sales).filter((r) => !r._deleted && r.status === 'completed').toArray()
     : [];
   const returned = returns.length ? await db.return_items.where('return_id').anyOf(returns.map((r) => r.id)).toArray() : [];
   const back = new Map<string, number>();

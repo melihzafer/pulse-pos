@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Banknote, CreditCard } from 'lucide-react';
 import { roundMoney } from '@pulse/core-logic';
@@ -43,11 +43,14 @@ export const PaymentDialog: React.FC<Props> = ({ title, description, due, onClos
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState('');
+  /** A second Enter in the same tick still sees the old state */
+  const busy = useRef(false);
   const amount = parseAmount(text);
   const problem = !(amount >= 0.01) ? t('pay.invalid') : amount > due ? t('pay.tooMuch', { amount: money(due) }) : '';
 
   const submit = async () => {
-    if (problem || saving) return;
+    if (problem || busy.current) return;
+    busy.current = true;
     setSaving(true);
     setFailure('');
     try {
@@ -55,6 +58,7 @@ export const PaymentDialog: React.FC<Props> = ({ title, description, due, onClos
     } catch (error) {
       console.error('Payment was not saved:', error);
       setFailure(errorText(error));
+      busy.current = false;
       setSaving(false);
     }
   };

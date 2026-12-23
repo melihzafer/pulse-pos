@@ -49,7 +49,7 @@ export const summarize = (workspaceId: string, { from, to }: Range) =>
 export async function loadPeriod(workspaceId: string, range: Range): Promise<PeriodData> {
   const sales = await withItems((await salesBetween(workspaceId, range)).filter((s) => s.status !== 'void'));
   const returns = await db.returns.where('created_at').between(range.from.toISOString(), range.to.toISOString(), true, true)
-    .filter((r) => r.status === 'completed' && (r.workspace_id ?? workspaceId) === workspaceId).toArray();
+    .filter((r) => !r._deleted && r.status === 'completed' && (r.workspace_id ?? workspaceId) === workspaceId).toArray();
   const returnItems = returns.length ? await db.return_items.where('return_id').anyOf(returns.map((r) => r.id)).toArray() : [];
   const originals = await db.sales.bulkGet(returns.map((r) => r.original_sale_id));
   const lines = await db.sale_items.bulkGet(returnItems.map((r) => r.original_sale_item_id));

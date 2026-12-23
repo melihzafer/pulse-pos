@@ -48,9 +48,9 @@ export function useCountCatalog(): CountCatalog | undefined {
     // The code of the product itself does not say which variant, so it lists all of them
     for (const v of variants) {
       const product = products.find((p) => p.id === v.product_id);
-      for (const code of [product?.barcode, product?.sku, ...barcodes.filter((b) => b.product_id === v.product_id).map((b) => b.barcode)]) {
-        add(code, { productId: v.product_id, variantId: v.id, units: 1 });
-      }
+      for (const code of [product?.barcode, product?.sku]) add(code, { productId: v.product_id, variantId: v.id, units: 1 });
+      // A pack barcode counts as the whole pack here too
+      for (const b of barcodes.filter((x) => x.product_id === v.product_id)) add(b.barcode, { productId: v.product_id, variantId: v.id, units: b.multiplier || 1 });
     }
     for (const v of variants) {
       const key = lineKey({ product_id: v.product_id, variant_id: v.id });

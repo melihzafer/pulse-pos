@@ -129,6 +129,16 @@ export const useSettingsStore = create<SettingsState>()(
       // v1: the old placeholder workspace never matched accounts, setup or locations
       version: 2,
       // v2: the theme lived in a second entry, 'pulse-settings', that this store never saw
+      // Settings saved by an older build lack newer switches: those keep their defaults
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<SettingsState>;
+        return {
+          ...current,
+          ...saved,
+          notifications: { ...current.notifications, ...saved.notifications },
+          printer: { ...current.printer, ...saved.printer },
+        };
+      },
       migrate: (persisted) => {
         const state = { ...(persisted as SettingsState) };
         if (state.workspaceId === PLACEHOLDER_WORKSPACE_ID) state.workspaceId = DEFAULT_WORKSPACE_ID;

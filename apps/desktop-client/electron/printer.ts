@@ -76,9 +76,11 @@ async function withPage<T>(job: PrintJob, owner: BrowserWindow | null, use: (pag
     width: job.paper.kind === 'receipt' ? job.paper.cssWidth : 800,
     height: 600,
     useContentSize: true,
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, offscreen: job.mode === 'network' },
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, offscreen: job.mode === 'network', partition: 'print' },
   });
   try {
+    // A printed page is complete in itself: it may load nothing from a network
+    page.webContents.session.webRequest.onBeforeRequest((details, done) => done({ cancel: !/^(file|data|blob|devtools):/i.test(details.url) }));
     page.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     page.webContents.on('will-navigate', (event) => event.preventDefault());
     page.webContents.on('will-redirect', (event) => event.preventDefault());

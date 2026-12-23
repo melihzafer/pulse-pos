@@ -174,7 +174,7 @@ export const StockReconciliationService = {
     return db.transaction('rw', lineTables(), async () => {
       const line = await db.reconciliation_counts.get(countId);
       if (!line) throw new Error('COUNT_NOT_FOUND');
-      return this.updateCount(countId, roundQuantity((line.counted_at ? line.counted_quantity : 0) + units), userId, true);
+      return this.updateCount(countId, Math.max(0, roundQuantity((line.counted_at ? line.counted_quantity : 0) + units)), userId, true);
     });
   },
 

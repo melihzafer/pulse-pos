@@ -55,6 +55,7 @@
     "moveTitle": "Use this computer at {{name}}?",
     "moveStock": "Product stock will switch to what is recorded for {{name}}. The current numbers are kept for the location you are leaving.",
     "moveLabel": "New sales count for {{name}}. Stock numbers stay as they are.",
+    "moveBlocked": "Close the shift and empty the cart before moving this register.",
     "moveConfirm": "Change location",
     "moved": "This register is now at {{name}}"
   },

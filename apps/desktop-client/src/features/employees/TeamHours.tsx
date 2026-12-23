@@ -90,7 +90,7 @@ export const TeamHours: React.FC<{ weekStart: Date; now: Date }> = ({ weekStart,
 
   const exportCsv = () => {
     // A leading = + - @ would run as a formula in a spreadsheet
-    const cell = (value: string) => `"${(/^[=+\-@]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+    const cell = (value: string) => `"${(/^\s*[=+\-@]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
     const rows = [
       [t('clock.person'), t('clock.day'), t('clock.in'), t('clock.out'), t('clock.breakMinutes'), t('clock.hoursDecimal'), t('clock.approved')],
       ...[...shown].reverse().map((e) => [
@@ -108,7 +108,8 @@ export const TeamHours: React.FC<{ weekStart: Date; now: Date }> = ({ weekStart,
     link.href = url;
     link.download = `hours-${toDateInput(weekStart)}.csv`;
     link.click();
-    URL.revokeObjectURL(url);
+    // Electron reads the data after the click returns
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
   const status = (e: Entry) => {

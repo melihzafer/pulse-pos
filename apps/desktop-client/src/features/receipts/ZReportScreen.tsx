@@ -37,7 +37,7 @@ interface OldReport {
 const readOldReports = (): OldReport[] => {
   try {
     const stored: Record<string, OldReport> = JSON.parse(localStorage.getItem('pulse-z-reports') ?? '{}');
-    return Object.values(stored).filter((r) => r && typeof r.date === 'string').sort((a, b) => b.date.localeCompare(a.date));
+    return Object.values(stored).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && !Number.isNaN(new Date(`${r.date}T00:00`).getTime())).sort((a, b) => b.date.localeCompare(a.date));
   } catch {
     return [];
   }

@@ -57,7 +57,8 @@ const AdjustmentDialog: React.FC<Omit<StockAdjustmentModalProps, 'isOpen' | 'pro
   const name = variant ? `${product.name} (${variant.name})` : product.name;
 
   const submit = async () => {
-    if (saving || tab !== 'adjust' || !canAdjust) return;
+    // Until the variants are loaded it is not known whether one has to be picked
+    if (saving || tab !== 'adjust' || !canAdjust || variants === undefined) return;
     const found: typeof errors = {};
     if (needsVariant && !variant) found.variant = t('stock.variantRequired');
     if (Number.isNaN(quantity) || (mode !== 'set' && quantity === 0)) found.amount = t('stock.quantityRequired');

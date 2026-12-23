@@ -93,7 +93,7 @@ export function CreatePurchaseOrderModal({ onClose, onSuccess, draft, supplierId
   const add = (product: CatalogProduct, multiplier: number) => change(() =>
     setLines((list) =>
       list.some((l) => l.productId === product.id)
-        ? list.map((l) => (l.productId === product.id ? { ...l, quantity: String((parseQuantity(l.quantity) || 0) + multiplier) } : l))
+        ? list.map((l) => (l.productId === product.id ? { ...l, quantity: String(Math.round(((parseQuantity(l.quantity) || 0) + multiplier) * 1000) / 1000) } : l))
         : [...list, { productId: product.id, name: product.name, quantity: String(multiplier), cost: costText(product.cost) }]
     ));
 

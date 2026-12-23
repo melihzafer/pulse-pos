@@ -140,7 +140,7 @@ export const DrawerService = {
       .filter((s) => inPeriod(s) && s.status !== 'void').toArray();
     const moves = await db.cash_transactions.where('created_at').between(data.from, to, true, true).filter(inPeriod).toArray();
     const returns = await db.returns.where('created_at').between(data.from, to, true, true)
-      .filter((r) => inPeriod(r) && r.status === 'completed').toArray();
+      .filter((r) => inPeriod(r) && !r._deleted && r.status === 'completed').toArray();
     const settings = await db.workspace_settings.where('workspace_id').equals(data.workspaceId).first();
     const rate = settings?.default_tax_rate ?? 20;
     const items = sales.flatMap((s) => s.items ?? []);
