@@ -111,10 +111,10 @@ function shareDeal(promo: Promotion, lines: CartItem[], applied: Map<string, { a
   const rules = rulesOf(promo);
   const buyId = promo.target_variants?.[0] ?? rules.product_id;
   if (!buyId) return;
-  const same = (rules.product_id ?? buyId) === buyId;
+  const rewardId = rules.product_id ?? buyId;
+  const same = rewardId === buyId;
 
-  const rewards = lines.filter((l) => applied.get(l.id)?.promotionId === promo.id);
-  const total = sumMoney(rewards.map((l) => applied.get(l.id)!.amount));
+  const total = sumMoney(lines.map((l) => (applied.get(l.id)?.promotionId === promo.id ? applied.get(l.id)!.amount : 0)));
   if (total <= 0) return;
 
   const buy = countOf(rules.buy_qty, 1);
@@ -123,14 +123,21 @@ function shareDeal(promo: Promotion, lines: CartItem[], applied: Map<string, { a
   const deals = Math.floor(same ? bought / (buy + get) : bought / buy);
 
   // Each line takes part with the units it gives to the deal: free ones first, then paid ones
+  // Free units are walked as discountsFor gave them out, so a line another offer holds still uses its share
   const units = new Map<CartItem, number>();
   let free = deals * get;
-  for (const line of rewards) {
+  let rewarded = 0;
+  for (const line of lines) {
+    if (line.product.id !== rewardId || free <= 0) continue;
     const given = Math.min(line.quantity, free);
     free -= given;
-    units.set(line, given);
+    if (applied.get(line.id)?.promotionId === promo.id) {
+      units.set(line, given);
+      rewarded += given;
+    }
   }
-  let paid = deals * buy;
+  // Only as many paid units as the free ones actually in the cart were earned with
+  let paid = Math.min(deals, Math.ceil(Math.round(rewarded * 1000) / 1000 / get)) * buy;
   for (const line of lines) {
     const mine = units.get(line);
     if (line.product.id !== buyId || paid <= 0 || (mine === undefined && applied.has(line.id))) continue;

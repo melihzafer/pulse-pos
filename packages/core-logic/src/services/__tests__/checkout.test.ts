@@ -148,6 +148,14 @@ describe('promotions', () => {
     expect(cart().items.map((i) => i.subtotal)).toEqual([2.15, 3.65]);
   });
 
+  it('shares a deal only with the paid units its free ones were earned by', async () => {
+    const deal = promo({ type: 'bogo', rules: { product_id: 'bread', buy_qty: 1, get_qty: 1, discount_percent: 100 }, target_variants: ['milk'] });
+    await cart().addToCart(bread, 1);
+    await cart().addToCart(milk, 5);
+    // One free bread (1.20) over one bread and one milk (2.30), not over all five
+    expect(await totals(deal)).toEqual([0.79, 10.71]);
+  });
+
   it('treats 0 percent as no discount and caps silly values', async () => {
     await cart().addToCart(milk, 2);
     expect(await totals(promo({ type: 'bogo', rules: { product_id: 'milk', discount_percent: 0 }, target_variants: ['milk'] }))).toEqual([4.6]);
