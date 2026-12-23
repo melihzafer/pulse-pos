@@ -139,8 +139,11 @@ export const DrawerService = {
     const sales = await db.sales.where('created_at').between(data.from, to, true, true)
       .filter((s) => inPeriod(s) && s.status !== 'void').toArray();
     const moves = await db.cash_transactions.where('created_at').between(data.from, to, true, true).filter(inPeriod).toArray();
-    const returns = await db.returns.where('created_at').between(data.from, to, true, true)
-      .filter((r) => inPeriod(r) && !r._deleted && r.status === 'completed').toArray();
+    const allReturns = await db.returns.where('created_at').between(data.from, to, true, true)
+      .filter(inPeriod).toArray();
+    const returns = allReturns.filter((r) => !r._deleted && r.status === 'completed');
+    // The money row of a deleted return must not count either
+    const gone = new Set(allReturns.filter((r) => r._deleted).map((r) => r.id));
     const settings = await db.workspace_settings.where('workspace_id').equals(data.workspaceId).first();
     const rate = settings?.default_tax_rate ?? 20;
     const items = sales.flatMap((s) => s.items ?? []);
@@ -157,7 +160,9 @@ export const DrawerService = {
     const discounts = sumMoney(items.map((i) => i.discount ?? 0));
     // Money given back for an unused gift card is not a refund of sales: the card never counted as one
     const giftBack = await giftCardRefunds(returns.map((r) => r.id));
-    const refunds = roundMoney(total('refund', 'return', false) - sumMoney([...giftBack.values()]));
+    const refunds = roundMoney(total('refund', 'return', false)
+      - sumMoney(moves.filter((m) => m.type === 'refund' && m.source === 'return' && gone.has(m.reference_id ?? '')).map((m) => m.amount))
+      - sumMoney([...giftBack.values()]));
     const opening = roundMoney(data.openingCash ?? 0);
     const cash = {
       opening,

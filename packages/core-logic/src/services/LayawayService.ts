@@ -58,7 +58,18 @@ async function activeOrder(layawayId: string): Promise<LocalLayawayOrder> {
  */
 async function handOver(layawayId: string) {
   const items = await db.layaway_order_items.where('layaway_id').equals(layawayId).toArray();
-  for (const item of items) await BatchService.consumeFromBatches(item.product_id, item.quantity);
+  for (const item of items) {
+    // Lowering the stock trims the batches, reserved units included: only take what they
+    // still hold beyond the shelf and the goods reserved for other orders
+    const batches = await db.product_batches.where('product_id').equals(item.product_id).filter((b) => !b._deleted).toArray();
+    const held = batches.reduce((sum, b) => sum + b.quantity, 0);
+    const stock = Math.max((await db.products.get(item.product_id))?.stock_quantity ?? 0, 0);
+    const others = await db.layaway_order_items.filter((i) => i.product_id === item.product_id && i.layaway_id !== layawayId).toArray();
+    const orders = await db.layaway_orders.bulkGet(others.map((i) => i.layaway_id));
+    const reserved = others.reduce((sum, i, n) => sum + (orders[n]?.status === 'active' ? i.quantity : 0), 0);
+    const take = Math.round(Math.min(item.quantity, Math.max(0, held - stock - reserved)) * 1000) / 1000;
+    if (take > 0) await BatchService.consumeFromBatches(item.product_id, take);
+  }
 }
 
 /** Books one payment. Call inside a transaction over `tables()`. */

@@ -6,8 +6,8 @@ interface ElectronAPI {
     send: (job: PrintJob) => Promise<PrintResponse>;
     savePdf: (job: PrintJob) => Promise<PrintResponse>;
   };
-  /** Asks where to save. False when the person cancels. */
-  saveTextFile: (name: string, text: string) => Promise<boolean>;
+  /** Asks where to save. Resolves to the file name, or null when the person cancels. */
+  saveTextFile: (name: string, text: string) => Promise<string | null>;
   /** Date and time fields follow it from the next start on */
   setLanguage: (language: string) => Promise<void>;
   showNotification: (data: { title: string; body: string }) => Promise<void>;

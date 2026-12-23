@@ -55,7 +55,7 @@ export async function saveBackupFile(templateName: string): Promise<string | nul
   const data = await collectBackup(templateName);
   const name = `pulse-backup-${toDateInput()}.json`;
   const text = JSON.stringify(data, null, 1);
-  if (window.electronAPI?.saveTextFile) return (await window.electronAPI.saveTextFile(name, text)) ? name : null;
+  if (window.electronAPI?.saveTextFile) return window.electronAPI.saveTextFile(name, text);
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;

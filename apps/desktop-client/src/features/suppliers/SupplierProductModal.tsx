@@ -35,14 +35,11 @@ export function SupplierProductModal({ supplier, existing, onClose }: SupplierPr
   const amount = parseCost(price);
   const moq = parseQuantity(minimum);
 
-  /** The price filled in from the last pick: it follows the product, a typed one stays */
-  const filled = useRef('');
+  /** A price the person typed stays; otherwise it follows the picked product */
+  const priceTyped = useRef(Boolean(existing));
   const choose = (picked: CatalogProduct) => {
     setProduct({ id: picked.id, name: picked.name });
-    const own = costText(picked.cost);
-    const previous = filled.current;
-    filled.current = own;
-    setPrice((current) => (current && current !== previous ? current : own));
+    if (!priceTyped.current) setPrice(costText(picked.cost));
   };
 
   useBarcodeScanner({
@@ -105,7 +102,7 @@ export function SupplierProductModal({ supplier, existing, onClose }: SupplierPr
         )}
         <div className="grid grid-cols-2 gap-4">
           <Field label={t('link.price')} required error={submitted && !(amount >= 0) ? t('link.badPrice') : undefined}>
-            <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <Input inputMode="decimal" value={price} onChange={(e) => { priceTyped.current = e.target.value !== ''; setPrice(e.target.value); }} />
           </Field>
           <Field label={t('columns.supplierCode')} hint={t('link.codeHint')}>
             <Input value={sku} onChange={(e) => setSku(e.target.value)} />

@@ -48,7 +48,7 @@ describe('refunds in the period figures', () => {
     const wine = product('wine', { category_id: 'drinks' });
     const bread = product('bread', { category_id: 'food' });
     await db.products.bulkAdd([wine, bread]);
-    const rule = { workspace_id: WS, type: 'vat' as const, is_active: true, is_default: false, applies_to: 'category' as const };
+    const rule = { workspace_id: WS, type: 'vat' as const, is_active: true, is_default: false, priority: 0, applies_to: 'category' as const };
     await db.tax_rules.bulkAdd([
       { ...rule, id: 't20', name: '20', rate: 20, category_id: 'drinks' },
       { ...rule, id: 't9', name: '9', rate: 9, category_id: 'food' },

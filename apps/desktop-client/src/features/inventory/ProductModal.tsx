@@ -59,7 +59,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({ row, initialBarcode 
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initial) || pack.barcode.trim() !== '';
 
+  const costTyped = useRef(false);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
+    if (key === 'cost') costTyped.current = true;
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
@@ -142,7 +144,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ row, initialBarcode 
       barcode: form.barcode.trim(),
       sku: form.sku.trim(),
       // An untouched field keeps the stored cost, which can be finer than the two decimals shown
-      cost_price: product && (hasVariants || form.cost === (product.cost_price ? amountText(product.cost_price) : '')) ? product.cost_price : form.cost.trim() ? cost : 0,
+      cost_price: product && (hasVariants || !costTyped.current) ? product.cost_price : form.cost.trim() ? cost : 0,
       sale_price: hasVariants && product ? product.sale_price : price,
       min_stock_level: hasVariants && product ? product.min_stock_level : parseQuantity(form.minStock),
       is_quick_key: form.favourite,

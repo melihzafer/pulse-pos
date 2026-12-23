@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import { db } from '../../database/dexieDb';
 import { BatchService } from '../BatchService';
 import { LayawayService } from '../LayawayService';

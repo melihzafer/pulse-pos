@@ -49,6 +49,9 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
   };
   /** A new number for a line counted before the stock moved: a recount or a correction? */
   const [retyped, setRetyped] = useState<{ line: CountLine; value: number }>();
+  /** Set at once, so that a scan or Review in the same tick sees the open question */
+  const retyping = useRef(false);
+  const closeRetype = () => { retyping.current = false; setRetyped(undefined); };
   const write = (line: CountLine, value: number | null, keepBaseline = false) =>
     save(() => StockReconciliationService.setCount(line.id, value, userId, keepBaseline));
   const setCount = (line: CountLine, value: number | null) => {
@@ -56,12 +59,12 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
     setNotice(undefined);
     const stock = catalog?.stock.get(lineKey(line));
     const moved = Boolean(line.counted_at) && stock !== undefined && stock !== line.system_quantity;
-    if (moved && value !== null && value !== line.counted_quantity) setRetyped({ line, value });
+    if (moved && value !== null && value !== line.counted_quantity) { retyping.current = true; setRetyped({ line, value }); }
     else write(line, value);
   };
   const answer = (keepBaseline: boolean) => {
     if (retyped) write(retyped.line, retyped.value, keepBaseline);
-    setRetyped(undefined);
+    closeRetype();
   };
   const invalid = () => toast.error(t('count.invalid'));
 
@@ -104,6 +107,7 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
       if (blocked) return;
       // Leaving the field saves a number that was typed but not confirmed
       if (document.activeElement?.hasAttribute('data-count-input')) (document.activeElement as HTMLElement).blur();
+      if (retyping.current) return; // answer first, then scan again
       const match = resolve(code);
       if (!match) return;
       const line = findLine(match);
@@ -226,7 +230,7 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
         <>
           {onShowHistory && <Button variant="ghost" onClick={onShowHistory}>{t('history.title')}</Button>}
           <Button variant="danger-ghost" onClick={discard} disabled={busy}>{t('count.discard')}</Button>
-          <Button variant="primary" onClick={async () => { await queue.current; setReviewing(true); }} disabled={counted === 0 || busy}>
+          <Button variant="primary" onClick={async () => { await queue.current; if (!retyping.current) setReviewing(true); }} disabled={counted === 0 || busy}>
             {t('count.review')}
           </Button>
         </>
@@ -345,7 +349,7 @@ export const CountView: React.FC<Props> = ({ count, lines, userId, onShowHistory
         open={retyped !== undefined}
         size="sm"
         title={t('count.retypeTitle')}
-        onClose={() => setRetyped(undefined)}
+        onClose={closeRetype}
         footer={
           <>
             <Button onClick={() => answer(true)}>{t('count.retypeTypo')}</Button>

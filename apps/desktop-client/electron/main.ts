@@ -162,9 +162,9 @@ if (!app.requestSingleInstanceLock()) {
       // Only the file name is taken from the page: the folder is the person's choice
       const options = { defaultPath: path.join(app.getPath('downloads'), path.basename(name)) }
       const chosen = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
-      if (chosen.canceled || !chosen.filePath) return false
+      if (chosen.canceled || !chosen.filePath) return null
       await fs.promises.writeFile(chosen.filePath, text, 'utf8')
-      return true
+      return path.basename(chosen.filePath)
     })
 
     ipcMain.handle('set-language', (_event, language: unknown) => {
