@@ -116,7 +116,7 @@ export const ZReportScreen: React.FC = () => {
 
   // A day with only drawer movements, collected payments or a shift still has a report to print
   const nothingHappened = !shift && summary !== undefined && !shifts?.length && !cancelled?.voidCount
-    && [summary.salesCount, summary.refunds, summary.cash.payIn, summary.cash.payOut, summary.layawayPayments, summary.debtPayments].every((n) => !n);
+    && [summary.salesCount, summary.refunds, summary.cash.payIn, summary.cash.payOut, summary.layawayPayments, summary.debtPayments, summary.layawayTax].every((n) => !n);
 
   const shiftLabel = (s: StoredShift) =>
     `${formatTime(s.start_time)} – ${s.end_time ? formatTime(s.end_time) : t('z.stillOpen')}, ${nameOf(s.user_id)}`;

@@ -130,7 +130,7 @@ export const totalLines = (t: TFunction, s: PeriodSummary, cancelled?: Cancelled
   { key: 'tax', label: t('totals.tax'), value: money(s.tax) },
   ...(s.layawayTax || s.layawayTaxSettled ? [
     { key: 'layawayTax', label: t('totals.layawayTax'), value: money(s.layawayTax) },
-    { key: 'layawayTaxSettled', label: t('totals.layawayTaxSettled'), value: money(-s.layawayTaxSettled) },
+    { key: 'layawayTaxSettled', label: t('totals.layawayTaxSettled'), value: money(0 - s.layawayTaxSettled) },
     { key: 'taxDue', label: t('totals.taxDue'), value: money(s.taxDue) },
   ] : []),
   { key: 'giftCards', label: t('totals.giftCards'), value: money(s.giftCardsSold) },
@@ -139,7 +139,7 @@ export const totalLines = (t: TFunction, s: PeriodSummary, cancelled?: Cancelled
 
 export const paymentLines = (t: TFunction, s: PeriodSummary) => [
   ...TENDERS.filter((m) => m === 'cash' || m === 'card' || s.byMethod[m]).map((m) => ({ key: m as string, label: t(`tender.${m}`), value: money(s.byMethod[m] ?? 0) })),
-  { key: 'layaway', label: t('totals.layawayPayments'), value: money(s.layawayPayments) },
+  { key: 'layawayPayments', label: t('totals.layawayPayments'), value: money(s.layawayPayments) },
   { key: 'debt', label: t('totals.debtPayments'), value: money(s.debtPayments) },
 ];
 

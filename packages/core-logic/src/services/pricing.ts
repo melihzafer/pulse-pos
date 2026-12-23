@@ -110,7 +110,8 @@ function discountsFor(promo: Promotion, lines: CartItem[]): Map<string, number> 
 function shareDeal(promo: Promotion, lines: CartItem[], applied: Map<string, { amount: number; promotionId: string }>) {
   const rules = rulesOf(promo);
   const buyId = promo.target_variants?.[0] ?? rules.product_id;
-  if (!buyId || (rules.product_id ?? buyId) === buyId) return; // one product: its lines already share
+  if (!buyId) return;
+  const same = (rules.product_id ?? buyId) === buyId;
 
   const rewards = lines.filter((l) => applied.get(l.id)?.promotionId === promo.id);
   const total = sumMoney(rewards.map((l) => applied.get(l.id)!.amount));
@@ -118,31 +119,37 @@ function shareDeal(promo: Promotion, lines: CartItem[], applied: Map<string, { a
 
   const buy = countOf(rules.buy_qty, 1);
   const get = countOf(rules.get_qty, 1);
-  let needed = Math.floor(lines.filter((l) => l.product.id === buyId).reduce((sum, l) => sum + l.quantity, 0) / buy) * buy;
-  needed = Math.min(needed, Math.ceil(rewards.reduce((sum, l) => sum + l.quantity, 0) / get) * buy);
+  const bought = lines.filter((l) => l.product.id === buyId).reduce((sum, l) => sum + l.quantity, 0);
+  const deals = Math.floor(same ? bought / (buy + get) : bought / buy);
 
-  // Weighed by the units that belong to the deal, not by everything on the line
-  let free = Math.floor(needed / buy) * get;
-  const parts = rewards.map((line) => {
-    const units = Math.min(line.quantity, free);
-    free -= units;
-    return { line, gross: unitPrice(line) * units };
-  });
-  for (const line of lines) {
-    if (line.product.id !== buyId || applied.has(line.id) || needed <= 0) continue;
-    const units = Math.min(line.quantity, needed);
-    parts.push({ line, gross: roundMoney(unitPrice(line) * units) });
-    needed -= units;
+  // Each line takes part with the units it gives to the deal: free ones first, then paid ones
+  const units = new Map<CartItem, number>();
+  let free = deals * get;
+  for (const line of rewards) {
+    const given = Math.min(line.quantity, free);
+    free -= given;
+    units.set(line, given);
   }
-  if (parts.length === rewards.length) return;
+  let paid = deals * buy;
+  for (const line of lines) {
+    const mine = units.get(line);
+    if (line.product.id !== buyId || paid <= 0 || (mine === undefined && applied.has(line.id))) continue;
+    const given = Math.min(line.quantity - (mine ?? 0), paid);
+    paid -= given;
+    if (given > 0) units.set(line, (mine ?? 0) + given);
+  }
+  if (units.size < 2) return; // a single line already carries the whole deal
 
-  const all = parts.reduce((sum, part) => sum + part.gross, 0);
-  let left = total;
-  parts.forEach((part, i) => {
-    const amount = i === parts.length - 1 ? left : roundMoney((total * part.gross) / all);
-    left = roundMoney(left - amount);
-    applied.set(part.line.id, { amount, promotionId: promo.id });
-  });
+  const parts = [...units].map(([line, count]) => ({ line, weight: unitPrice(line) * count }));
+  const all = parts.reduce((sum, part) => sum + part.weight, 0);
+  if (!(all > 0)) return;
+  // Rounded on the running total, so the parts add up exactly and none goes below zero
+  let seen = 0;
+  for (const part of parts) {
+    const before = roundMoney((total * seen) / all);
+    seen += part.weight;
+    applied.set(part.line.id, { amount: roundMoney(roundMoney((total * seen) / all) - before), promotionId: promo.id });
+  }
 }
 
 /**
@@ -167,9 +174,7 @@ export function priceCart(items: CartItem[], promotions: Promotion[], now = new 
     for (const [lineId, amount] of discounts) {
       if (amount > 0 && !applied.has(lineId)) applied.set(lineId, { amount, promotionId: promo.id });
     }
-  }
-
-  for (const promo of promotions) {
+    // In order of priority, so the deal keeps its paid lines from the offers after it
     if (promo.type === 'bogo') shareDeal(promo, eligible, applied);
   }
 
