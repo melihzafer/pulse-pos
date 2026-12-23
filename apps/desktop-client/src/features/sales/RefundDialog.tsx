@@ -12,7 +12,7 @@ import { formatNumber, money } from '../../lib/format';
 import { saleNumber } from '../reports/data';
 
 const REASONS: ReturnReason[] = ['changed_mind', 'defective', 'wrong_item', 'not_as_described', 'damaged_in_transit', 'duplicate_order', 'other'];
-const ERRORS = ['SALE_NOT_FOUND', 'NOTHING_TO_REFUND', 'TOO_MANY', 'CUSTOMER_REQUIRED', 'NO_GIFT_CARD', 'MORE_THAN_CARD_PAID', 'NO_DEBT_ACCOUNT', 'DEBT_TOO_LOW', 'GIFT_CARD_USED'];
+const ERRORS = ['SALE_NOT_FOUND', 'NOTHING_TO_REFUND', 'TOO_MANY', 'CUSTOMER_REQUIRED', 'NO_GIFT_CARD', 'MORE_THAN_CARD_PAID', 'NO_DEBT_ACCOUNT', 'DEBT_TOO_LOW', 'GIFT_CARD_USED', 'GIFT_ALREADY_GIVEN'];
 
 interface Props {
   sale: LocalSale;
@@ -124,7 +124,7 @@ export const RefundDialog: React.FC<Props> = ({ sale, customer, refundable, retu
               const quantity = quantityOf(line);
               // Only goods sold by weight can come back in parts of a unit
               const weighed = !Number.isInteger(line.item.quantity);
-              const typable = weighed ? /^\d*([.,]\d*)?$/ : /^\d*$/;
+              const typable = weighed ? /^\d*([.,]\d{0,3})?$/ : /^\d*$/;
               return (
                 <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
                   <div className="min-w-40 flex-1">
@@ -156,7 +156,7 @@ export const RefundDialog: React.FC<Props> = ({ sale, customer, refundable, retu
                       onChange={(e) => { if (typable.test(e.target.value)) set(line, e.target.value); }}
                       onBlur={() => set(line, String(quantity))}
                     />
-                    <IconButton icon={Plus} label={t('refund.more', { name })} disabled={quantity >= line.quantityLeft} onClick={() => set(line, String(roundMoney(quantity + 1)))} />
+                    <IconButton icon={Plus} label={t('refund.more', { name })} disabled={quantity >= line.quantityLeft} onClick={() => set(line, String(Math.round((quantity + 1) * 1000) / 1000))} />
                   </div>
                   <span className="w-24 text-right tabular-nums text-ink">{quantity > 0 ? money(ReturnService.refundAmount(line, quantity)) : '–'}</span>
                 </li>

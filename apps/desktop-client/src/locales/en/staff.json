@@ -32,6 +32,7 @@
     "PASSWORD_SHORT": "Use at least 6 characters",
     "SELF": "You cannot do this to your own account",
     "LAST_ADMIN": "This is the only administrator. Make someone else an administrator first",
+    "ABOVE_YOU": "You can only give or change permissions that you have yourself.",
     "ADMIN_ONLY": "Only an administrator can change an administrator",
     "SYSTEM_ROLE": "Built-in roles cannot be changed. Duplicate it instead",
     "ROLE_IN_USE": "People still have this role",

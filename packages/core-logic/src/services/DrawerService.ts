@@ -179,7 +179,7 @@ export const DrawerService = {
       gross: roundMoney(charged - giftCardsSold + discounts),
       discounts,
       sales: roundMoney(charged - giftCardsSold),
-      giftCardsSold,
+      giftCardsSold: roundMoney(giftCardsSold - sumMoney([...giftBack.values()])),
       refunds,
       net: roundMoney(charged - giftCardsSold - refunds),
       tax: roundMoney(sumMoney(sales.map((s) => saleTax(s, rate))) - sumMoney(returns.map((r) => r.tax_amount))),

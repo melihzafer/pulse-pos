@@ -1,7 +1,7 @@
 import { db, LocalProductVariant, LocalVariantAttribute } from '../database/dexieDb';
 import type { ProductVariant, VariantAttribute } from '../types';
 import { roundMoney } from '../utils/money';
-import { StockService } from './StockService';
+import { trimBatchesToStock, StockService } from './StockService';
 
 export interface AttributeDefinition {
   name: string;
@@ -74,7 +74,7 @@ const fits = (variant: ProductVariant, attrs: AttributeDefinition[]) => {
 
 const roundQuantity = (quantity: number) => Math.round(quantity * 1000) / 1000;
 
-const stockTables = () => [db.products, db.product_variants, db.stock_movements];
+const stockTables = () => [db.products, db.product_variants, db.stock_movements, db.product_batches, db.batch_transactions];
 
 const variantsOf = (productId: string) => db.product_variants.where('product_id').equals(productId).filter(v => !v._deleted).toArray();
 
@@ -291,6 +291,9 @@ export const VariantService = {
       });
       left = roundQuantity(left - taken);
     }
+    // What moved onto variants is no longer held by the product's batches
+    const rest = (await db.products.get(productId))?.stock_quantity ?? 0;
+    await trimBatchesToStock(productId, rest, { userId: by.userId, reason: 'other', notes: by.note });
   },
 
   /** A product whose variants are all switched off is a plain product again and gets their stock back */
@@ -366,7 +369,7 @@ export const VariantService = {
   /** Saves a whole set of table edits at once. Stock changes are logged as movements. */
   async saveVariants(productId: string, changes: VariantChange[], by: StockActor = {}): Promise<void> {
     const { note, ...actor } = by;
-    const tables = [db.products, db.product_variants, db.product_barcodes, db.stock_movements];
+    const tables = [db.products, db.product_variants, db.product_barcodes, db.stock_movements, db.product_batches, db.batch_transactions];
     await db.transaction('rw', tables, async () => {
       // Only variants of this product may be changed, and nothing is written otherwise
       const own = new Set((await variantsOf(productId)).map((variant) => variant.id));

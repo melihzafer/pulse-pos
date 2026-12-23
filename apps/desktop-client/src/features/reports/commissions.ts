@@ -11,8 +11,10 @@ const inRange = (createdAt: string | undefined, { from, to }: Range) =>
 
 /** Commission of a period. Open lines shrink when the goods were given back. */
 export async function earnedLines(workspaceId: string, range: Range): Promise<EarnedLine[]> {
-  const rows = await db.commission_earned.where('workspace_id').equals(workspaceId)
+  const found = await db.commission_earned.where('workspace_id').equals(workspaceId)
     .filter((e) => e.status !== 'cancelled' && inRange(e.created_at, range)).toArray();
+  const ofSales = await db.sales.bulkGet(found.map((e) => e.sale_id));
+  const rows = found.filter((e, i) => e.status === 'paid' || ofSales[i]?.status !== 'void');
   const itemIds = rows.flatMap((e) => (e.status !== 'paid' && e.sale_item_id ? [e.sale_item_id] : []));
   const items = await db.sale_items.bulkGet(itemIds);
   const sold = new Map(items.flatMap((i) => (i ? [[i.id, i.quantity] as const] : [])));
@@ -37,7 +39,7 @@ export async function earnedLines(workspaceId: string, range: Range): Promise<Ea
  * one transaction. Returns the amount. Throws NOTHING_OPEN when somebody else paid it first.
  */
 export async function payCommission(workspaceId: string, userId: string, range: Range): Promise<number> {
-  const tables = [db.commission_earned, db.commission_payouts, db.sale_items, db.returns, db.return_items];
+  const tables = [db.sales, db.commission_earned, db.commission_payouts, db.sale_items, db.returns, db.return_items];
   return db.transaction('rw', tables, async () => {
     const open = (await earnedLines(workspaceId, range)).filter((e) => e.user_id === userId && e.status !== 'paid');
     const amount = sumMoney(open.map((e) => e.due));

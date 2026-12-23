@@ -136,7 +136,7 @@ export function repairPermissions(keys: string[]): { permissions: string[]; unkn
 
 export type StaffErrorCode =
   | 'MISSING' | 'USERNAME_SHORT' | 'USERNAME_TAKEN' | 'NAME_REQUIRED' | 'ROLE_REQUIRED' | 'SECRET_REQUIRED'
-  | 'PIN_FORMAT' | 'PIN_WEAK' | 'PASSWORD_SHORT' | 'SELF' | 'LAST_ADMIN' | 'ADMIN_ONLY'
+  | 'PIN_FORMAT' | 'PIN_WEAK' | 'PASSWORD_SHORT' | 'SELF' | 'LAST_ADMIN' | 'ADMIN_ONLY' | 'ABOVE_YOU'
   | 'SYSTEM_ROLE' | 'ROLE_IN_USE' | 'ROLE_NAME_TAKEN';
 
 /** A refused change to accounts or roles. Screens translate `code`. */
@@ -276,6 +276,16 @@ export const AuthService = {
   },
 
   /**
+   * Someone who is not an administrator may only hand out, change or take over permissions
+   * they hold themselves. Older sign-ins without a user record keep their old rules.
+   */
+  async assertWithin(actorId: string | undefined, permissions: string[]): Promise<void> {
+    if (!actorId || !(await db.users.get(actorId)) || (await this.isAdminAccount(actorId))) return;
+    const held = new Set<string>(await this.getUserPermissions(actorId));
+    if (permissions.some((key) => !held.has(key))) throw new StaffError('ABOVE_YOU');
+  },
+
+  /**
    * Get user's role. A role that was deleted grants nothing, so it reads as missing.
    */
   async getUserRole(roleId: string): Promise<Role | null> {
@@ -368,6 +378,7 @@ export const AuthService = {
       const role = await db.roles.get(userData.roleId);
       if (!role || role._deleted) throw new StaffError('ROLE_REQUIRED');
       if (actorId && isAdminRole(role) && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
+      await this.assertWithin(actorId, role.permissions);
       if (await isUsernameTaken(username)) throw new StaffError('USERNAME_TAKEN');
 
       const user: LocalUser = {
@@ -449,6 +460,7 @@ export const AuthService = {
       if (actorId && (isAdminRole(role) || isAdminRole(nextRole)) && !(await this.isAdminAccount(actorId))) {
         throw new StaffError('ADMIN_ONLY');
       }
+      if (actorId !== userId) await this.assertWithin(actorId, [...(role?.permissions ?? []), ...(nextRole?.permissions ?? [])]);
       const losesAdmin = isAdminRole(role) && user.is_active && (updates.isActive === false || !isAdminRole(nextRole));
       if (losesAdmin && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
 
@@ -596,7 +608,8 @@ export const AuthService = {
       permissions: string[];
     },
     permissions?: string[],
-    description?: string
+    description?: string,
+    actorId?: string,
   ): Promise<Role> {
     let roleData: {
       workspaceId: string;
@@ -620,6 +633,7 @@ export const AuthService = {
     
     const name = roleData.name.trim();
     if (!name) throw new StaffError('NAME_REQUIRED');
+    await this.assertWithin(actorId, roleData.permissions.filter(k => PERMISSION_KEYS.includes(k)));
 
     return db.transaction('rw', db.roles, async () => {
       if (await isRoleNameTaken(roleData.workspaceId, name)) throw new StaffError('ROLE_NAME_TAKEN');
@@ -647,11 +661,13 @@ export const AuthService = {
     name?: string;
     description?: string;
     permissions?: string[];
-  }): Promise<void> {
-    await db.transaction('rw', db.roles, async () => {
+  }, actorId?: string): Promise<void> {
+    await db.transaction('rw', db.roles, db.users, db.cashiers, async () => {
       const role = await db.roles.get(roleId);
       if (!role || role._deleted) throw new StaffError('MISSING');
       if (role.is_system) throw new StaffError('SYSTEM_ROLE');
+      if (actorId && (await db.users.get(actorId))?.role_id === roleId && !(await this.isAdminAccount(actorId))) throw new StaffError('SELF');
+      await this.assertWithin(actorId, [...role.permissions, ...(updates.permissions?.filter(k => PERMISSION_KEYS.includes(k)) ?? [])]);
 
       const name = updates.name?.trim();
       if (name === '') throw new StaffError('NAME_REQUIRED');
@@ -819,6 +835,7 @@ export const AuthService = {
     await db.transaction('rw', db.users, db.cashiers, db.roles, async () => {
       const user = await db.users.get(userId);
       if (!user || user._deleted) return;
+      await this.assertWithin(actorId, (await db.roles.get(user.role_id))?.permissions ?? []);
       if (isAdminRole(await db.roles.get(user.role_id))) {
         if (actorId && !(await this.isAdminAccount(actorId))) throw new StaffError('ADMIN_ONLY');
         if (user.is_active && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');

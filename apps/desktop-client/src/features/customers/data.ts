@@ -1,4 +1,4 @@
-import { db, roundMoney, sumMoney, useCartStore, type Customer, type CustomerDebtAccount, type LocalCustomer } from '@pulse/core-logic';
+import { db, roundMoney, sumMoney, useCartStore, type Customer, type CustomerDebtAccount, type LocalCustomer, giftCardRefunds } from '@pulse/core-logic';
 import { locale } from '../../lib/format';
 
 export interface SalesFigures {
@@ -43,13 +43,18 @@ export const liveCustomers = (workspaceId: string) =>
 /** Worked out from the sales themselves, so the figures always agree with the history under them */
 export async function salesFigures(workspaceId: string): Promise<Map<string, SalesFigures>> {
   const figures = new Map<string, SalesFigures>();
+  // Money given back for gift cards was never counted as spent
+  const returns = await db.returns.where('workspace_id').equals(workspaceId).filter((r) => !r._deleted && r.status === 'completed').toArray();
+  const cardBack = await giftCardRefunds(returns.map((r) => r.id));
+  const bySale = new Map<string, number>();
+  for (const r of returns) bySale.set(r.original_sale_id, (bySale.get(r.original_sale_id) ?? 0) + (cardBack.get(r.id) ?? 0));
   await db.sales.where('workspace_id').equals(workspaceId).each((sale) => {
     if (!sale.customer_id || sale.status === 'void') return;
     const giftCards = sumMoney((sale.items ?? []).filter((i) => i.gift_card_number).map((i) => i.price_snapshot * i.quantity));
     const before = figures.get(sale.customer_id) ?? NO_SALES;
     figures.set(sale.customer_id, {
       visits: before.visits + 1,
-      spent: roundMoney(before.spent + sale.total_amount - giftCards - (sale.refunded_amount ?? 0)),
+      spent: roundMoney(before.spent + sale.total_amount - giftCards - (sale.refunded_amount ?? 0) + (bySale.get(sale.id) ?? 0)),
       lastVisit: sale.created_at && sale.created_at > (before.lastVisit ?? '') ? sale.created_at : before.lastVisit,
     });
   });

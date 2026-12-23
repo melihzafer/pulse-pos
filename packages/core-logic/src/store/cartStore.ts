@@ -136,6 +136,7 @@ export const useCartStore = create<CartStore>((set, get) => {
       }
       // Each of these stands for exactly one thing
       if (line.giftCard || line.redeemedFromPifId) return line.quantity;
+      if (line.isPayItForward) quantity = Math.max(1, Math.round(quantity)); // gifts are whole things
       const room = quantity > line.quantity ? roomFor(line, await stockOf(line.product, line.variant?.id), line.id) : Infinity;
       const next = roundQuantity(Math.max(Math.min(quantity, room), Math.min(line.quantity, quantity)));
       await reprice(get().items.map((i) => (i.id === cartItemId ? { ...i, quantity: next } : i)));
@@ -175,7 +176,22 @@ export const useCartStore = create<CartStore>((set, get) => {
       const lines: CartItem[] = [];
       const short = new Set<string>();
       const used = new Map<string, number>();
-      for (const line of stored.items) {
+      for (const parked of stored.items) {
+        let line = parked;
+        if (!line.giftCard && !line.redeemedFromPifId) {
+          const product = await db.products.get(line.product.id);
+          const variant = line.variant ? await db.product_variants.get(line.variant.id) : undefined;
+          if (!product || product._deleted || (line.variant && (!variant || variant._deleted || !variant.is_active))) {
+            short.add(line.product.name); // no longer sold
+            continue;
+          }
+          const now = variant ?? product;
+          line = {
+            ...line,
+            variant: variant ?? line.variant,
+            product: { ...line.product, ...product, sale_price: now.sale_price, cost_price: now.cost_price },
+          };
+        }
         let quantity = line.quantity;
         if (!line.giftCard && !line.redeemedFromPifId) {
           const key = variantKey(line);

@@ -1,3 +1,4 @@
+import { roundMoney } from '../utils/money';
 import { db } from '../database/dexieDb';
 import { parseScaleBarcode } from '../utils/scaleParser';
 import type { Product, CartItem, Promotion, ProductVariant } from '../types';
@@ -52,14 +53,14 @@ export class MarketService {
         if (parsed.type === 'price_embedded') {
           // Price embedded: Quantity = Total Price / Unit Price
           // Example: Meat pack costs $12.50, Unit price is $25.00/kg -> 0.5kg
-          const quantity = scaleProduct.sale_price > 0 
-            ? Number((parsed.value / scaleProduct.sale_price).toFixed(3))
-            : 1;
-            
+          // The label price is what the customer pays: the unit price is adjusted where
+          // grams cannot hit it exactly, and used as it is when the product has none
+          const unit = scaleProduct.sale_price;
+          const quantity = unit > 0 ? Math.max(0.001, Number((parsed.value / unit).toFixed(3))) : 1;
           return { 
             product: scaleProduct, 
             quantity, 
-            priceOverride: undefined, // We calculate quantity, so price comes from qty * unit_price
+            priceOverride: unit > 0 && roundMoney(unit * quantity) === parsed.value ? undefined : parsed.value / quantity,
             isScaleItem: true
           };
         } else if (parsed.type === 'weight_embedded') {

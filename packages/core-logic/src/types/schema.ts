@@ -134,6 +134,8 @@ export const SaleItemSchema = z.object({
   variant_id: z.string().optional(),
   promotion_id: z.string().optional(),
   gift_card_number: z.string().optional(),
+  /** A gift paid for the next person: it waits on the pay-it-forward shelf */
+  is_pay_it_forward: z.boolean().optional(),
 });
 export type SaleItem = z.infer<typeof SaleItemSchema>;
 

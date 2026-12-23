@@ -9,7 +9,7 @@ import {
 } from '../../components/ui';
 import { formatDate, formatTime } from '../../lib/format';
 import type { ScreenProps } from '../../lib/navigation';
-import { usePermission } from '../../hooks/usePermission';
+import { useAnyPermission } from '../../hooks/usePermission';
 import { TeamHours } from './TeamHours';
 import { ColleagueClockDialog } from './ColleagueClockDialog';
 import { addDays, durationText, startOfWeek, weekdayDate } from './shared';
@@ -19,7 +19,7 @@ type Tab = 'mine' | 'team';
 
 export const TimeClockScreen: React.FC<Partial<ScreenProps>> = () => {
   const { t } = useTranslation('staff');
-  const canViewTeam = usePermission('employees.view');
+  const canViewTeam = useAnyPermission(['employees.view', 'employees.timeclock', 'employees.approve_time', 'employees.manage']);
   const [tab, setTab] = useState<Tab>('mine');
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [colleague, setColleague] = useState(false);

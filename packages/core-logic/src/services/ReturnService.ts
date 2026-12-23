@@ -63,7 +63,7 @@ export const ReturnService = {
     const now = new Date().toISOString();
     const tables = [
       ...DrawerService.tables, db.return_items, db.sale_items, db.products, db.product_variants, db.stock_movements, db.customers,
-      db.credit_transactions, db.gift_cards, db.promotions, db.customer_debt_accounts, db.debt_transactions, db.sync_metadata,
+      db.credit_transactions, db.gift_cards, db.promotions, db.pay_it_forward, db.customer_debt_accounts, db.debt_transactions, db.sync_metadata,
     ];
     return db.transaction('rw', tables, async () => {
       const sale = await db.sales.get(input.saleId);
@@ -71,7 +71,7 @@ export const ReturnService = {
       const refundable = await this.getRefundable(sale.id);
       // The same item can be listed twice: each entry only gets what the ones before it left
       const taken = new Map<string, { quantity: number; amount: number }>();
-      const chosen = input.lines.filter(l => l.quantity > 0).map(({ saleItemId, quantity, restock }) => {
+      const chosen = input.lines.map(l => ({ ...l, quantity: roundGrams(l.quantity) })).filter(l => l.quantity > 0).map(({ saleItemId, quantity, restock }) => {
         const line = refundable.find(r => r.item.id === saleItemId);
         const used = taken.get(saleItemId) ?? { quantity: 0, amount: 0 };
         if (!line || quantity > roundGrams(line.quantityLeft - used.quantity)) throw new Error('TOO_MANY');
@@ -144,6 +144,13 @@ export const ReturnService = {
           const card = await GiftCardService.findByNumber(item.gift_card_number);
           if (!card || card.balance !== card.original_amount) throw new Error('GIFT_CARD_USED');
           await db.gift_cards.update(card.id, { balance: 0, is_active: false, _synced: false, _dirty: true });
+        }
+        if (item.is_pay_it_forward) {
+          // The gift leaves the shelf again, unless somebody already had it
+          const waiting = await db.pay_it_forward
+            .filter((g) => g.product_id === item.product_id && g.created_at === sale.created_at && g.status === 'available').toArray();
+          if (waiting.length < c.quantity) throw new Error('GIFT_ALREADY_GIVEN');
+          for (const gift of waiting.slice(0, c.quantity)) await db.pay_it_forward.update(gift.id, { status: 'cancelled', _synced: false, _dirty: true });
         }
         if (restock) await putBack(item, c.quantity, record, now);
       }
@@ -440,7 +447,8 @@ async function payBack(sale: LocalSale, record: LocalReturn, input: RefundInput,
   } else if (input.method === 'gift_card') {
     const number = salePayments(sale).find(p => p.method === 'gift_card')?.reference;
     const card = number ? await GiftCardService.findByNumber(number) : undefined;
-    if (!card) throw new Error('NO_GIFT_CARD');
+    // A card that was blocked stays blocked: give the money back another way
+    if (!card || !card.is_active) throw new Error('NO_GIFT_CARD');
     const paid = sumMoney(salePayments(sale).filter(p => p.method === 'gift_card' && p.reference === number).map(p => p.amount));
     const earlier = await db.returns.where('original_sale_id').equals(sale.id)
       .filter(r => r.status === 'completed' && r.refund_method === 'gift_card' && r.id !== record.id).toArray();

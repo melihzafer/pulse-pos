@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Copy } from 'lucide-react';
 import {
-  AuthService, DEFAULT_PERMISSIONS, PERMISSION_KEYS, StaffError, logActivity, repairPermissions, useSettingsStore, type LocalRole,
+  AuthService, DEFAULT_PERMISSIONS, PERMISSION_KEYS, StaffError, logActivity, repairPermissions, signedInPerson, useSettingsStore, type LocalRole,
 } from '@pulse/core-logic';
 import { Button, Field, Input, Modal } from '../../components/ui';
 import { usePermission } from '../../hooks/usePermission';
@@ -51,10 +51,10 @@ export const RoleDialog: React.FC<{ draft: RoleDraft; onClose: () => void; onDup
     setSaving(true);
     try {
       if (role) {
-        await AuthService.updateRole(role.id, { name, description: description.trim(), permissions });
+        await AuthService.updateRole(role.id, { name, description: description.trim(), permissions }, signedInPerson()?.id);
         await logActivity('permission_change', 'role', t('history.roleSaved', { name: name.trim(), count: permissions.length }), role.id);
       } else {
-        const created = await AuthService.createRole({ workspaceId, name, description: description.trim(), permissions });
+        const created = await AuthService.createRole({ workspaceId, name, description: description.trim(), permissions }, undefined, undefined, signedInPerson()?.id);
         await logActivity('create', 'role', t('history.roleAdded', { name: created.name, count: permissions.length }), created.id);
       }
       toast.success(t('roles.saved', { name: name.trim() }));

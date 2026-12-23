@@ -32,6 +32,7 @@
     "PASSWORD_SHORT": "En az 6 karakter kullan",
     "SELF": "Bunu kendi hesabına yapamazsın",
     "LAST_ADMIN": "Tek yönetici bu. Önce başka birini yönetici yap",
+    "ABOVE_YOU": "Yalnızca kendinde olan yetkileri verebilir veya değiştirebilirsin.",
     "ADMIN_ONLY": "Bir yöneticiyi sadece yönetici değiştirebilir",
     "SYSTEM_ROLE": "Hazır roller değiştirilemez. Bunun yerine çoğalt",
     "ROLE_IN_USE": "Bu rol hâlâ kullanılıyor",

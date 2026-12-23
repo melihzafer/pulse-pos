@@ -76,7 +76,7 @@ export interface PayItForwardItem {
   product_id: string;
   product_name: string;
   price: number;
-  status: 'available' | 'redeemed';
+  status: 'available' | 'redeemed' | 'cancelled';
   created_at: string;
   redeemed_at?: string;
   customer_id?: string;

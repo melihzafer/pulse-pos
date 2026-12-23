@@ -135,6 +135,7 @@
       "NO_GIFT_CARD": "The gift card of this sale was not found. Choose another way.",
       "NO_DEBT_ACCOUNT": "This customer has no open account. Choose another way.",
       "DEBT_TOO_LOW": "The customer owes less than this amount. Choose another way.",
+      "GIFT_ALREADY_GIVEN": "That gift has already been handed to someone, so it cannot be refunded.",
       "GIFT_CARD_USED": "A gift card that has been used cannot be returned.",
       "UNKNOWN": "The refund was not saved. Nothing changed. Try again.",
       "MORE_THAN_CARD_PAID": "This is more than the gift card paid. Refund the rest another way."

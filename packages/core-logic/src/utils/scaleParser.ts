@@ -13,7 +13,7 @@ export const parseScaleBarcode = (barcode: string): ParsedScaleBarcode | null =>
   // VVVVV: Value (Price in cents or Weight in grams)
   // C: Checksum
   
-  if (!barcode || barcode.length !== 13) return null;
+  if (!barcode || !/^\d{13}$/.test(barcode) || !(Number(barcode.substring(7, 12)) > 0)) return null;
 
   const prefix = barcode.substring(0, 2);
   const itemCode = barcode.substring(2, 7);

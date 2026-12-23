@@ -114,12 +114,14 @@ export function priceCart(items: CartItem[], promotions: Promotion[], now = new 
 
   const offers = promotions
     .filter((p) => isPromotionRunning(p, now) && cartTotal >= (p.min_purchase_amount ?? 0))
-    .map((promo) => ({ promo, saves: sumMoney([...discountsFor(promo, eligible).values()]) }))
-    .filter((o) => o.saves > 0)
-    .sort((a, b) => (b.promo.priority ?? 0) - (a.promo.priority ?? 0) || b.saves - a.saves);
+    .map((promo) => ({ promo, discounts: discountsFor(promo, eligible) }));
 
-  for (const { promo } of offers) {
-    for (const [lineId, amount] of discountsFor(promo, eligible)) {
+  /** What an offer still saves on the lines nothing has claimed yet */
+  const saves = (discounts: Map<string, number>) => sumMoney([...discounts].filter(([id]) => !applied.has(id)).map(([, amount]) => amount));
+  while (offers.length > 0) {
+    offers.sort((a, b) => (b.promo.priority ?? 0) - (a.promo.priority ?? 0) || saves(b.discounts) - saves(a.discounts));
+    const { promo, discounts } = offers.shift()!;
+    for (const [lineId, amount] of discounts) {
       if (amount > 0 && !applied.has(lineId)) applied.set(lineId, { amount, promotionId: promo.id });
     }
   }

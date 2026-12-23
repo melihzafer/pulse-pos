@@ -135,6 +135,7 @@
       "NO_GIFT_CARD": "Bu satışın hediye kartı bulunamadı. Başka bir yol seç.",
       "NO_DEBT_ACCOUNT": "Bu müşterinin açık veresiye hesabı yok. Başka bir yol seç.",
       "DEBT_TOO_LOW": "Müşterinin borcu bu tutardan az. Başka bir yol seç.",
+      "GIFT_ALREADY_GIVEN": "Bu ikram birine verilmiş, bu yüzden iade edilemez.",
       "GIFT_CARD_USED": "Kullanılmış hediye kartı iade edilemez.",
       "UNKNOWN": "İade kaydedilmedi. Hiçbir şey değişmedi. Tekrar dene.",
       "MORE_THAN_CARD_PAID": "Bu tutar hediye kartıyla ödenenden fazla. Kalanı başka yolla iade et."

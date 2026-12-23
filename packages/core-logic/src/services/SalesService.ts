@@ -88,6 +88,7 @@ export const SalesService = {
       variant_id: item.variant?.id,
       promotion_id: item.appliedPromotionId,
       gift_card_number: item.giftCard && GiftCardService.normalizeCardNumber(item.giftCard.number),
+      is_pay_it_forward: item.isPayItForward || undefined,
     }));
 
     const [first] = payments;
