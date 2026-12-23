@@ -88,6 +88,7 @@ export const useCartStore = create<CartStore>((set, get) => {
 
     addToCart: (base, quantity = 1, options = {}) => inOrder(async () => {
       const { variant, isPayItForward, redeemedFromPifId, priceOverride } = options;
+      if (isPayItForward) quantity = Math.max(1, Math.round(quantity)); // gifts are whole things
       const product: Product = variant
         ? { ...base, sale_price: variant.sale_price, cost_price: variant.cost_price, stock_quantity: variant.stock_quantity }
         : base;
@@ -193,10 +194,11 @@ export const useCartStore = create<CartStore>((set, get) => {
             product: { ...line.product, ...product, sale_price: now.sale_price, cost_price: now.cost_price },
           };
         }
-        let quantity = line.quantity;
+        let quantity = line.isPayItForward ? Math.floor(line.quantity) : line.quantity;
         if (!line.giftCard && !line.redeemedFromPifId) {
           const key = variantKey(line);
-          const room = roomFor(line, await stockOf(line.product, line.variant?.id)) - (used.get(key) ?? 0);
+          // Rounded to grams: 1.4 - 0.4 is otherwise just under one whole unit
+          const room = roundQuantity(roomFor(line, await stockOf(line.product, line.variant?.id)) - (used.get(key) ?? 0));
           if (quantity > room) {
             quantity = Math.max(0, line.isPayItForward ? Math.floor(room) : roundQuantity(room));
             short.add(line.product.name);

@@ -461,7 +461,7 @@ export const AuthService = {
       if (actorId && (isAdminRole(role) || isAdminRole(nextRole)) && !(await this.isAdminAccount(actorId))) {
         throw new StaffError('ADMIN_ONLY');
       }
-      if (actorId !== userId) await this.assertWithin(actorId, [...(role && !role._deleted ? role.permissions : []), ...(nextRole?.permissions ?? [])]);
+      if (actorId !== userId) await this.assertWithin(actorId, [...(role && !role._deleted ? role.permissions : []), ...(nextRole && !nextRole._deleted ? nextRole.permissions : [])]);
       const losesAdmin = isAdminRole(role) && user.is_active && (updates.isActive === false || !isAdminRole(nextRole));
       if (losesAdmin && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
 
@@ -550,8 +550,10 @@ export const AuthService = {
         if (removes && cashier.is_active && (await this.countActiveAdmins()) <= 1) throw new StaffError('LAST_ADMIN');
       }
       const name = { admin: 'Admin', manager: 'Manager', cashier: 'Cashier' }[cashier.role];
-      const role = await db.roles.filter(r => r.is_system && r.name === name && !r._deleted).first();
-      if (actorId !== cashierId) await this.assertWithin(actorId, role?.permissions ?? []);
+      const role = await db.roles
+        .filter(r => r.workspace_id === cashier.workspace_id && r.is_system && r.name === name && !r._deleted).first();
+      const held = role?.permissions ?? DEFAULT_ROLES.find(r => r.name === name)?.permissions ?? [];
+      if (actorId !== cashierId) await this.assertWithin(actorId, held);
       await db.cashiers.update(cashierId, { ...change, _dirty: true });
     });
   },
