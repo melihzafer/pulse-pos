@@ -264,6 +264,7 @@
     "period": "Period",
     "created": "Created",
     "vat": "VAT included",
+    "salesCut": "Sales: first {{shown}} of {{total}}, the Excel file has all",
     "sales": "Sales",
     "lines": "Items",
     "refundsSheet": "Refunds",

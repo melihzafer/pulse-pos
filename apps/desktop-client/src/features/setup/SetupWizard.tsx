@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { MIN_STAFF_PASSWORD_LENGTH, SetupService, isValidPin, isWeakPin } from '@pulse/core-logic';
+import { MIN_STAFF_PASSWORD_LENGTH, SetupService, isValidPin, isWeakPin, useSettingsStore } from '@pulse/core-logic';
 import { Button, Card, Field, Input, Skeleton } from '../../components/ui';
 import { parseAmount } from '../../lib/format';
 import { SecretInput } from '../auth/SecretInput';
@@ -100,6 +100,8 @@ export function SetupWizard({ workspaceId, onComplete }: SetupWizardProps) {
         adminPin: form.pin,
         seedDemoData: sample,
       });
+      // Reports and settings screens read these from this computer's settings
+      useSettingsStore.getState().updateSettings({ workspaceName: form.businessName.trim(), taxRate: parseAmount(form.taxRate) });
       rememberUser(form.username);
       toast.success(t('setup.done', { username: form.username.trim() }));
       onComplete();

@@ -1,5 +1,5 @@
 /// <reference lib="es2022.object" />
-import { app, BrowserWindow, ipcMain, Menu, Notification } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -155,6 +155,17 @@ if (!app.requestSingleInstanceLock()) {
     if (!VITE_DEV_SERVER_URL && process.platform !== 'darwin') Menu.setApplicationMenu(null)
     createWindow()
     setupPrinterIPC()
+
+    ipcMain.handle('save-text-file', async (_event, input: unknown) => {
+      const { name, text } = (input ?? {}) as Record<string, unknown>
+      if (typeof name !== 'string' || typeof text !== 'string') throw new Error('INVALID')
+      // Only the file name is taken from the page: the folder is the person's choice
+      const options = { defaultPath: path.join(app.getPath('downloads'), path.basename(name)) }
+      const chosen = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+      if (chosen.canceled || !chosen.filePath) return false
+      await fs.promises.writeFile(chosen.filePath, text, 'utf8')
+      return true
+    })
 
     ipcMain.handle('set-language', (_event, language: unknown) => {
       if (typeof language !== 'string' || !Object.hasOwn(CHROMIUM_LANGUAGES, language)) return

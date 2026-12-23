@@ -21,6 +21,7 @@ export const DataSection: React.FC = () => {
     setBusy(true);
     try {
       const file = await saveBackupFile(t('receipts:designer.defaultName'));
+      if (!file) return; // cancelled: nothing was saved
       await logActivity('create', 'backup', `Made a backup file ${file}`);
       toast.success(t('data.ready', { file }));
     } catch (error) {

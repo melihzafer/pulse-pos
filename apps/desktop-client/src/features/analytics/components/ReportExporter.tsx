@@ -12,6 +12,9 @@ import { savePdf, type PdfBlock } from '../../reports/pdf';
 import { dayCount, type Range } from '../../reports/period';
 import { rangeLabel, useStaffNames } from '../../reports/shared';
 
+/** Sales listed in a PDF; the Excel file has them all */
+const PDF_SALES = 1000;
+
 export const ReportExporter: React.FC<{ range: Range; fallbackRate: number }> = ({ range, fallbackRate }) => {
   const { t } = useTranslation('reports');
   const workspaceId = useSettingsStore((s) => s.workspaceId);
@@ -139,11 +142,12 @@ export const ReportExporter: React.FC<{ range: Range; fallbackRate: number }> = 
         head: [t('products.product'), t('products.quantity'), t('products.revenue'), t('products.profit'), t('products.margin')],
         rows: report.products.map((p) => [p.name, formatNumber(p.quantity, 3), money(p.revenue), p.missingCost ? '–' : money(p.profit), p.margin === null ? '–' : formatPercent(p.margin)]),
       },
-      { kind: 'heading', text: t('export.sales') },
+      { kind: 'heading', text: report.sales.length > PDF_SALES ? t('export.salesCut', { shown: PDF_SALES, total: report.sales.length }) : t('export.sales') },
       {
         kind: 'table', widths: [0.11, 0.22, 0.19, 0.18, 0.13, 0.17], right: [4],
         head: [t('sales.number'), t('sales.time'), t('sales.seller'), t('sales.payment'), t('sales.amount'), t('sales.status')],
-        rows: report.sales.map((s) => [s.number, s.time, s.seller, s.payment, money(s.amount), s.status]),
+        // Every page is drawn as a picture: thousands of rows would freeze the app
+        rows: report.sales.slice(0, PDF_SALES).map((s) => [s.number, s.time, s.seller, s.payment, money(s.amount), s.status]),
       },
     ];
     await savePdf(fileName('pdf'), blocks);

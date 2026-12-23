@@ -50,11 +50,13 @@ export async function collectBackup(templateName: string) {
   };
 }
 
-/** Writes the backup to a file the person picks. Returns the suggested file name. */
-export async function saveBackupFile(templateName: string): Promise<string> {
+/** Writes the backup to a file the person picks. Returns its name, or null when cancelled. */
+export async function saveBackupFile(templateName: string): Promise<string | null> {
   const data = await collectBackup(templateName);
   const name = `pulse-backup-${toDateInput()}.json`;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  const text = JSON.stringify(data, null, 1);
+  if (window.electronAPI?.saveTextFile) return (await window.electronAPI.saveTextFile(name, text)) ? name : null;
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

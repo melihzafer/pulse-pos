@@ -264,6 +264,7 @@
     "period": "Dönem",
     "created": "Oluşturulma",
     "vat": "Dahil KDV",
+    "salesCut": "Satışlar: {{total}} satışın ilk {{shown}} tanesi, hepsi Excel dosyasında",
     "sales": "Satışlar",
     "lines": "Satış kalemleri",
     "refundsSheet": "İadeler",
