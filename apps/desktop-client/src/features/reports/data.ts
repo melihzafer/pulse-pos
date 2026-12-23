@@ -20,7 +20,7 @@ export interface PeriodData {
   summary: PeriodSummary;
 }
 
-export const TENDERS: Tender[] = ['cash', 'card', 'food_voucher', 'gift_card', 'store_credit', 'on_account'];
+export const TENDERS: Tender[] = ['cash', 'card', 'food_voucher', 'gift_card', 'store_credit', 'on_account', 'layaway'];
 
 export const saleNumber = (sale: Pick<LocalSale, 'id' | 'receipt_number'>) => sale.receipt_number ?? sale.id.slice(0, 8);
 export const lineTotal = (item: SaleItem) => roundMoney(item.price_snapshot * item.quantity - (item.discount ?? 0));

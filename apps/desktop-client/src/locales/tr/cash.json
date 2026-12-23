@@ -147,6 +147,9 @@
     "tax": "Dahil KDV",
     "giftCards": "Satılan hediye kartları",
     "layawayPayments": "Taksit tahsilatı",
+    "layawayTax": "Alınan taksit paralarının KDV'si",
+    "layawayTaxSettled": "Teslim edilen taksitlerin önceden ödenmiş KDV'si",
+    "taxDue": "Ödenecek KDV",
     "debtPayments": "Borç tahsilatı",
     "refundsCounted": "İadeler ({{number}})",
     "voids": "İptal edilen satışlar ({{number}})"
@@ -157,6 +160,7 @@
     "food_voucher": "Yemek çeki",
     "gift_card": "Hediye kartı",
     "store_credit": "Mağaza kredisi",
+    "layaway": "Taksitle önceden ödendi",
     "on_account": "Veresiye"
   },
   "z": {

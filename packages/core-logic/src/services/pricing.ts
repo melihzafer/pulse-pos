@@ -103,6 +103,49 @@ function discountsFor(promo: Promotion, lines: CartItem[]): Map<string, number> 
 }
 
 /**
+ * "Buy one, get one" is one deal: its discount is shared by the paid and the free units,
+ * so that giving back either one returns only its own share. A bought line that another
+ * offer already uses keeps that offer.
+ */
+function shareDeal(promo: Promotion, lines: CartItem[], applied: Map<string, { amount: number; promotionId: string }>) {
+  const rules = rulesOf(promo);
+  const buyId = promo.target_variants?.[0] ?? rules.product_id;
+  if (!buyId || (rules.product_id ?? buyId) === buyId) return; // one product: its lines already share
+
+  const rewards = lines.filter((l) => applied.get(l.id)?.promotionId === promo.id);
+  const total = sumMoney(rewards.map((l) => applied.get(l.id)!.amount));
+  if (total <= 0) return;
+
+  const buy = countOf(rules.buy_qty, 1);
+  const get = countOf(rules.get_qty, 1);
+  let needed = Math.floor(lines.filter((l) => l.product.id === buyId).reduce((sum, l) => sum + l.quantity, 0) / buy) * buy;
+  needed = Math.min(needed, Math.ceil(rewards.reduce((sum, l) => sum + l.quantity, 0) / get) * buy);
+
+  // Weighed by the units that belong to the deal, not by everything on the line
+  let free = Math.floor(needed / buy) * get;
+  const parts = rewards.map((line) => {
+    const units = Math.min(line.quantity, free);
+    free -= units;
+    return { line, gross: unitPrice(line) * units };
+  });
+  for (const line of lines) {
+    if (line.product.id !== buyId || applied.has(line.id) || needed <= 0) continue;
+    const units = Math.min(line.quantity, needed);
+    parts.push({ line, gross: roundMoney(unitPrice(line) * units) });
+    needed -= units;
+  }
+  if (parts.length === rewards.length) return;
+
+  const all = parts.reduce((sum, part) => sum + part.gross, 0);
+  let left = total;
+  parts.forEach((part, i) => {
+    const amount = i === parts.length - 1 ? left : roundMoney((total * part.gross) / all);
+    left = roundMoney(left - amount);
+    applied.set(part.line.id, { amount, promotionId: promo.id });
+  });
+}
+
+/**
  * Prices a cart from scratch: old discounts are dropped, then each line gets at most
  * one promotion. Higher priority goes first; at equal priority the one that saves the
  * customer more. A line can never cost less than zero.
@@ -124,6 +167,10 @@ export function priceCart(items: CartItem[], promotions: Promotion[], now = new 
     for (const [lineId, amount] of discounts) {
       if (amount > 0 && !applied.has(lineId)) applied.set(lineId, { amount, promotionId: promo.id });
     }
+  }
+
+  for (const promo of promotions) {
+    if (promo.type === 'bogo') shareDeal(promo, eligible, applied);
   }
 
   return items.map((item) => {

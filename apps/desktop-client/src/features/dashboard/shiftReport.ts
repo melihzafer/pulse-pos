@@ -40,7 +40,7 @@ export async function cancelledBetween(workspaceId: string, from: string, to = '
 
 export type StoredShift = LocalShift & { report?: ShiftSnapshot };
 
-export const TENDERS: Tender[] = ['cash', 'card', 'food_voucher', 'gift_card', 'store_credit', 'on_account'];
+export const TENDERS: Tender[] = ['cash', 'card', 'food_voucher', 'gift_card', 'store_credit', 'on_account', 'layaway'];
 
 export async function bestSellersBetween(workspaceId: string, from: string, to = '\uffff'): Promise<BestSeller[]> {
   const sales: LocalSale[] = await db.sales.where('created_at').between(from, to, true, true)
@@ -128,6 +128,11 @@ export const totalLines = (t: TFunction, s: PeriodSummary, cancelled?: Cancelled
   { key: 'refunds', label: cancelled ? t('totals.refundsCounted', { number: cancelled.refundCount }) : t('totals.refunds'), value: money(0 - s.refunds) },
   { key: 'net', label: t('totals.net'), value: money(s.net), strong: true },
   { key: 'tax', label: t('totals.tax'), value: money(s.tax) },
+  ...(s.layawayTax || s.layawayTaxSettled ? [
+    { key: 'layawayTax', label: t('totals.layawayTax'), value: money(s.layawayTax) },
+    { key: 'layawayTaxSettled', label: t('totals.layawayTaxSettled'), value: money(-s.layawayTaxSettled) },
+    { key: 'taxDue', label: t('totals.taxDue'), value: money(s.taxDue) },
+  ] : []),
   { key: 'giftCards', label: t('totals.giftCards'), value: money(s.giftCardsSold) },
   ...(cancelled ? [{ key: 'voids', label: t('totals.voids', { number: cancelled.voidCount }), value: money(cancelled.voidTotal) }] : []),
 ];

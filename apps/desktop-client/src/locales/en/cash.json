@@ -147,6 +147,9 @@
     "tax": "VAT included",
     "giftCards": "Gift cards sold",
     "layawayPayments": "Layaway payments",
+    "layawayTax": "VAT on layaway money received",
+    "layawayTaxSettled": "VAT already paid on handed over layaways",
+    "taxDue": "VAT due",
     "debtPayments": "Debt payments",
     "refundsCounted": "Refunds ({{number}})",
     "voids": "Voided sales ({{number}})"
@@ -157,6 +160,7 @@
     "food_voucher": "Food voucher",
     "gift_card": "Gift card",
     "store_credit": "Store credit",
+    "layaway": "Layaway (prepaid)",
     "on_account": "On account"
   },
   "z": {

@@ -144,7 +144,8 @@ describe('promotions', () => {
     await cart().addToCart(bread, 2);
     expect(await totals(deal)).toEqual([2.4]);
     await cart().addToCart(milk, 2);
-    expect(cart().items.map((i) => i.subtotal)).toEqual([1.2, 4.6]);
+    // The free bread's 1.20 is shared with the two milks that earned it
+    expect(cart().items.map((i) => i.subtotal)).toEqual([2.15, 3.65]);
   });
 
   it('treats 0 percent as no discount and caps silly values', async () => {

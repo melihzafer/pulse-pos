@@ -5,7 +5,7 @@ export const PaymentMethodSchema = z.enum(['cash', 'card', 'food_voucher', 'spli
 export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
 
 /** How one part of a sale was paid. Only `cash` ever touches the drawer. */
-export const TenderSchema = z.enum(['cash', 'card', 'food_voucher', 'gift_card', 'store_credit', 'on_account']);
+export const TenderSchema = z.enum(['cash', 'card', 'food_voucher', 'gift_card', 'store_credit', 'on_account', 'layaway']);
 export type Tender = z.infer<typeof TenderSchema>;
 
 export const SaleStatusSchema = z.enum(['completed', 'refunded', 'void']);

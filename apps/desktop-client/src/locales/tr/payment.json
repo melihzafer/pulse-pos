@@ -17,6 +17,7 @@
     "food_voucher": "Yemek çeki",
     "gift_card": "Hediye kartı",
     "store_credit": "Mağaza kredisi",
+    "layaway": "Taksitle önceden ödendi",
     "on_account": "Veresiye"
   },
   "available": "{{amount}} var",

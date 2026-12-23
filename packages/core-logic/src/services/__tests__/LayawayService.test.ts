@@ -157,6 +157,6 @@ describe('LayawayService', () => {
     await expect(LayawayService.completeLayaway(order.id)).rejects.toThrow('not active');
     await expect(LayawayService.recordPayment(order.id, 1)).rejects.toThrow('not active');
     expect(await db.cash_transactions.count()).toBe(1);
-    expect(await db.sales.count()).toBe(0);
+    expect(await db.sales.count()).toBe(1);
   });
 });

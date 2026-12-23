@@ -25,6 +25,12 @@ export interface PeriodSummary {
   giftCardsSold: number;
   /** Gift cards given back in the period, already taken off `giftCardsSold` */
   giftCardsReturned: number;
+  /** VAT inside layaway money taken in the period, less that of cancelled orders: due when paid */
+  layawayTax: number;
+  /** VAT of layaways handed over in the period that was already due when they were paid */
+  layawayTaxSettled: number;
+  /** What is owed for the period: sales VAT, plus the layaway VAT, less what was owed before */
+  taxDue: number;
   refunds: number;
   /** sales - refunds */
   net: number;
@@ -74,10 +80,38 @@ export async function giftCardRefunds(returnIds: string[]): Promise<Map<string, 
   return back;
 }
 
+/**
+ * VAT on layaway money is owed when the money arrives, not when the goods leave. Each
+ * payment carries its share of the order's VAT; a cancelled order gives it all back.
+ */
+async function layawayVat(workspaceId: string, from: string, to: string): Promise<number> {
+  const orders = await db.layaway_orders.where('workspace_id').equals(workspaceId).filter((o) => !o._deleted).toArray();
+  const byId = new Map(orders.map((o) => [o.id, o]));
+  const payments = await db.layaway_payments.filter((p) => byId.has(p.layaway_id)).toArray();
+  payments.sort((a, b) => a.payment_date.localeCompare(b.payment_date));
+  const paid = new Map<string, number>();
+  const amounts: number[] = [];
+  for (const payment of payments) {
+    const order = byId.get(payment.layaway_id)!;
+    const vatUpTo = (money: number) => (order.total > 0 ? roundMoney((order.tax * money) / order.total) : 0);
+    const before = paid.get(order.id) ?? 0;
+    const after = roundMoney(before + payment.amount);
+    paid.set(order.id, after);
+    if (payment.payment_date >= from && payment.payment_date <= to) amounts.push(roundMoney(vatUpTo(after) - vatUpTo(before)));
+  }
+  for (const order of orders) {
+    const at = order.cancelled_at;
+    if (order.status === 'cancelled' && at && at >= from && at <= to && order.total > 0) {
+      amounts.push(-roundMoney((order.tax * (paid.get(order.id) ?? 0)) / order.total));
+    }
+  }
+  return sumMoney(amounts);
+}
+
 export const DrawerService = {
   /** Add these to an outer transaction that calls recordMovement */
   get tables() {
-    return [db.shifts, db.cash_transactions, db.sales, db.returns, db.workspace_settings, db.return_items, db.sale_items];
+    return [db.shifts, db.cash_transactions, db.sales, db.returns, db.workspace_settings, db.return_items, db.sale_items, db.layaway_orders, db.layaway_payments];
   },
 
   getOpenShift(workspaceId: string): Promise<LocalShift | undefined> {
@@ -175,6 +209,10 @@ export const DrawerService = {
       refunds: total('refund'),
     };
 
+    const tax = roundMoney(sumMoney(sales.map((s) => saleTax(s, rate))) - sumMoney(returns.map((r) => r.tax_amount)));
+    const layawayTax = await layawayVat(data.workspaceId, data.from, to);
+    const layawayTaxSettled = sumMoney(sales.filter((s) => s.payments?.some((p) => p.method === 'layaway')).map((s) => saleTax(s, rate)));
+
     return {
       salesCount: sales.length,
       itemsSold: items.reduce((sum, i) => sum + (i.gift_card_number ? 0 : i.quantity), 0),
@@ -185,7 +223,10 @@ export const DrawerService = {
       giftCardsReturned: sumMoney([...giftBack.values()]),
       refunds,
       net: roundMoney(charged - giftCardsSold - refunds),
-      tax: roundMoney(sumMoney(sales.map((s) => saleTax(s, rate))) - sumMoney(returns.map((r) => r.tax_amount))),
+      tax,
+      layawayTax,
+      layawayTaxSettled,
+      taxDue: roundMoney(tax + layawayTax - layawayTaxSettled),
       averageSale: sales.length ? roundMoney(charged / sales.length) : 0,
       byMethod,
       layawayPayments: total('pay_in', 'layaway', false),

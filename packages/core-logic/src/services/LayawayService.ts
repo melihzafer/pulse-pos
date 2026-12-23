@@ -1,10 +1,15 @@
-import { db, type LocalLayawayOrder } from '../database/dexieDb';
+import { db, type LocalLayawayOrder, type LocalSale } from '../database/dexieDb';
 import type {
-  CashTransaction, Customer, LayawayOrder, LayawayOrderItem, LayawayOrderStatus, LayawayPayment, Product,
+  CashTransaction, Customer, LayawayOrder, LayawayOrderItem, LayawayOrderStatus, LayawayPayment, Product, SaleItem,
 } from '../types';
 import { includedTax, roundMoney, sumMoney } from '../utils/money';
 import { BatchService } from './BatchService';
+import { CommissionService } from './CommissionService';
 import { DrawerService } from './DrawerService';
+import { LocationService } from './LocationService';
+import { LoyaltyService } from './LoyaltyService';
+import { nextNumber } from './SalesService';
+import { useSettingsStore } from '../store/settingsStore';
 import { TaxService } from './TaxService';
 
 export const LAYAWAY = {
@@ -40,7 +45,7 @@ export interface CancelOptions {
 
 const tables = () => [
   db.layaway_orders, db.layaway_order_items, db.layaway_payments, db.products, db.stock_movements, db.tax_rules,
-  db.product_batches, db.batch_transactions, ...DrawerService.tables,
+  db.product_batches, db.batch_transactions, db.sale_items, db.sync_metadata, db.locations, ...DrawerService.tables,
 ];
 
 const dirty = { _dirty: true, _synced: false } as const;
@@ -72,8 +77,67 @@ async function handOver(layawayId: string) {
   }
 }
 
+/**
+ * A finished layaway is a sale: it shows in sales, VAT and points from the day the goods
+ * leave. The money is already in the drawer and the goods left stock when reserved, so
+ * nothing is booked a second time: the payment is marked as `layaway`.
+ */
+async function recordSale(order: LocalLayawayOrder): Promise<LocalSale> {
+  const items = await db.layaway_order_items.where('layaway_id').equals(order.id).toArray();
+  const saleId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const lines: SaleItem[] = [];
+  for (const item of items) {
+    const product = await db.products.get(item.product_id);
+    const rule = await TaxService.getTaxRuleForProduct(order.workspace_id, item.product_id, product?.category_id);
+    lines.push({
+      id: crypto.randomUUID(),
+      sale_id: saleId,
+      product_id: item.product_id,
+      product_name_snapshot: item.product_name,
+      cost_snapshot: product?.cost_price ?? 0,
+      price_snapshot: item.unit_price,
+      quantity: item.quantity,
+      tax_rate: rule?.rate ?? 20,
+    });
+  }
+  const sale = {
+    id: saleId,
+    workspace_id: order.workspace_id,
+    location_id: useSettingsStore.getState().locationId || (await LocationService.getOrCreateDefaultLocation(order.workspace_id)).id,
+    user_id: order.user_id,
+    customer_id: order.customer_id,
+    total_amount: order.total,
+    payment_method: 'split' as const,
+    payments: [{ method: 'layaway' as const, amount: order.total, reference: order.order_number }],
+    status: 'completed' as const,
+    created_at: now,
+    receipt_number: await nextNumber('receipt_number'),
+    tax_amount: order.tax,
+    synced_at: '',
+    items: lines,
+    ...dirty,
+  };
+  await db.sales.add(sale);
+  await db.sale_items.bulkAdd(lines.map((line) => ({ ...line, _synced: false })));
+  return sale;
+}
+
+/** Points and commission are extras: a failure must not undo the handover */
+async function rewardSale(sale: LocalSale | undefined) {
+  if (!sale) return;
+  try {
+    await LoyaltyService.processSale(sale);
+    if (sale.user_id) await CommissionService.recordForSale(sale);
+  } catch (error) {
+    console.error('Points or commission were not recorded for sale', sale.id, error);
+  }
+}
+
 /** Books one payment. Call inside a transaction over `tables()`. */
-async function applyPayment(order: LocalLayawayOrder, amount: number, options: PaymentOptions): Promise<LayawayPayment> {
+async function applyPayment(
+  order: LocalLayawayOrder, amount: number, options: PaymentOptions, done: { sale?: LocalSale },
+): Promise<LayawayPayment> {
   if (!(amount > 0)) throw new LayawayError('INVALID_AMOUNT', 'Enter an amount above zero');
   if (amount > order.balance_due) throw new LayawayError('OVERPAYMENT', 'The amount is more than what is left to pay');
 
@@ -105,7 +169,10 @@ async function applyPayment(order: LocalLayawayOrder, amount: number, options: P
     ...(balance === 0 && { status: 'completed' as const, completed_at: now }),
     ...dirty,
   });
-  if (balance === 0) await handOver(order.id);
+  if (balance === 0) {
+    await handOver(order.id);
+    done.sale = await recordSale(order);
+  }
   return payment;
 }
 
@@ -174,7 +241,8 @@ export class LayawayService {
       throw new LayawayError('INVALID_PERCENT', 'Percentages must be between their limits');
     }
 
-    return db.transaction('rw', tables(), async () => {
+    const done: { sale?: LocalSale } = {};
+    const created = await db.transaction('rw', tables(), async () => {
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
       const orderNumber = await this.generateLayawayNumber(workspaceId);
@@ -234,25 +302,32 @@ export class LayawayService {
       await db.layaway_order_items.bulkAdd(items.map(item => ({ ...item, _synced: false })));
       for (const item of items) await moveReserved(order, item, -item.quantity, `Layaway reservation: ${orderNumber}`, now);
 
-      const payment = await applyPayment(order, deposit, { method: data.paymentMethod, userId: data.userId });
+      const payment = await applyPayment(order, deposit, { method: data.paymentMethod, userId: data.userId }, done);
       const saved = await db.layaway_orders.get(id);
       return { order: saved ?? order, items, payment };
     });
+    await rewardSale(done.sale);
+    return created;
   }
 
   /** Takes money towards an order. Paying the last cent completes it. */
   static async recordPayment(layawayId: string, amount: number, options: PaymentOptions = {}): Promise<LayawayPayment> {
-    return db.transaction('rw', tables(), async () => applyPayment(await activeOrder(layawayId), roundMoney(amount), options));
+    const done: { sale?: LocalSale } = {};
+    const payment = await db.transaction('rw', tables(), async () => applyPayment(await activeOrder(layawayId), roundMoney(amount), options, done));
+    await rewardSale(done.sale);
+    return payment;
   }
 
   /** Closes an order that has nothing left to pay. The goods left stock when they were reserved. */
   static async completeLayaway(layawayId: string): Promise<void> {
-    await db.transaction('rw', tables(), async () => {
+    const sale = await db.transaction('rw', tables(), async () => {
       const order = await activeOrder(layawayId);
       if (order.balance_due > 0) throw new LayawayError('BALANCE_DUE', 'There is still money to pay');
       await db.layaway_orders.update(layawayId, { status: 'completed', completed_at: new Date().toISOString(), ...dirty });
       await handOver(layawayId);
+      return recordSale(order);
     });
+    await rewardSale(sale);
   }
 
   /** Puts the goods back and pays back what was paid, less the fee, all or nothing. */
